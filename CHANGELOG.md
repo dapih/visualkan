@@ -2,7 +2,12 @@
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.0.2 | 2026-08-23 | The automated pipeline publishes this repository |
 | 0.0.1 | 2026-08-23 | First release |
+
+### v0.0.2 — The automated pipeline publishes this repository
+
+No functional change. v0.0.1 was published by hand while moving to this repository. This release is the first one the automated pipeline produced, and it exists to prove that path works before a release anybody needs depends on it.
 
 ### v0.0.1 — First release
 

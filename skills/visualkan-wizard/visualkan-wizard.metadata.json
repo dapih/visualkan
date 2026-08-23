@@ -1,6 +1,6 @@
 {
   "name": "visualkan-wizard",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Walks the user through the Visualkan Controls one at a time, then hands the run to the visualkan skill. Invoked by name only.",
   "author": {
     "name": "Davi Muammar",
