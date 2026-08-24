@@ -2,8 +2,20 @@
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.0.3 | 2026-08-24 | Grok, two more platforms, and images that land where you work |
 | 0.0.2 | 2026-08-23 | The automated pipeline publishes this repository |
 | 0.0.1 | 2026-08-23 | First release |
+
+### v0.0.3 — Grok, two more platforms, and images that land where you work
+
+**Your images move.** They now land in `visualkan-output/` inside the project or workspace you are working in, named `visualkan_<yyyymmdd>_<hhmmss>.<ext>` instead of `<prefix>-<n>.<ext>`. Nothing reads the old location, and nothing migrates the old names.
+
+- **Images land where you work, on every backend.** The Runtime used to write to whatever directory its shell was standing in, and a platform's own image tool filed its output under its own configuration directory — `~/.codex/generated_images`, for instance. Both routes now write to `visualkan-output/` under your workspace, or under your home directory if your assistant has no workspace open. The saved path is printed in full.
+- **The filename states when it was made, and that is also its order.** A `--mode multi-frame` series sorts in the order it was generated, with no counter to scan for. A number is appended only when two images land inside the same second.
+- **`--backend` now wins over your platform's built-in tool.** Passing `--backend openrouter --model qwen/qwen-image` on a platform with native image generation used to be accepted and then quietly ignored, generating with the platform's model instead. Naming a backend takes that backend. `--backend native` where no such tool exists now stops instead of spending money on an API.
+- **xAI Grok Imagine is a fourth API backend.** Set `XAI_API_KEY` and pass `--backend grok`. It runs `grok-imagine-image-2.0` at `2k` resolution, so labels stay legible. Auto-detection checks it last, so no existing setup changes backend.
+- **Your platform's image tool is recognised under both names.** `generate_image` and `image_generation` both count. A Grok Build user was previously told the native route did not exist and charged for an API image instead.
+- **Grok Build and Hermes Agent join the coverage matrix**, installable with `npx skills add dapih/visualkan -a grok` and `-a hermes-agent`. See the coverage matrix in [README.md](README.md#channels-and-compatibility).
 
 ### v0.0.2 — The automated pipeline publishes this repository
 

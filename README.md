@@ -1,6 +1,6 @@
 # Visualkan
 
-A cross-platform AI skill that converts any content into stunning visual explanations — whiteboard sketches, professional infographics, presentation slides, technical diagrams, mind maps, and UI wireframe mockups — powered by Native Subscriptions (Antigravity/Codex), OpenAI (gpt-image-2), Google Gemini (Nano Banana 2), or OpenRouter (SeeDream, Flux, Krea, RiverFlow, QwenImage, etc.). See [Prerequisites](#prerequisites) for the full list of compatible platforms.
+A cross-platform AI skill that converts any content into stunning visual explanations — whiteboard sketches, professional infographics, presentation slides, technical diagrams, mind maps, and UI wireframe mockups — powered by your assistant's own Native Subscription image generation, OpenAI (gpt-image-2), Google Gemini (Nano Banana 2), xAI (Grok Imagine), or OpenRouter (SeeDream, Flux, Krea, RiverFlow, QwenImage, etc.). See [Prerequisites](#prerequisites) for the full list of compatible platforms.
 
 ## About
 
@@ -32,6 +32,8 @@ Compatible with:
 - Gemini CLI
 - Codex CLI
 - ChatGPT desktop (including Codex desktop)
+- Grok Build
+- Hermes Agent
 - OpenClaw
 - Cursor
 - OpenCode
@@ -47,9 +49,11 @@ Visualkan needs a way to generate images. Pick one option below.
 
 An API key is a password that identifies you to a service. Visualkan sends your key with each request, and the service checks it before it generates an image.
 
-#### Option A: Native Subscription (Antigravity and Codex)
+#### Option A: Native Subscription
 
-If you use Antigravity or Codex, image generation is included in your subscription plan. No API key is needed. Skip to [Installation](#installation).
+If your assistant has its own image generation tool — named `generate_image` on some platforms and `image_generation` on others, and present in Antigravity, Codex, and Grok Build — image generation is included in your subscription plan. No API key is needed. Skip to [Installation](#installation).
+
+You can still use any option below on such a platform: pass `--backend` and Visualkan uses what you named instead of the built-in tool.
 
 #### Option B: OpenAI API (gpt-image-2)
 
@@ -78,6 +82,15 @@ Choose this option if you do not use Antigravity or Codex, or if you want a choi
 5. Store it as `OPENROUTER_API_KEY`. See [Storing your API key](#storing-your-api-key).
 
 Add `--backend openrouter` to your request to use this option. See [Default backend and model](#default-backend-and-model) for the full list of OpenRouter models.
+
+#### Option E: xAI API (Grok Imagine)
+
+1. Go to [console.x.ai](https://console.x.ai/).
+2. Sign in, or create an account.
+3. Create an API key.
+4. Store it as `XAI_API_KEY`. See [Storing your API key](#storing-your-api-key).
+
+Add `--backend grok` to your request to use this option. It runs `grok-imagine-image-2.0`, which is the only image model xAI publishes, so `--model` is not accepted here.
 
 #### Storing your API key
 
@@ -156,7 +169,7 @@ If this command fails, or reports an older version, install Python from [python.
 
 There is nothing to `pip install`. The Runtime uses only the standard library, because no install Channel runs `pip` on your behalf.
 
-**Python is needed only for the API backends.** Installing needs nothing but the Channel itself, and Antigravity and Codex users on the native subscription backend never invoke the Runtime at all — so they need no Python whatsoever.
+**Python is needed only for the API backends.** Installing needs nothing but the Channel itself, and anyone on the native subscription backend never invokes the Runtime at all — so they need no Python whatsoever.
 
 > **Windows note.** If Python is not installed, `python3` opens the Microsoft Store rather than reporting an error. That is a confusing failure rather than a loud one, so check the version above before your first generation.
 
@@ -173,6 +186,8 @@ Visualkan reaches your platform through three Channels, and every one installs d
 | Gemini CLI | `gemini-cli` | `~/.gemini/skills/` |
 | Codex CLI | `codex` | `~/.codex/skills/` |
 | OpenClaw | `openclaw` | `~/.openclaw/skills/` |
+| Grok Build | `grok` | `~/.grok/skills/` |
+| Hermes Agent | `hermes-agent` | `~/.hermes/skills/` |
 
 ### Channel Limits
 
@@ -180,7 +195,7 @@ Three boundaries apply across Channels:
 
 1. **Open Agent Standard is unsupported.** Its specification defines the interior of a skill directory but leaves the directory's location unstated. With no platform-stated directory text, an agent degrades from one deterministic command into a filesystem search, which fails outright for a global-scope install. This was previously supported on the npm Channel only, and that Channel no longer exists.
 2. **Codex prompt generation is unobserved.** While the `file:` locator mechanism was verified to produce forward-slash paths from binary inspection, live model generation inside Codex was not directly observed.
-3. **Directory anchoring is a model behaviour.** Resolving paths from the loaded skill directory is a model capability rather than a hard platform guarantee. When a model fails to anchor, failure is loud: Node exits 1 with `MODULE_NOT_FOUND` on the first command rather than silently generating poor images.
+3. **Directory anchoring is a model behaviour.** Resolving paths from the loaded skill directory is a model capability rather than a hard platform guarantee. When a model fails to anchor, failure is loud: the interpreter exits non-zero on the first command rather than silently generating poor images.
 
 ## Installation
 
@@ -376,9 +391,9 @@ The code is the source of this table — see [Reading the control catalog](#read
 | `--size` | `1024x1024`, `1536x1024`, `1024x1536` | Style-dependent | Image dimensions. With `--backend openrouter`, only the orientation is sent, because that API takes an aspect ratio and each model sets its own pixel count. |
 | `--mode` | `single`, `multi-frame` | `single` | One image or a progressive series |
 | `--from` | `mermaid`, `mermaid-file PATH` | (none) | Parse Mermaid input (inline or from a file) |
-| `--backend` | `native`, `openai`, `gemini`, `openrouter` | Auto-detected | Image generation backend. Auto-detects native subscription in Antigravity/Codex, or available API keys (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`). |
+| `--backend` | `native`, `openai`, `gemini`, `openrouter`, `grok` | Auto-detected | Image generation backend. Naming one here always wins, including on a platform with its own image generation tool. Left unset, it auto-detects that tool first, then the API keys `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` in that order. |
 | `--model` | Model slug / name | `bytedance-seed/seedream-4.5` | **`--backend openrouter` only.** Model to use: `bytedance-seed/seedream-4.5`, `black-forest-labs/flux-1-schnell`, `krea/krea-image`, `qwen/qwen-image`, `riverflow`, etc. With any other backend this flag is an error, because those backends run a fixed model. |
-| `--output` | Directory path | `./` | Where to save generated images |
+| `--output` | Directory path | `visualkan-output/` | Where to save generated images, resolved against your project or workspace |
 | `--prefix` | String | `visualkan` | Filename prefix |
 
 ### Default sizes by style
@@ -396,18 +411,20 @@ The code is the source of this table — see [Reading the control catalog](#read
 
 ### Output files
 
-Files are named `<prefix>-<n>.<ext>`, and the number increases for each new image.
+Images land in `visualkan-output/` inside the project or workspace you are working in, not in your assistant's own configuration directory. Pass `--output DIR` to send them somewhere else. If your platform has no project or workspace open, they go to `visualkan-output/` in your home directory.
+
+Files are named `visualkan_<yyyymmdd>_<hhmmss>.<ext>` — for example `visualkan_20260824_225400.png`. The timestamp is also the ordering, so a `--mode multi-frame` series reads in the order it was generated. A number is appended only if two images land inside the same second.
 
 Every backend is asked for PNG. A backend can answer with a different format. The CLI reads the returned bytes and gives the file the matching extension, so the name always states the true format. For example, `bytedance-seed/seedream-4.5` returns JPEG, and the file is named `.jpg`.
 
-The CLI writes the saved path to stdout. Read that path instead of assuming the extension.
+The CLI writes the full saved path to stdout. Read that path instead of assuming the extension.
 
 ## How It Works
 
-1. **Backend detection** — Auto-detects native subscription capability (Antigravity/Codex `generate_image`) or available API keys (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) and reports which backend will be used
+1. **Backend detection** — Honours `--backend` if you passed one; otherwise auto-detects your platform's own image generation tool (`generate_image` or `image_generation`), then the API keys `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, and reports which backend will be used
 2. **Content analysis** — The skill deeply analyzes your input to extract the core concept, sections, relationships, visual metaphors, and an optimal layout strategy
 3. **Prompt construction** — A detailed 400-800 word prompt is built using style-specific templates that specify exact spatial positions, icons, colors, typography, connections, and decorative elements
-4. **Image generation** — The prompt is processed by native subscription tools (`generate_image`), OpenAI gpt-image-2, Gemini Nano Banana 2, or OpenRouter models (SeeDream, Flux, Krea, RiverFlow, QwenImage, etc.)
+4. **Image generation** — The prompt is processed by your platform's own image generation tool, OpenAI gpt-image-2, Gemini Nano Banana 2, xAI Grok Imagine, or OpenRouter models (SeeDream, Flux, Krea, RiverFlow, QwenImage, etc.)
 5. **Structured output** — A text summary of sections, relationships, and backend used is provided alongside the image
 
 ## Cost
@@ -427,6 +444,10 @@ Free tier available. Check current pricing at [aistudio.google.com](https://aist
 ### OpenRouter
 
 Prices vary based on model selected (e.g. Flux, Krea, SeeDream, RiverFlow, QwenImage). Check model rates at [openrouter.ai/models](https://openrouter.ai/models).
+
+### xAI (Grok Imagine)
+
+Not published as a flat per-image figure at the time of writing. Visualkan asks for `2k` resolution, because every label in a visual explanation is text you have to read, and that may cost more than the default. Check current rates at [console.x.ai](https://console.x.ai/) before a multi-frame run.
 
 Multi-frame mode generates multiple images (3-5), so costs multiply accordingly.
 

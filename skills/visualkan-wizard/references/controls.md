@@ -1,4 +1,4 @@
-Visualkan Controls v0.0.2
+Visualkan Controls v0.0.3
 
 --style          Default: whiteboard
   whiteboard          1536x1024  Hand-drawn teaching board. Markers, doodles, arrows, one color per Section.
@@ -32,7 +32,9 @@ Visualkan Controls v0.0.2
   openai              OpenAI gpt-image-2      OPENAI_API_KEY
   gemini              Gemini Nano Banana 2    GEMINI_API_KEY
   openrouter          OpenRouter              OPENROUTER_API_KEY
-  native              Any platform with its own generate_image tool. Only the agent can detect it.
+  grok                xAI Grok Imagine        XAI_API_KEY
+  native              Any platform with its own generate_image or image_generation tool.
+                      Only the agent can detect it.
   Auto-detect chooses the first backend above whose key is set.
 
 --model          Applies to --backend openrouter only. See ADR 0003.

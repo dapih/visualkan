@@ -26,11 +26,21 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
 DEFAULT_PREFIX = "visualkan"
+
+# Where a Visual Explanation lands when nothing says otherwise, relative to the
+# working directory. The agent passes an absolute path built from the workspace
+# root, because only it knows where that is. See ADR 0015.
+DEFAULT_OUTPUT_DIR = "visualkan-output"
+
+# The name states the moment the image was generated, and that is also its
+# ordering. See ADR 0015.
+TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
 
 
 class UserError(Exception):
@@ -39,23 +49,55 @@ class UserError(Exception):
 
 # --- Backend registry ------------------------------------------------------
 # `native` is deliberately absent. That backend runs inside the host agent via
-# its own generate_image tool, so the Runtime is never involved. See ADR 0004.
+# the agent's own image generation tool, so the Runtime is never involved. See
+# ADR 0004.
 BACKENDS = {
-    "openai": {"label": "OpenAI gpt-image-2", "env": "OPENAI_API_KEY", "model": "gpt-image-2"},
+    "openai": {
+        "label": "OpenAI gpt-image-2",
+        "env": "OPENAI_API_KEY",
+        "model": "gpt-image-2",
+        "keys_at": "platform.openai.com",
+    },
     "gemini": {
         "label": "Gemini Nano Banana 2",
         "env": "GEMINI_API_KEY",
         "model": "gemini-2.0-flash-preview-image-generation",
+        "keys_at": "aistudio.google.com/apikey",
     },
     "openrouter": {
         "label": "OpenRouter",
         "env": "OPENROUTER_API_KEY",
         "model": "bytedance-seed/seedream-4.5",
+        "keys_at": "openrouter.ai/keys",
+    },
+    "grok": {
+        "label": "xAI Grok Imagine",
+        "env": "XAI_API_KEY",
+        "model": "grok-imagine-image-2.0",
+        "keys_at": "console.x.ai",
     },
 }
 
-# Auto-detection order, matching the documented priority.
-DETECT_ORDER = ["openai", "gemini", "openrouter"]
+# Auto-detection order, matching the documented priority. `grok` is appended
+# rather than inserted, so adding it changes nothing for anyone who already had
+# a key set.
+DETECT_ORDER = ["openai", "gemini", "openrouter", "grok"]
+
+# Backends that take a ratio rather than pixels. Reporting a pixel size for one
+# of these would state something the request never carried.
+ASPECT_BACKENDS = {"openrouter", "grok"}
+
+# Every tool name a Platform may expose for the native route. The Runtime never
+# detects one — only the agent can read its own tool list — but its messages
+# have to name all of them, because a user whose platform calls it something
+# else is otherwise told the route does not exist. Named by tool, never by
+# vendor: any platform offering one qualifies.
+NATIVE_TOOL_NAMES = ["generate_image", "image_generation"]
+
+
+def backend_choices():
+    """The legal `--backend` values, spelled for the middle of a sentence."""
+    return f"{', '.join(DETECT_ORDER[:-1])}, or {DETECT_ORDER[-1]}"
 
 # --- Control registry ------------------------------------------------------
 # The legal values for every Control, printed by the `controls` command. One
@@ -196,14 +238,15 @@ def detect_backend(requested, env):
     if requested == "native":
         raise UserError(
             "The native backend does not use this Runtime.\n"
-            "A platform that provides its own generate_image tool generates there.\n"
-            "Use --backend openai, gemini, or openrouter here."
+            f"A platform that provides its own {' or '.join(NATIVE_TOOL_NAMES)} tool "
+            "generates there.\n"
+            f"Use --backend {backend_choices()} here."
         )
     if requested:
         backend = BACKENDS.get(requested)
         if not backend:
             raise UserError(
-                f'Unknown backend "{requested}". Choose openai, gemini, or openrouter.'
+                f'Unknown backend "{requested}". Choose {backend_choices()}.'
             )
         if not env.get(backend["env"]):
             raise UserError(
@@ -213,12 +256,15 @@ def detect_backend(requested, env):
     for name in DETECT_ORDER:
         if env.get(BACKENDS[name]["env"]):
             return name
+    keys = "\n".join(
+        f"  {BACKENDS[name]['env'].ljust(20)} # from {BACKENDS[name]['keys_at']}"
+        for name in DETECT_ORDER
+    )
     raise UserError(
         "No image generation backend found. Set one of:\n"
-        "  OPENAI_API_KEY       # from platform.openai.com\n"
-        "  GEMINI_API_KEY       # from aistudio.google.com/apikey\n"
-        "  OPENROUTER_API_KEY   # from openrouter.ai/keys\n"
-        "On a platform with its own generate_image tool, use that tool instead."
+        f"{keys}\n"
+        f"On a platform with its own {' or '.join(NATIVE_TOOL_NAMES)} tool, "
+        "use that tool instead."
     )
 
 
@@ -301,11 +347,12 @@ def controls_report(env, ver=None):
             state = key_name
         lines.append(f"  {name.ljust(20)}{BACKENDS[name]['label'].ljust(24)}{state}")
     # Described by capability, never by product name. Any platform that gives
-    # the agent a generate_image tool qualifies, and only the agent can see one.
+    # the agent one of these tools qualifies, and only the agent can see one.
     lines.append(
-        f"  {'native'.ljust(20)}{'Any platform with its own'.ljust(26)}"
-        "generate_image tool. Only the agent can detect it."
+        f"  {'native'.ljust(20)}Any platform with its own "
+        f"{' or '.join(NATIVE_TOOL_NAMES)} tool."
     )
+    lines.append(f"  {' ' * 20}Only the agent can detect it.")
     if on_machine:
         available = available_backends(env)
         lines.append(
@@ -439,13 +486,28 @@ def image_extension(data, media_type=None):
     return MEDIA_TYPE_EXTENSIONS.get(media_type, "png")
 
 
-def next_output_path(directory, prefix, exists, ext="png"):
-    for n in range(1, 1000):
-        candidate = Path(directory) / f"{prefix}-{n}.{ext}"
+def timestamped_output_path(directory, prefix, exists, ext="png", now=None):
+    """Name the file for the moment it was generated.
+
+    The timestamp is also the ordering. A multi-frame run calls `generate` once
+    per Frame, seconds apart, so filename order is generation order without the
+    Runtime ever learning what a Frame is — which it must not, because Mode is
+    an agent-side Control that never reaches here.
+
+    A numeric suffix appears only when two Frames land inside the same second.
+    That is the one case a timestamp alone would silently overwrite.
+    """
+    stamp = (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
+    directory = Path(directory)
+    candidate = directory / f"{prefix}_{stamp}.{ext}"
+    if not exists(candidate):
+        return candidate
+    for n in range(2, 1000):
+        candidate = directory / f"{prefix}_{stamp}_{n}.{ext}"
         if not exists(candidate):
             return candidate
     raise UserError(
-        f'Could not find a free filename for "{prefix}-N.{ext}" in {directory}.'
+        f'Could not find a free filename for "{prefix}_{stamp}" in {directory}.'
     )
 
 
@@ -484,6 +546,18 @@ def call_backend(backend, model, prompt, size, env):
             {"model": model, "prompt": prompt, "size": size, "quality": "high",
              "output_format": "png"},
             {"Authorization": f"Bearer {env['OPENAI_API_KEY']}"},
+        )
+    if backend == "grok":
+        # x.ai takes a ratio, like OpenRouter, and returns the OpenAI shape.
+        # `resolution` is asked for explicitly because every label in a Visual
+        # Explanation is text a reader has to make out. `quality` and `n` are
+        # left off: medium is both the default and the ceiling there, and one
+        # image is the default.
+        return post_json(
+            "https://api.x.ai/v1/images/generations",
+            {"model": model, "prompt": prompt, "aspect_ratio": size_to_aspect(size),
+             "resolution": "2k", "response_format": "b64_json"},
+            {"Authorization": f"Bearer {env['XAI_API_KEY']}"},
         )
     if backend == "gemini":
         key = urllib.parse.quote(env["GEMINI_API_KEY"], safe="")
@@ -578,13 +652,15 @@ def cmd_generate(flags):
         device=flags["device"] if isinstance(flags.get("device"), str) else "mobile",
     )
 
-    out_dir = Path(flags["output"] if isinstance(flags.get("output"), str) else ".")
+    out_dir = Path(
+        flags["output"] if isinstance(flags.get("output"), str) else DEFAULT_OUTPUT_DIR
+    )
     prefix = flags["prefix"] if isinstance(flags.get("prefix"), str) else DEFAULT_PREFIX
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Report what the backend was actually asked for. OpenRouter receives a
-    # ratio, so claiming a pixel size there would be false.
-    sizing = f"aspect {size_to_aspect(size)}" if backend == "openrouter" else size
+    # Report what the backend was actually asked for. OpenRouter and Grok
+    # receive a ratio, so claiming a pixel size there would be false.
+    sizing = f"aspect {size_to_aspect(size)}" if backend in ASPECT_BACKENDS else size
     print(f"Backend: {BACKENDS[backend]['label']} (model {model}, {sizing})", file=sys.stderr)
 
     body = call_backend(backend, model, prompt, size, env)
@@ -622,10 +698,13 @@ def cmd_generate(flags):
                 file=sys.stderr,
             )
     else:
-        out_path = next_output_path(out_dir, prefix, Path.exists, ext)
+        out_path = timestamped_output_path(out_dir, prefix, Path.exists, ext)
 
     Path(out_path).write_bytes(data)
-    print(out_path.as_posix())
+    # Absolute, always. A relative path is only findable by someone who knows
+    # which directory the agent's shell was standing in, and the user reading
+    # this line is usually not that person.
+    print(Path(out_path).resolve().as_posix())
 
 
 # --- Entry point -----------------------------------------------------------
@@ -638,21 +717,24 @@ def cmd_generate(flags):
 # installed any more, and `__name__` is not path-derived, so the failure mode
 # cannot recur.
 
-RUNTIME_USAGE = """visualkan runtime
+RUNTIME_USAGE = f"""visualkan runtime
 
   python3 <this file> controls
   python3 <this file> generate --prompt-file PATH [options]
 
 generate options:
   --prompt-file PATH   File holding the prompt (required)
-  --backend NAME       openai | gemini | openrouter (default: auto-detect)
+  --backend NAME       {" | ".join(DETECT_ORDER)} (default: auto-detect)
   --model NAME         openrouter only (see ADR 0003)
   --style NAME         Sets the default size
   --device NAME        mobile | desktop | tablet (mockup style)
   --size WxH           Override the size
-  --output DIR         Output directory (default: .)
-  --prefix NAME        Filename prefix (default: visualkan)
+  --output DIR         Output directory (default: {DEFAULT_OUTPUT_DIR})
+  --prefix NAME        Filename prefix (default: {DEFAULT_PREFIX})
   --out PATH           Exact output path, overrides --output and --prefix
+
+Files are named <prefix>_<yyyymmdd>_<hhmmss>.<ext>, so they sort in the order
+they were generated. The extension states what the backend actually returned.
 """
 
 

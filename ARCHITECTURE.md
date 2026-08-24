@@ -59,9 +59,9 @@ Install is a copy, and nothing else. No step rewrites anything, and no program o
 
 Two properties of the Channel do all the work. Discovery keys on the **exact filename `SKILL.md`**. And the copy is rooted at **that file's own directory**, taking everything beneath it — which is why `scripts/` and `references/` live inside each skill directory rather than beside it.
 
-Addressing is left entirely to the agent. Each skill body carries one **Anchor Sentence**: a literal line naming a path relative to the skill's own directory, asking the agent to resolve it against the directory the skill was loaded from and to write it with forward slashes. Five of six platforms hand the agent that directory as text; the forward-slash clause is what turns it into a command that survives bash, `cmd.exe`, and PowerShell alike.
+Addressing is left entirely to the agent. Each skill body carries one **Anchor Sentence**: a literal line naming a path relative to the skill's own directory, asking the agent to resolve it against the directory the skill was loaded from and to write it with forward slashes. Most platforms hand the agent that directory as text; the forward-slash clause is what turns it into a command that survives bash, `cmd.exe`, and PowerShell alike.
 
-This mechanism rests on model behaviour rather than a platform guarantee. Where a platform states no skill directory at all, the agent degrades from one deterministic command into a filesystem search — which is why Open Agent Standard is unsupported. The mitigation everywhere else is that failure is loud: the interpreter exits non-zero on the first command.
+This mechanism rests on model behaviour rather than a platform guarantee. Where a platform states no skill directory at all, the agent degrades from one deterministic command into a filesystem search — which is why Open Agent Standard is unsupported. A platform that serves skill files through a tool instead of a path has the same problem for the same reason: reading a Style Template still works, but there is no path to hand an interpreter, so only the native route is available there. The mitigation everywhere else is that failure is loud: the interpreter exits non-zero on the first command.
 
 Both skills always install together. An optional Wizard would mean you have to know the Wizard exists, which is the problem the Wizard solves. They land as siblings, which the Wizard depends on — it reads `../visualkan/SKILL.md`.
 
@@ -80,7 +80,7 @@ flowchart TD
   conf -->|no| s5("Step 5: read the Style Template, build the Image Prompt")
   wait --> s5
   s5 --> route{"Which route?"}
-  route -->|native| ntv("Host platform's generate_image tool")
+  route -->|native| ntv("Host platform's own<br/>image generation tool")
   route -->|CLI| gate{"Runtime prompt gate"}
   gate -->|fails| reject("UserError, nothing spent")
   gate -->|passes| api[("Image API")]
@@ -89,11 +89,15 @@ flowchart TD
   file --> s8("Step 8: Structured Summary")
 ```
 
-The skill body (`visualkan/SKILL.md`) is the program here — its nine steps are executable prose, and the agent is the interpreter.
+The skill body (`visualkan/SKILL.md`) is the program here — its nine steps are executable prose, and the agent is the interpreter. This is why a dangling pointer in that file is a defect of the same class as a null dereference: the step reads fine and does nothing.
 
-**Two routes, never three.** If the host platform exposes a `generate_image` tool, the agent uses it and the Runtime is never involved. Otherwise the agent shells out to the Runtime at the path it resolved from the Anchor Sentence. The route is decided at Step 1 by reading the available tool list — never by calling the tool to find out.
+**Two routes, never three.** If the host platform exposes its own image generation tool — `generate_image` on some platforms, `image_generation` on others — the agent uses it and the Runtime is never involved. Otherwise the agent shells out to the Runtime at the path it resolved from the Anchor Sentence. The route is decided at Step 1 by reading the available tool list, never by calling the tool to find out.
 
-**Backend selection happens inside the Runtime**, on the CLI route only. `--backend` wins if given; otherwise the first key present in the fixed order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` decides. The agent never reads a key, never picks a backend, and never calls an image API with `curl`.
+**An explicit `--backend` is read before that tool list.** Naming a backend takes the CLI route even where a native tool exists, because a run that discards the backend you asked for and generates with a different model is indistinguishable from one that honoured it. The native route is what auto-detection chooses, not what overrides a choice already made. `--backend native` on a platform with no such tool stops rather than falling back — that request was for the option that costs nothing.
+
+**Backend selection happens inside the Runtime**, on the CLI route only. `--backend` wins if given; otherwise the first key present in the fixed order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` decides. The agent never reads a key, never picks a backend, and never calls an image API with `curl`.
+
+**Both routes write to the same place.** An image lands in `visualkan-output/` under the workspace you are working in, named `visualkan_<yyyymmdd>_<hhmmss>.<ext>` so that a multi-frame series sorts in the order it was generated. The Runtime enforces this for the CLI route; on the native route the platform's own tool produces the image and the agent places it, because those tools differ in whether they return a file or the bytes themselves.
 
 **The Content Analysis precedes every prompt.** An image model draws what the prompt names and invents the rest, so structural decisions left out of the analysis become decisions the model makes silently.
 

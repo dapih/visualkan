@@ -37,7 +37,7 @@ Ask in this order:
 3. **Draw Level.** Show the three values with their descriptions.
 4. **Complexity.** Show the three values with their Section counts.
 
-Do not ask about the `native` Backend. Step 1 of the visualkan skill detects a `generate_image` tool and prefers it, at no cost, before this question ever matters. The confirmation block states which Backend won, so the user can still redirect it there.
+Do not ask about the `native` Backend. When the user names no Backend, Step 1 of the visualkan skill detects the platform's own image generation tool and prefers it, at no cost, before this question ever matters. The confirmation block states which Backend won, so the user can still redirect it there.
 
 Do not ask about Mode. Multi-frame runs call the image API three to five times, and a user who needs this skill cannot judge that cost. A user who wants multi-frame can pass `--mode multi-frame` to the `visualkan` skill.
 

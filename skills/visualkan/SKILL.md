@@ -1,12 +1,12 @@
 ---
 name: visualkan
-description: Generate visual explanations (whiteboard, infographic, presentation, diagram, mindmap, mockup) from any content, via native subscription image generation or an API backend (OpenAI, Gemini, OpenRouter).
-argument-hint: "[--style whiteboard|infographic|presentation|diagram|mindmap|mindmap-structured|mockup] [--draw-level sketch|normal|polished] [--device mobile|desktop|tablet] [--complexity simple|moderate|detailed] [--from mermaid|mermaid-file <path>] [--backend native|openai|gemini|openrouter] [--model <model_name>] <content>"
+description: Generate visual explanations (whiteboard, infographic, presentation, diagram, mindmap, mockup) from any content, via native subscription image generation or an API backend (OpenAI, Gemini, OpenRouter, Grok).
+argument-hint: "[--style whiteboard|infographic|presentation|diagram|mindmap|mindmap-structured|mockup] [--draw-level sketch|normal|polished] [--device mobile|desktop|tablet] [--complexity simple|moderate|detailed] [--from mermaid|mermaid-file <path>] [--backend native|openai|gemini|openrouter|grok] [--model <model_name>] <content>"
 disable-model-invocation: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-Generate a visual explanation (whiteboard, infographic, presentation, diagram, mindmap, or mockup) from content using native subscription capabilities (Antigravity/Codex) or image generation APIs.
+Generate a visual explanation (whiteboard, infographic, presentation, diagram, mindmap, or mockup) from content using the platform's own native subscription image generation, or an image generation API.
 
 ## Usage
 
@@ -26,6 +26,7 @@ Generate a visual explanation (whiteboard, infographic, presentation, diagram, m
 - `/visualkan --backend gemini How the water cycle works` — use Gemini/Nano Banana 2 instead of OpenAI
 - `/visualkan --backend openrouter --model bytedance-seed/seedream-4.5 How async/await works` — use OpenRouter with SeeDream model
 - `/visualkan --backend openrouter --model black-forest-labs/flux-1.1-pro Microservice communication` — use OpenRouter with Flux model
+- `/visualkan --backend grok How TLS handshakes work` — use xAI Grok Imagine, including on a platform that has its own image generation tool
 
 ## Arguments
 
@@ -40,11 +41,11 @@ The argument string is available as `$ARGUMENTS`. Parse it according to these ru
 | `--draw-level L` | `normal` | How hand-drawn vs polished: `sketch` (rough/playful), `normal` (balanced), `polished` (clean/professional) |
 | `--complexity C` | `moderate` | Number of sections: `simple` (3-4), `moderate` (5-7), `detailed` (8-12) |
 | `--size WxH` | style-dependent | Image dimensions. Defaults: whiteboard=`1536x1024`, infographic=`1024x1536`, presentation=`1536x1024`, diagram=`1024x1024`, mindmap=`1536x1024`, mindmap-structured=`1536x1024`, mockup=`1024x1536` (mobile/tablet) or `1536x1024` (desktop) |
-| `--output DIR` | `./` | Output directory |
+| `--output DIR` | `visualkan-output/` | Output directory. See "Where the image goes" in Step 7 for how to resolve it. |
 | `--prefix NAME` | `visualkan` | Filename prefix |
 | `--mode M` | `single` | `single` (one image) or `multi-frame` (series of images building up the concept) |
 | `--from F` | (none) | Input source: `mermaid` (inline Mermaid in content or clipboard), `mermaid-file PATH` (read from a .mmd/.md file) |
-| `--backend B` | auto-detected | Image generation backend: `native` (built-in subscription for Antigravity/Codex via `generate_image`), `openai` (gpt-image-2), `gemini` (Nano Banana 2), or `openrouter` (OpenRouter API key). |
+| `--backend B` | auto-detected | Image generation backend: `native` (the platform's own image generation tool, included in its subscription), `openai` (gpt-image-2), `gemini` (Nano Banana 2), `openrouter` (OpenRouter API key), or `grok` (xAI Grok Imagine). |
 | `--model M` | `bytedance-seed/seedream-4.5` | **`--backend openrouter` only.** Model name to use. Supported: `bytedance-seed/seedream-4.5`, `black-forest-labs/flux-1-schnell`, `krea/krea-image`, `qwen/qwen-image`, `riverflow`, etc. Used with any other backend, this flag is an error (see ADR 0003). |
 
 ### Everything else is the content
@@ -61,9 +62,13 @@ A `--from` flag carries the Content in a file or in the conversation, not in the
 
 There are exactly two routes. Pick one and do not improvise a third.
 
-**Native route.** If a `generate_image` tool exists in this environment, use it. Antigravity and Codex provide one, image generation is included in the subscription, and no API key, CLI, or shell command is needed.
+**`--backend` decides before anything else.** If the user passed `--backend` naming anything other than `native`, take the CLI route, even where a native tool exists. Someone who names a backend has chosen it, and quietly routing them elsewhere generates with a different model than the one they asked for.
 
-Decide whether the tool exists by reading the list of tools you were given, and by nothing else. Never call it to find out. A call that fails costs a turn and tells you less than the list already does.
+If they passed `--backend native` and no native tool exists here, stop and tell them. Do not fall back to the CLI route. They asked for the option that costs nothing, and spending their money instead is not a helpful correction.
+
+**Native route.** With no `--backend` given, use a native image generation tool if this environment has one. It is called `generate_image` on some platforms and `image_generation` on others, and either qualifies. Image generation is included in the platform's own subscription there, so no API key, CLI, or shell command is needed.
+
+Decide whether such a tool exists by reading the list of tools you were given, and by nothing else. Never call it to find out. A call that fails costs a turn and tells you less than the list already does.
 
 **CLI route.** Otherwise, run the Runtime. It is at `scripts/visualkan_run.py`, inside this skill's own directory. Resolve that relative path against the directory this skill was loaded from, not against the current working directory, and write it with forward slashes:
 
@@ -75,7 +80,7 @@ That path needs no PATH lookup and no particular working directory. Do not searc
 
 Do NOT do any of the following yourself:
 
-- Read or test `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`
+- Read or test `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, or `XAI_API_KEY`
 - Decide which backend to use
 - Call an image API with `curl`
 - Parse a response with `jq`, or decode base64 by hand
@@ -210,7 +215,7 @@ Sections: [numbered titles, no descriptions]
 Cost: [one image, or N images for multi-frame]
 ```
 
-The Backend line must say why. Write `native (generate_image tool detected)` for the native route.
+The Backend line must say why. For the native route, name the tool you actually found, as in `native (generate_image tool detected)` or `native (image_generation tool detected)`.
 
 For the CLI route, ask the Runtime. The `controls` command reports which backends hold a key, calls no API, and costs nothing:
 
@@ -218,7 +223,7 @@ For the CLI route, ask the Runtime. The `controls` command reports which backend
 python3 "<path from Step 1>" controls
 ```
 
-It marks each backend `available` or names the key it needs, and it states that the default is the first available one in the list. Report the backend that wins plus the reason, for example `OpenRouter (no generate_image tool here; first key found)`. A user who expected their platform's own image generation must be able to see, in one line, that it was not available.
+It marks each backend `available` or names the key it needs, and it states that the default is the first available one in the list. Report the backend that wins plus the reason, for example `OpenRouter (no image generation tool here; first key found)` or `Grok (you passed --backend grok)`. A user who expected their platform's own image generation must be able to see, in one line, that it was not available.
 
 Then stop and wait. Do not construct the image prompt. Do not call the image API. The user reads this block to find out what will appear before any money is spent.
 
@@ -255,13 +260,25 @@ If `--mode multi-frame` is specified:
 
 ### Step 7: Generate the image(s)
 
+### Where the image goes
+
+Both routes land the image in the same place. The user chooses with `--output`. When they did not:
+
+- Write to `visualkan-output/` inside the workspace or project directory this platform gave you.
+- If this platform states no workspace or project directory, write to `visualkan-output/` in the user's home directory.
+- Never write inside the platform's own configuration or state directory, and never inside this skill's directory. A user cannot find an image filed under the tool that made it.
+
+Resolve that to an absolute path and use it on both routes. You know where the workspace root is; the Runtime does not, because it sees only whatever directory its shell happens to be standing in.
+
 ### Native route
 
-Invoke the environment's `generate_image` tool:
+Invoke the environment's image generation tool with the constructed prompt. If it accepts an aspect ratio, pass `3:2` for landscape, `2:3` for portrait, or `1:1` for square, matching the size this Style resolved to.
 
-- **Prompt**: the constructed prompt
-- **ImageName**: `<prefix>-<n>`
-- **AspectRatio**: `3:2` for landscape, `2:3` for portrait, `1:1` for square
+Assume nothing else about its shape. These tools differ across platforms: some write a file and hand you a path, some return the image bytes, and no two agree on parameter names. What is fixed is the outcome, not the call:
+
+The image ends up at `<output directory>/visualkan_<yyyymmdd>_<hhmmss>.<ext>`, where the timestamp is the moment you generated it and the extension states the real format.
+
+If the tool wrote the file elsewhere, move it there. If it handed you bytes, write them there yourself. Report that path and not the one the tool picked.
 
 ### CLI route
 
@@ -282,7 +299,7 @@ Pass through each flag the user supplied:
 
 | User flag | CLI flag |
 |---|---|
-| `--backend` | `--backend openai`, `gemini`, or `openrouter` |
+| `--backend` | `--backend openai`, `gemini`, `openrouter`, or `grok` |
 | `--model` | `--model NAME` (openrouter only, the CLI rejects it elsewhere) |
 | `--size` | `--size WxH` |
 | `--device` | `--device mobile`, `desktop`, or `tablet` |
@@ -291,7 +308,7 @@ Pass through each flag the user supplied:
 
 Always pass `--style`, because the CLI derives the default image size from it.
 
-For `--mode multi-frame`, call the CLI once per frame with that frame's own prompt file. The CLI numbers the output files automatically, so keep `--output` and `--prefix` identical across the frames.
+For `--mode multi-frame`, call the CLI once per frame with that frame's own prompt file. The CLI timestamps each file to the second, so frames generated moments apart already sort in the order they were made. Keep `--output` and `--prefix` identical across the frames.
 
 If the CLI exits with a non-zero status, show its message to the user unchanged. The message is written for them. Do not retry with a different backend, and do not fall back to `curl`.
 
@@ -302,7 +319,7 @@ After generating the image, also output a structured text summary in this format
 ```
 ## Visualkan: [Title]
 
-**Style:** [style] | **Backend:** [the backend that ran, or "native" for `generate_image`] | **Draw Level:** [draw-level] | **Complexity:** [complexity]
+**Style:** [style] | **Backend:** [the backend that ran, or "native" for the platform's own tool] | **Draw Level:** [draw-level] | **Complexity:** [complexity]
 
 ### Sections
 1. **[Section Title]** — [brief description]
@@ -481,7 +498,8 @@ If an item is missing, add it before you generate.
 The CLI owns every error about backends, API keys, and models. Its messages are written for the user, so show them unchanged and do not translate or summarise them. Your own error handling covers only these cases:
 
 - If no content is provided, run Step 3
-- If the Runtime file is missing and no `generate_image` tool exists, tell the user to run `npx skills add dapih/visualkan`. That command reinstalls the whole skill directory, which is the only thing that can put the Runtime back.
+- If `--backend native` was passed and this environment has no image generation tool, say so and stop. Never substitute an API backend: the user chose the option that costs nothing.
+- If the Runtime file is missing and no image generation tool exists, tell the user to run `npx skills add dapih/visualkan`. That command reinstalls the whole skill directory, which is the only thing that can put the Runtime back.
 - If the CLI exits non-zero, print its message and stop. Do not retry with another backend.
 - If the content is too complex for the chosen complexity level, suggest upgrading to `detailed`
 - If the content is too thin for the chosen complexity level, run Step 3. Never invent sections to fill the floor.
@@ -504,4 +522,5 @@ The CLI owns every error about backends, API keys, and models. Its messages are 
 - Multi-frame mode costs more (one API call per frame) — warn the user about cost
 - Estimated cost (OpenAI): ~$0.053 per image at medium quality, 1024x1024. High quality ~$0.211
 - Estimated cost (Gemini): Free tier available; check current pricing at aistudio.google.com
+- Estimated cost (Grok): not published per image at the time of writing. The Runtime asks for `2k` resolution, which may cost more than the `1k` default. Check current pricing at console.x.ai before a multi-frame run.
 
