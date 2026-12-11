@@ -1,0 +1,18 @@
+{
+  "name": "visualkan-whiteboard",
+  "style_key": "whiteboard",
+  "title": "Visualkan Whiteboard",
+  "description": "Turn topics, documents, Mermaid diagrams, and codebases into hand-drawn whiteboard visual explanations via an interactive interview.",
+  "default_size": "1536x1024",
+  "prefix": "whiteboard",
+  "required_headers": [
+    "CANVAS",
+    "TITLE",
+    "LAYOUT",
+    "SECTIONS",
+    "CONNECTIONS",
+    "COLORS",
+    "TYPOGRAPHY",
+    "OVERALL FEEL"
+  ]
+}

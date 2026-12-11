@@ -1,0 +1,17 @@
+{
+  "name": "visualkan-presentation",
+  "style_key": "presentation",
+  "title": "Visualkan Presentation",
+  "description": "Turn topics, summaries, and architectures into high-impact keynote presentation slides via an interactive interview.",
+  "default_size": "1536x1024",
+  "prefix": "presentation",
+  "required_headers": [
+    "CANVAS",
+    "TITLE",
+    "VISUAL HIERARCHY",
+    "PRIMARY VISUAL",
+    "KEY POINTS",
+    "TYPOGRAPHY",
+    "OVERALL FEEL"
+  ]
+}

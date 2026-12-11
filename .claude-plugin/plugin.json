@@ -1,7 +1,7 @@
 {
   "name": "visualkan",
-  "description": "Turns content into visual explanations with seven distinct visual styles",
-  "version": "0.0.3",
+  "description": "Six standalone visual explanation skills for whiteboards, infographics, presentations, technical diagrams, mind maps, and UI mockups.",
+  "version": "0.1.0",
   "author": {
     "name": "Davi Muammar"
   }

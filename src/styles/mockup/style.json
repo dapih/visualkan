@@ -1,0 +1,22 @@
+{
+  "name": "visualkan-mockup",
+  "style_key": "mockup",
+  "title": "Visualkan Mockup",
+  "description": "Turn PRDs, feature specs, and UI ideas into mobile, desktop, or tablet wireframes and mockups via an interactive interview.",
+  "default_size": "1024x1536",
+  "prefix": "mockup",
+  "extra_option": {
+    "name": "device",
+    "choices": ["mobile", "desktop", "tablet"],
+    "default": "mobile"
+  },
+  "required_headers": [
+    "BACKGROUND",
+    "DEVICE FRAME",
+    "SCREEN CONTENTS",
+    "SPACING AND LAYOUT",
+    "COLORS",
+    "TYPOGRAPHY",
+    "OVERALL FEEL"
+  ]
+}

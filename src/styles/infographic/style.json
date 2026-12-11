@@ -1,0 +1,18 @@
+{
+  "name": "visualkan-infographic",
+  "style_key": "infographic",
+  "title": "Visualkan Infographic",
+  "description": "Turn text-heavy content, processes, and comparisons into structured editorial infographics via an interactive interview.",
+  "default_size": "1024x1536",
+  "prefix": "infographic",
+  "required_headers": [
+    "CANVAS",
+    "HEADER",
+    "COLOR PALETTE",
+    "LAYOUT",
+    "NUMBERED SECTIONS",
+    "FLOW AND CONNECTIONS",
+    "TYPOGRAPHY",
+    "OVERALL FEEL"
+  ]
+}

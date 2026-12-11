@@ -1,0 +1,42 @@
+name: verify
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }}, python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install pytest
+        run: python -m pip install pytest
+
+      - name: Check build drift
+        run: python scripts/build_skills.py --check
+
+      - name: Run pytest
+        run: python -m pytest -v
+
+      - name: Verify stdlib-only standalone runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for runtime in skills/*/scripts/visualkan_runtime.py; do
+            python "$runtime" status >/dev/null
+          done
+          echo "ok: all standalone runtimes execute cleanly"

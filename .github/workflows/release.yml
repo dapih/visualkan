@@ -1,0 +1,95 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Rehearse without creating a GitHub Release'
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  guard_and_channels:
+    name: guard and channel smoke tests
+    runs-on: ubuntu-latest
+    needs: [verify]
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve version
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v$(cat VERSION)"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Run release guard
+        run: python scripts/release_notes.py guard "${{ steps.resolve.outputs.tag }}"
+
+      - name: Smoke test single-skill and full-suite npx skills add
+        shell: bash
+        run: |
+          set -euo pipefail
+          SINGLE_DIR="$(mktemp -d)"
+          (cd "$SINGLE_DIR" && npx --yes skills@latest add "$GITHUB_WORKSPACE" -s visualkan-whiteboard -a claude-code -y --copy)
+          python3 "$SINGLE_DIR/.claude/skills/visualkan-whiteboard/scripts/visualkan_runtime.py" status | grep -q "visualkan-whiteboard"
+
+          ALL_DIR="$(mktemp -d)"
+          (cd "$ALL_DIR" && npx --yes skills@latest add "$GITHUB_WORKSPACE" -s '*' -a claude-code -y --copy)
+          for skill in visualkan-whiteboard visualkan-infographic visualkan-presentation visualkan-diagram visualkan-mindmap visualkan-mockup; do
+            test -f "$ALL_DIR/.claude/skills/$skill/SKILL.md"
+            python3 "$ALL_DIR/.claude/skills/$skill/scripts/visualkan_runtime.py" status | grep -q "$skill"
+          done
+
+  publish_release:
+    name: publish github release
+    runs-on: ubuntu-latest
+    needs: [guard_and_channels]
+    if: ${{ inputs.dry_run != true }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Extract release notes
+        run: python scripts/release_notes.py notes "${{ needs.guard_and_channels.outputs.version }}" > /tmp/release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.guard_and_channels.outputs.tag }}"
+          gh release create "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md

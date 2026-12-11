@@ -1,6 +1,6 @@
 {
   "name": "visualkan",
-  "description": "Turns content into visual explanations with seven distinct visual styles",
+  "description": "Six standalone visual explanation skills for whiteboards, infographics, presentations, technical diagrams, mind maps, and UI mockups.",
   "owner": {
     "name": "dapih"
   },
@@ -8,7 +8,7 @@
     {
       "name": "visualkan",
       "source": "./",
-      "description": "Turns content into visual explanations with seven distinct visual styles"
+      "description": "Six standalone visual explanation skills for whiteboards, infographics, presentations, technical diagrams, mind maps, and UI mockups."
     }
   ]
 }

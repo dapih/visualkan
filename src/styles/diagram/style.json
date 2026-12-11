@@ -1,0 +1,17 @@
+{
+  "name": "visualkan-diagram",
+  "style_key": "diagram",
+  "title": "Visualkan Diagram",
+  "description": "Turn architectures, Mermaid flows, and technical specifications into accurate technical diagrams via an interactive interview.",
+  "default_size": "1024x1024",
+  "prefix": "diagram",
+  "required_headers": [
+    "CANVAS",
+    "TITLE",
+    "DIAGRAM TYPE",
+    "NODES/ELEMENTS",
+    "CONNECTIONS",
+    "TYPOGRAPHY",
+    "OVERALL FEEL"
+  ]
+}
