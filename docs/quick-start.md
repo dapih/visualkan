@@ -1,0 +1,91 @@
+# Quick start
+
+Go from zero to your first saved visual explanation in about five minutes.
+
+## What you will build
+
+You will install `visualkan-whiteboard`, walk through its two-part interview on how DNS resolution works, approve the visual plan, and inspect the generated image in `visualkan-output/`.
+
+## 1. Install one skill
+
+Open a terminal in your project folder and install the whiteboard skill:
+
+```bash
+npx skills add dapih/visualkan -s visualkan-whiteboard
+```
+
+If you prefer installing from inside your assistant or installing all six skills at once, see [Installation and configuration](installation.md).
+
+## 2. Check your generation mode
+
+- If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, you are ready. Auto Mode uses your platform's built-in image generator with no API key.
+- If you use **Claude Code**, **OpenCode**, **Cursor**, or another assistant, set one API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) as an environment variable before starting your assistant. See [Installation and configuration](installation.md#image-generation-setup).
+
+## 3. Start the skill
+
+In your AI assistant chat, type:
+
+```text
+/visualkan-whiteboard Explain how DNS resolution works
+```
+
+## 4. Complete the two-part interview
+
+The skill runs a short interview before generating anything.
+
+### Part 1: Deterministic options
+
+Your assistant asks you to confirm five core settings, with defaults marked:
+
+```text
+1. Output format: png (default), svg, gif, animated-gif
+2. Size and orientation: Landscape 1536x1024 (default), Portrait 1024x1536, Square 1024x1024
+3. Draw feel: sketch, normal (default), polished
+4. Information density: simple (3 to 4 sections), moderate (5 to 7, default), detailed (8 to 12)
+5. Frame mode: single (default), multi-frame (3 to 5 progressive frames)
+```
+
+Reply `Accept all defaults` or name any changes you want, such as `Use sketch draw feel`.
+
+### Part 2: Adaptive brainstorming
+
+Next, your assistant asks 1 to 3 targeted questions about your audience and content, each with a recommended option. For DNS resolution, it might ask:
+
+```text
+1. Who is the main reader?
+   Recommended: Developers learning web fundamentals.
+2. Should we trace a single lookup from browser cache to authoritative nameserver in 6 steps?
+   Recommended: Yes, 6 sequential steps.
+```
+
+Reply `Accept recommendations` or adjust the scope in plain English.
+
+## 5. Review and approve the confirmation plan
+
+Your assistant analyzes the topic and shows a summary block before generating or spending any API credits:
+
+```text
+Style: visualkan-whiteboard   Format: png
+Size: 1536x1024               Draw feel: normal
+Density: moderate             Frames: 1
+Route: Auto Mode (generate_image)
+Core concept: How a browser translates a domain name into an IP address through four DNS servers.
+Sections: 1. Browser & OS Cache, 2. Recursive Resolver, 3. Root Nameserver, 4. TLD Nameserver, 5. Authoritative Nameserver, 6. IP Returned
+```
+
+Reply `Confirm` (or ask to change a section title or model first).
+
+## 6. Inspect your saved image
+
+Your assistant saves the finished image inside your project folder and prints a structured summary of every section and connection:
+
+```text
+visualkan-output/whiteboard_20261212_011530.png
+```
+
+Open that file to inspect your whiteboard illustration.
+
+## Next steps
+
+- Try visualizing an existing Markdown document or codebase by asking your assistant to read the file first, then running `/visualkan-diagram` or `/visualkan-infographic`.
+- Read the [User guide](user-guide.md) to explore all six styles, SVG/GIF output, multi-frame series, and OpenRouter model discovery.

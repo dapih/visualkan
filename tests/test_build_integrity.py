@@ -120,3 +120,39 @@ def test_plugin_manifests_and_release_notes_align_with_version():
     assert marketplace["plugins"][0]["source"] == "./"
     assert release_notes.run_guard(f"v{version}", ROOT) == []
     assert "Visualkan is rebuilt" in release_notes.extract_changelog_section(version, ROOT)
+
+
+def test_public_docs_do_not_link_to_private_developer_files():
+    private_names = {
+        "AGENTS.md",
+        "CLAUDE.md",
+        "ARCHITECTURE.md",
+        "LESSONS.md",
+        "PROGRESS.md",
+        "RELEASING.md",
+        "SECURITY.md",
+    }
+    public_docs = [
+        ROOT / "README.md",
+        ROOT / "docs" / "installation.md",
+        ROOT / "docs" / "quick-start.md",
+        ROOT / "docs" / "user-guide.md",
+        ROOT / "docs" / "troubleshooting.md",
+        ROOT / "docs" / "faq.md",
+    ]
+    for doc_path in public_docs:
+        assert doc_path.is_file(), f"Missing public doc: {doc_path.relative_to(ROOT)}"
+        text = doc_path.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^)]+)\)", text):
+            if target.startswith(("http://", "https://", "#", "mailto:")):
+                continue
+            rel_target = target.split("#", 1)[0]
+            if not rel_target:
+                continue
+            resolved = (doc_path.parent / rel_target).resolve()
+            assert resolved.exists(), (
+                f"{doc_path.relative_to(ROOT)} links to missing file {target}"
+            )
+            assert resolved.name not in private_names, (
+                f"{doc_path.relative_to(ROOT)} links to private file {resolved.name}"
+            )

@@ -1,0 +1,49 @@
+# Frequently asked questions
+
+Answers to common questions about installing, configuring, and running Visualkan.
+
+## Do I need an API key to use Visualkan?
+
+No, if you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**. Those platforms use **Auto Mode**, which calls the assistant's built-in image tool at no extra API charge. You only need an API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) on platforms without a built-in image tool, such as Claude Code, OpenCode, or Cursor, or when you want to pick a specific API model.
+
+## Can I install just one style instead of all six?
+
+Yes. Every skill in `skills/` is standalone with zero cross-skill dependencies. Run `npx skills add dapih/visualkan -s visualkan-whiteboard` (or replace `visualkan-whiteboard` with any of the six skill names) to install only what you need.
+
+## What happened to `visualkan-wizard` and `--style` CLI flags?
+
+Both were retired in `v0.1.0`. Typing command flags inside chat is awkward for non-technical users, and maintaining a separate wizard skill doubled the setup steps. Every standalone skill now includes a two-part interactive interview directly inside its workflow, and still lets you pre-fill choices in plain English.
+
+## Why does Visualkan ask questions before generating?
+
+Image models draw whatever you specify and guess everything you leave vague. Asking deterministic format/layout options plus 1 to 3 targeted clarifying questions prevents wasted image calls, catches dense topics that work better as a 3 to 5 frame series, and shows you the full plan before any API credits are spent.
+
+## Which API provider and model should I pick first?
+
+- For **OpenAI**: start with the default `gpt-image-2.6-sunburst`.
+- For **Gemini**: start with the default `gemini-nano-banana-3` (Google AI Studio often provides a free tier to try).
+- For **OpenRouter**: start with the default `microsoft/mai-image-2.7` for `png`, or `recraft/recraft-v4.1-vector` for `svg`. Use OpenRouter's live discovery during the interview if you want to compare prices and newer models.
+
+## How much does generating an image cost?
+
+- **Auto Mode**: Included in your Antigravity, Gemini, or ChatGPT/Codex plan.
+- **API Mode**: Billed per image by OpenAI, Google, or OpenRouter at their current rates. Running `multi-frame` mode makes 3 to 5 separate calls per run. OpenRouter live discovery displays per-model pricing before you choose.
+
+## What data leaves my machine when I use API Mode?
+
+Visualkan sends only the constructed visual prompt to the chosen provider's HTTPS endpoint (`api.openai.com`, `generativelanguage.googleapis.com`, or `openrouter.ai`). Skills skip `.env` files, tokens, and private keys when inspecting codebases, and you approve the exact endpoint and model in the confirmation block before anything is sent. When you choose OpenRouter, OpenRouter routes the prompt to the third-party provider hosting that model.
+
+## Can Visualkan generate SVG vector files and animated GIFs?
+
+Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview. In API Mode, Visualkan switches automatically to the vector/GIF model list (using `recraft/recraft-v4.1-vector` as the OpenRouter default) and verifies returned bytes before saving.
+
+## Where are saved images and model preferences stored?
+
+- **Images**: Saved in `<workspace>/visualkan-output/` (or `~/visualkan-output/` when no workspace is open), named `<prefix>_<yyyymmdd>_<hhmmss>.<ext>`.
+- **Default model preferences**: Saved in `~/.visualkan/config.json`. This file stores only provider and model names, never API keys.
+
+## How do I update or uninstall Visualkan?
+
+- **Update via `npx skills`**: Run `npx skills update`.
+- **Update via Claude Code plugin**: Run `/plugin update visualkan@visualkan`.
+- **Uninstall**: Delete the `visualkan-*` folder(s) from your assistant's skills directory (for example `.claude/skills/visualkan-whiteboard/` or `~/.agents/skills/visualkan-whiteboard/`).

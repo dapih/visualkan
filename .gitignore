@@ -6,3 +6,12 @@ __pycache__/
 .env.*
 visualkan-output/
 skills-lock.json
+
+# Private developer and agent docs (kept locally, excluded from public repo)
+AGENTS.md
+CLAUDE.md
+docs/ARCHITECTURE.md
+docs/LESSONS.md
+docs/PROGRESS.md
+docs/RELEASING.md
+docs/SECURITY.md

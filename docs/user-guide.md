@@ -1,0 +1,129 @@
+# User guide
+
+Learn how to choose styles, customize options in plain English, convert files and Mermaid diagrams, pick image models, and manage output files.
+
+## Choosing the right skill
+
+Each Visualkan style is a standalone skill. Invoke the one that matches your goal:
+
+| Skill | Best for | Default size | Style-specific options |
+|---|---|---|---|
+| `/visualkan-whiteboard` | Teaching, brainstorming, system walkthroughs, approachable explanations | `1536x1024` | Output format, size, draw feel, density, frame mode |
+| `/visualkan-infographic` | Text-heavy reports, numbered steps, comparisons | `1024x1536` | Output format, size, draw feel, density, frame mode |
+| `/visualkan-presentation` | Keynote slides with one main visual and 2 to 5 takeaways | `1536x1024` | Output format, size, draw feel, density, frame mode |
+| `/visualkan-diagram` | Technical flows, system architectures, sequence diagrams, Mermaid conversions | `1024x1024` | Output format, size, draw feel, density, frame mode |
+| `/visualkan-mindmap` | Hierarchical breakdowns, study maps, taxonomies | `1536x1024` | Variant: `colorful` (organic radial, default) or `structured` (XMind-style with badges) |
+| `/visualkan-mockup` | Mobile, desktop, and tablet UI wireframes | Device-dependent | Device: `mobile` (`1024x1536`, default), `tablet` (`1024x1536`), `desktop` (`1536x1024`) |
+
+## How the interview and pre-filling work
+
+Visualkan does not use command flags like `--style` or `--draw-level`. Describe what you want in natural language, and the skill pre-fills those settings before asking only what remains unset.
+
+Examples:
+
+```text
+/visualkan-whiteboard Make a rough sketch portrait whiteboard in 3 frames explaining OAuth2 login
+```
+
+```text
+/visualkan-mindmap Create a structured XMind-style map of our Q3 product roadmap with detailed density
+```
+
+```text
+/visualkan-mockup Desktop admin dashboard wireframe with sidebar navigation, search bar, 4 metric cards, and an orders table
+```
+
+During **Part 2 (Adaptive brainstorming)**, the skill checks whether your material fits inside one image. When your topic or document has too many actors, branches, or stages for one legible frame, it recommends switching to `multi-frame` and proposes a 3 to 5 frame progression.
+
+During **Content analysis**, the skill checks whether your input has enough real facts for the chosen density (`simple` needs 3 sections, `moderate` needs 5, `detailed` needs 8). If your material is thin, it asks for the missing real points instead of inventing filler facts or fake metrics.
+
+## Working with documents, codebases, and Mermaid diagrams
+
+### Existing documents and PRDs
+
+Ask your assistant to read the document first, then invoke the style skill you want:
+
+```text
+Read docs/api-spec.md, then /visualkan-diagram the request lifecycle and auth flow
+```
+
+```text
+Review our meeting notes in notes/retro.md and /visualkan-whiteboard a sketch summary of key action items
+```
+
+### Codebase architecture
+
+Point the skill at a directory or module list. Visualkan skips `.env` files, tokens, and private keys automatically:
+
+```text
+Inspect src/auth/ and src/api/, then /visualkan-diagram the module boundaries and data flow
+```
+
+### Mermaid diagrams
+
+Paste Mermaid code directly in chat or point to a `.mmd` or `.md` file. Visualkan detects Mermaid syntax automatically (`flowchart`, `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `pie`, `mindmap`, `timeline`) and preserves every node and edge label word for word.
+
+```text
+/visualkan-diagram Convert docs/checkout-flow.mmd into a polished diagram
+```
+
+## Generation modes, formats, and models
+
+### Output formats
+
+Every skill asks for your output format in Part 1:
+
+- `png` (default): Standard raster image.
+- `svg`: Static vector XML file.
+- `gif`: Still GIF image.
+- `animated-gif`: Animated GIF image.
+
+### Auto Mode vs API Mode
+
+- **Auto Mode** (Antigravity, Gemini CLI, Codex / ChatGPT Desktop): Automatically uses your platform's built-in image tool (`generate_image` or `image_generation`). No model selection or API key is required. You can ask to use API Mode during the interview if you want a specific OpenAI, Gemini, or OpenRouter model.
+- **API Mode** (automatic on Claude Code, OpenCode, Cursor, and other platforms): Uses the bundled Python script and your configured API key.
+
+### Standard image generation models (`png`)
+
+| Provider | Environment variable | Models | Default |
+|---|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
+| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
+| OpenRouter | `OPENROUTER_API_KEY` | `microsoft/mai-image-2.7`, `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `microsoft/mai-image-2.7` |
+
+### OpenRouter live model discovery (`png` only)
+
+When you select OpenRouter for standard `png` images, Visualkan asks if you want more model options. If you say yes, it fetches OpenRouter's live image model catalog and displays a table with:
+
+- Model ID
+- Provider
+- Release date
+- Pricing
+
+After you pick a model, Visualkan asks whether to save it as your default in `~/.visualkan/config.json`.
+
+### Static Vector (SVG), GIF, and Animated GIF models
+
+| Provider | Environment variable | Models | Default |
+|---|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
+| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
+| OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
+
+OpenRouter uses this hardcoded 3-model list only for `svg`, `gif`, and `animated-gif`. Live discovery is disabled in this mode because very few models produce vector or GIF output reliably.
+
+## Output files and cost control
+
+### Where images are saved
+
+Images save to `visualkan-output/` inside your current project or workspace. If no workspace is open, they save to `~/visualkan-output/`.
+
+Filenames follow `<prefix>_<yyyymmdd>_<hhmmss>.<ext>` (for example `whiteboard_20261212_011530.png`), so multi-frame series sort automatically in generation order. A numeric suffix (`_2`, `_3`) is added only if two frames finish within the same second.
+
+The runtime inspects actual magic bytes or `<svg>` XML headers before saving. If a provider returns a non-matching format when you asked for `svg` or `gif`, Visualkan reports the mismatch and stops rather than saving a mislabeled file.
+
+### Cost and privacy notes
+
+- **Auto Mode** uses your existing platform subscription with no extra API charges.
+- **API Mode** charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), which Visualkan always shows in the Step 5 confirmation block before running.
+- When you use **OpenRouter**, OpenRouter forwards your approved prompt to the underlying third-party model provider for the chosen model slug.
