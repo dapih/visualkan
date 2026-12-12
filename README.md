@@ -73,10 +73,18 @@ Visualkan runs natively on Codex CLI, ChatGPT Desktop, Antigravity, and Gemini C
 ## Quick start
 
 1. **Install one skill** (or all six with `npx skills add dapih/visualkan`):
+  *Install all six skills at once:*
+  ```bash
+  npx skills add dapih/visualkan
+  ```
+
+  *Or install one skill at a time:*
    ```bash
    npx skills add dapih/visualkan -s visualkan-whiteboard
    ```
-   *(Using Claude Code, Antigravity, Codex, or Gemini CLI? See [Install Visualkan](#install-visualkan).)*
+   See all Visualkan skills *[here](#pick-the-style-you-need)*.
+
+  *Using Claude Code, Antigravity, Codex, or Gemini CLI? See [Install Visualkan](#install-visualkan).*
 
 2. **Set an API key only if needed:** Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Auto Mode** with no API key or Python setup. In Claude Code, Cursor, or OpenCode (**API Mode**), export `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (requires Python 3.10+). See [Setting up API keys](#option-2-api-mode-openai-gemini-or-openrouter).
 
