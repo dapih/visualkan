@@ -2,14 +2,15 @@
 
 # Visualkan
 
-Turn topics, notes, Mermaid diagrams, and code summaries into clear visual explanations inside your AI assistant.
+Turn ideas, concepts, topics, notes, Mermaid diagrams, report or code summaries into clear visual explanations inside your AI agents. 
+Runs natively on Codex CLI, ChatGPT Desktop, Antigravity and Gemini CLI. Also fully compatible with Claude Code, Claude Desktop, Cursor, OpenCode, Pi, Hermes, and many other AI agents (requires Python 3.10+ and OpenAI/Gemini/OpenRouter API key for image generation).
 
 [![CI](https://img.shields.io/github/actions/workflow/status/dapih/visualkan/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/dapih/visualkan/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/releases)
 [![License](https://img.shields.io/github/license/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/blob/main/LICENSE)
 
-[Quick Start](docs/quick-start.md) · [Install](docs/installation.md) · [Examples](examples/README.md) · [Styles](#pick-the-style-you-need) · [Models](#supported-models)<br />
-[User Guide](docs/user-guide.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Security](docs/security.md)
+[Quick Start](docs/quick-start.md) · [Install](docs/installation.md) · [Examples](examples/README.md) · [Styles](#pick-the-style-you-need) · [Models](#supported-models) · [User Guide](docs/user-guide.md)<br />
+[Architecture](docs/architecture.md) · [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md)
 
 </div>
 
@@ -75,7 +76,9 @@ Each skill works completely on its own with zero cross-skill dependencies. Insta
    npx skills add dapih/visualkan -s visualkan-whiteboard
    ```
    *(Using Claude Code, Antigravity, Codex, or Gemini CLI? See [Install Visualkan](#install-visualkan).)*
+
 2. **Set an API key only if needed:** Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Auto Mode** with no API key or Python setup. In Claude Code, Cursor, or OpenCode (**API Mode**), export `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (requires Python 3.10+).
+
 3. **Run your first visual in chat:**
    ```text
    /visualkan-whiteboard Explain how DNS works
@@ -134,15 +137,15 @@ Core concept: Checkout request flow from cart validation through payment confirm
 Sections: 1. Cart Validation, 2. Inventory Hold, 3. Payment Gateway, 4. Order Confirmation, 5. Receipt Event
 ```
 
-Saved output example: `visualkan-output/diagram_20261212_011530.png`
+Saved output example: `<your-root-project-directory>/visualkan-output/diagram_20261212_011530.png`
 
 ## Install Visualkan
 
-See [supported AI assistants](docs/installation.md#supported-ai-assistants) for all 10 supported tools and their project/global skills directories.
+See [supported AI agents](docs/installation.md#supported-ai-assistants) for all 10 supported tools and their project/global skills directories.
 
-### Option A: Install from inside your AI assistant
+### Option A: Install from inside your AI agent
 
-Pick your assistant below and run its steps directly.
+Pick your agent below and run its steps directly.
 
 #### Claude Code
 
