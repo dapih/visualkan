@@ -148,7 +148,8 @@ See [supported AI agents](docs/installation.md#supported-ai-assistants) for all 
 
 Pick your agent below and run its steps directly.
 
-#### Claude Code
+<details>
+<summary>Claude Code</summary>
 
 1. Open a Claude Code session.
 2. Run both commands in chat:
@@ -157,7 +158,10 @@ Pick your agent below and run its steps directly.
    /plugin install visualkan@visualkan
    ```
 
-#### Antigravity
+</details>
+
+<details>
+<summary>Antigravity</summary>
 
 1. Open an Antigravity chat session.
 2. Type `/plugin` to open the plugin manager and add `https://github.com/dapih/visualkan`.
@@ -166,7 +170,10 @@ Pick your agent below and run its steps directly.
    agy plugin install https://github.com/dapih/visualkan
    ```
 
-#### Codex CLI and ChatGPT Desktop
+</details>
+
+<details>
+<summary>Codex CLI and ChatGPT Desktop</summary>
 
 1. Open Codex CLI or ChatGPT Desktop.
 2. Invoke the built-in `$skill-installer` skill in chat with this message:
@@ -175,7 +182,10 @@ Pick your agent below and run its steps directly.
    ```
 3. Restart Codex after installation finishes so the new skills appear.
 
-#### Gemini CLI
+</details>
+
+<details>
+<summary>Gemini CLI</summary>
 
 1. Run Gemini CLI's skill installer in your terminal:
    ```bash
@@ -187,13 +197,18 @@ Pick your agent below and run its steps directly.
    ```
 2. Inside your active Gemini CLI session, run `/skills reload` to load the new skills.
 
-#### Cursor, OpenCode, and other AI agents
+</details>
+
+<details>
+<summary>Cursor, OpenCode, and other AI agents</summary>
 
 1. Open chat inside your AI agent.
 2. Ask it to run the installer for all six skills (or add `-s visualkan-whiteboard` for one skill):
    ```text
    Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
    ```
+
+</details>
 
 ### Option B: Install from your terminal
 
@@ -218,18 +233,22 @@ Clone or download this repository and copy any `skills/visualkan-<style>/` folde
 
 <details>
 <summary>Linux/MacOS/WSL:</summary>
+
 ```bash
 python3 "<skill-dir>/scripts/visualkan_runtime.py" status
 ```
 Replace `<skill-dir>` with the absolute path to the installed skill directory (e.g., `~/.agents/skills/visualkan-whiteboard` or `my-project/.agents/skills/visualkan-mindmap`).
+
 </details>
 
 <details>
 <summary>Windows (using Command Prompt):</summary>
+
 ```bash
 python "<skill-dir>/scripts/visualkan_runtime.py" status
 ```
 Replace `<skill-dir>` with the absolute path to the installed skill directory (e.g., `C:\Users\<username>\.agents\skills\visualkan-whiteboard` or `C:\Users\<username>\my-project\.agents\skills\visualkan-mindmap`).
+
 </details>
 
 ## Set up image generation
