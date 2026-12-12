@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · **User Guide** · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · **User Guide** · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
 
 # User guide
 
@@ -84,8 +84,8 @@ Every skill asks for your output format in Part 1:
 
 ### Auto Mode vs API Mode
 
-- **Auto Mode** (Antigravity, Gemini CLI, Codex / ChatGPT Desktop): Automatically uses your platform's built-in image tool (`generate_image` or `image_generation`). No model selection, API key, or Python setup is required. You can ask to use API Mode during the interview if you want a specific OpenAI, Gemini, or OpenRouter model.
-- **API Mode** (automatic on Claude Code, OpenCode, Cursor, and other platforms): Uses the bundled Python script and your configured API key.
+- **Auto Mode** (Antigravity, Gemini CLI, Codex / ChatGPT Desktop): Automatically uses your assistant's built-in image tool (`generate_image` or `image_generation`). No model selection, API key, or Python setup is required. You can ask to use API Mode during the interview if you want a specific OpenAI, Gemini, or OpenRouter model.
+- **API Mode** (automatic in Claude Code, OpenCode, Cursor, Pi, and other AI assistants without a built-in image tool): Uses the bundled Python script and your configured API key.
 
 ### Standard image generation models (`png`)
 
@@ -129,6 +129,6 @@ The runtime inspects actual magic bytes or `<svg>` XML headers before saving. If
 
 ### Cost and privacy notes
 
-- **Auto Mode** uses your existing platform subscription with no extra API charges.
+- **Auto Mode** uses your existing assistant subscription with no extra API charges.
 - **API Mode** charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), which Visualkan always shows in the Step 5 confirmation block before running.
 - When you use **OpenRouter**, OpenRouter forwards your approved prompt to the underlying third-party model provider for the chosen model slug.

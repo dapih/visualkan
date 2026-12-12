@@ -2,13 +2,13 @@
 
 ### Mode routing (Auto Mode vs API Mode)
 
-Check the tools available in your current assistant environment:
+Check the tools available in your current AI assistant environment:
 
 - **Auto Mode (Antigravity, Gemini CLI, Codex / ChatGPT Desktop)**:
-  - If the platform exposes a native image generation tool (`generate_image` or `image_generation`) and the user did not ask for API Mode, use Auto Mode by default.
-  - Auto Mode has no model list, no default model, and no API key. The platform selects the image model automatically.
-  - Users on these platforms may optionally ask to switch to API Mode during the interview.
-- **API Mode (automatic on Claude Code, OpenCode, Cursor, and platforms without a native image tool; optional on Auto Mode platforms)**:
+  - If the assistant exposes a native image generation tool (`generate_image` or `image_generation`) and the user did not ask for API Mode, use Auto Mode by default.
+  - Auto Mode has no model list, no default model, and no API key. The assistant selects the image model automatically.
+  - Users in these assistants may optionally ask to switch to API Mode during the interview.
+- **API Mode (automatic in Claude Code, OpenCode, Cursor, Pi, and AI assistants without a native image tool; optional in Auto Mode assistants)**:
   - Run the bundled runtime at `scripts/visualkan_runtime.py` inside this skill's own directory. Resolve that relative path against the directory this skill was loaded from, not against the current working directory, and write it with forward slashes:
 
 ```bash
@@ -98,7 +98,7 @@ Sections: [numbered titles]
 
 Never write inside this skill's directory or tool configuration folders.
 
-- **Auto Mode**: Call the platform's native image tool with the finished prompt and matching aspect ratio (`3:2` landscape, `2:3` portrait, `1:1` square). Move or save the generated output to `<output-dir>/<prefix>_<yyyymmdd>_<hhmmss>.<ext>`.
+- **Auto Mode**: Call the assistant's native image tool with the finished prompt and matching aspect ratio (`3:2` landscape, `2:3` portrait, `1:1` square). Move or save the generated output to `<output-dir>/<prefix>_<yyyymmdd>_<hhmmss>.<ext>`.
 - **API Mode**: Write the finished prompt to a temporary file (for example `.visualkan-prompt.txt`), never as a shell argument, then run:
 ```bash
 python3 "<this skill's own directory>/scripts/visualkan_runtime.py" generate --prompt-file .visualkan-prompt.txt --output-format <format> --size <WxH> --output "<output-dir>"

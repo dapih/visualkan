@@ -181,7 +181,7 @@ def resolve_provider(requested, mode, env, models_config=None):
     raise UserError(
         "No API image generation key found. Set one of:\n"
         f"{key_lines}\n"
-        f"On {auto_list}, Auto Mode uses the platform's own image tool with no key required."
+        f"In {auto_list}, Auto Mode uses the AI assistant's own image tool with no key required."
     )
 
 

@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · **FAQ**
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · **FAQ**
 
 # Frequently asked questions
 
@@ -8,11 +8,11 @@ Answers to common questions about installing, configuring, and running Visualkan
 
 Only if you use **API Mode**. You do **not** need Python to install Visualkan skills, and you do **not** need Python in **Auto Mode** (Antigravity, Gemini CLI, or Codex / ChatGPT Desktop).
 
-AI coding assistants do not install Python automatically when you install the assistant. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install Python 3.10+ from [python.org/downloads](https://www.python.org/downloads/). Visualkan's script uses only the Python standard library, so zero `pip install` steps are needed.
+AI assistants do not install Python automatically when you install the assistant. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install Python 3.10+ from [python.org/downloads](https://www.python.org/downloads/). Visualkan's script uses only the Python standard library, so zero `pip install` steps are needed.
 
 ## Do I need an API key to use Visualkan?
 
-No, if you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**. Those platforms use **Auto Mode**, which calls the assistant's built-in image tool at no extra API charge. You only need an API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) on platforms without a built-in image tool, such as Claude Code, OpenCode, or Cursor, or when you want to pick a specific API model.
+No, if you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**. Those AI assistants use **Auto Mode**, which calls the assistant's built-in image tool at no extra API charge. You only need an API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) in assistants without a built-in image tool, such as Claude Code, OpenCode, Cursor, or Pi, or when you want to pick a specific API model.
 
 ## Can I install just one style instead of all six?
 

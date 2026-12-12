@@ -16,7 +16,7 @@ Reserve `Read` strictly for `<this skill's own directory>/references/style-templ
 
 ### External data transfer boundary
 
-- In **Auto Mode**, generation stays within your assistant platform's built-in image tool.
+- In **Auto Mode**, generation stays within your AI assistant's built-in image tool.
 - In **API Mode**, the bundled `scripts/visualkan_runtime.py` sends your approved prompt only to the selected provider's hardcoded HTTPS endpoint:
   - OpenAI: `https://api.openai.com/v1/images/generations`
   - Gemini: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (authenticated via `x-goog-api-key` header)

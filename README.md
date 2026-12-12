@@ -8,13 +8,13 @@ Turn topics, notes, Mermaid diagrams, and code summaries into clear visual expla
 [![Latest release](https://img.shields.io/github/v/release/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/releases)
 [![GitHub stars](https://img.shields.io/github/stars/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/stargazers)
 
-[Quick Start](docs/quick-start.md) · [Installation](docs/installation.md) · [Styles](#pick-the-style-you-need) · [Models](#supported-models) · [User Guide](docs/user-guide.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md)
+[Quick Start](docs/quick-start.md) · [Installation](docs/installation.md) · [Examples](examples/README.md) · [Styles](#pick-the-style-you-need) · [Models](#supported-models) · [User Guide](docs/user-guide.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md)
 
 </div>
 
 ## Why Visualkan
 
-Dedicated web tools lock you into fixed templates and manual copy-pasting. Visualkan runs directly inside your AI coding assistant as six independent skills. You pick the style you want, answer a short guided interview in plain English, review the plan before any API call runs, and save finished visuals straight into your project folder.
+Dedicated web tools lock you into fixed templates and manual copy-pasting. Visualkan runs directly inside your AI assistant as six independent skills. You pick the style you want, answer a short guided interview in plain English, review the plan before any API call runs, and save finished visuals straight into your project folder.
 
 Each skill works completely on its own with zero cross-skill dependencies. Install all six together or install only the style you need.
 
@@ -121,7 +121,7 @@ If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, imag
 If you use **Claude Code**, **OpenCode**, **Cursor**, or another assistant without a built-in image tool, Visualkan runs a bundled Python 3.10+ script (`scripts/visualkan_runtime.py`) that uses only Python's standard library (zero `pip install` packages required).
 
 > [!NOTE]
-> Python is **not** needed to install Visualkan skills and **not** needed in Auto Mode. AI coding assistants do not install Python automatically when you install them. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install it from [python.org/downloads](https://www.python.org/downloads/).
+> Python is **not** needed to install Visualkan skills and **not** needed in Auto Mode. AI assistants do not install Python automatically when you install the assistant. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install it from [python.org/downloads](https://www.python.org/downloads/).
 
 1. **Confirm Python 3.10 or later** (API Mode only) by running `python3 --version` in your terminal.
 2. **Create one API key** from your chosen provider:
@@ -199,6 +199,7 @@ See [Step 4 of Installation and configuration](docs/installation.md#step-4-confi
 |---|---|
 | [Quick start](docs/quick-start.md) | Five-minute walkthrough from install to your first saved whiteboard image |
 | [Installation and configuration](docs/installation.md) | Assistant commands, terminal install, Python guide, API keys, and override variables |
+| [Examples gallery](examples/README.md) | Twelve full skill runs with prompts, mid-work briefs, and output images |
 | [User guide](docs/user-guide.md) | All six styles, interview flow, Mermaid and file workflows, models, and output files |
 | [Troubleshooting](docs/troubleshooting.md) | Fixes for hidden skills, Windows Python issues, key errors, and format mismatches |
 | [FAQ](docs/faq.md) | Answers about Python, API keys, vector/GIF models, pricing, and data privacy |

@@ -164,3 +164,47 @@ def test_public_docs_do_not_link_to_private_developer_files():
             assert resolved.name not in private_names, (
                 f"{doc_path.relative_to(ROOT)} links to private file {resolved.name}"
             )
+
+
+def test_examples_gallery_is_complete_and_valid():
+    sys.path.insert(0, str(ROOT / "src" / "shared"))
+    import runtime  # noqa: E402
+
+    examples_dir = ROOT / "examples"
+    gallery = (examples_dir / "README.md").read_text(encoding="utf-8")
+    styles = ["whiteboard", "infographic", "presentation", "diagram", "mindmap", "mockup"]
+
+    for style_key in styles:
+        style_cfg = json.loads(
+            (ROOT / "src" / "styles" / style_key / "style.json").read_text(encoding="utf-8")
+        )
+        style_dir = examples_dir / style_key
+        subdirs = sorted(p for p in style_dir.iterdir() if p.is_dir())
+        assert len(subdirs) == 2, f"{style_key} must have 2 examples, found {len(subdirs)}"
+        for example_dir in subdirs:
+            rel_link = f"{style_key}/{example_dir.name}/README.md"
+            assert rel_link in gallery, f"examples/README.md missing link to {rel_link}"
+            readme_text = (example_dir / "README.md").read_text(encoding="utf-8")
+            for heading in (
+                "## 1. Initial prompt",
+                "## 2. Interview summary",
+                "## 3. Mid-work brief",
+                "## 4. Generated output",
+                "## 5. Delivery summary",
+            ):
+                assert heading in readme_text, f"{rel_link} missing {heading}"
+            img_files = [
+                f for f in example_dir.iterdir() if f.is_file() and f.stem == "output" and f.suffix in (".jpg", ".png", ".webp")
+            ]
+            assert len(img_files) == 1 and img_files[0].stat().st_size > 1024, (
+                f"{rel_link} missing non-empty output image"
+            )
+            assert f"]({img_files[0].name})" in readme_text
+            match = re.search(r"<details>.*?```text\n(.*?)\n```\s*</details>", readme_text, re.S)
+            assert match, f"{rel_link} missing full image prompt block"
+            variant = (
+                ("structured" if "structured" in example_dir.name else "colorful")
+                if style_key == "mindmap"
+                else None
+            )
+            assert runtime.prompt_gaps(match.group(1), style_cfg, variant=variant) == []

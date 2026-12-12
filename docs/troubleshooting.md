@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [User Guide](user-guide.md) · **Troubleshooting** · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · **Troubleshooting** · [FAQ](faq.md)
 
 # Troubleshooting
 

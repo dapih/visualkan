@@ -1,8 +1,8 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
 
 # Installation and configuration
 
-Install Visualkan into your AI coding assistant and set up image generation. You can install all six style skills together or install a single standalone skill.
+Install Visualkan into your AI assistant (such as Claude Code, Antigravity, Codex, ChatGPT Desktop, Gemini CLI, Cursor, OpenCode, or Pi) and set up image generation. You can install all six style skills together or install a single standalone skill.
 
 ## Supported AI assistants
 
@@ -132,7 +132,7 @@ Visualkan supports two modes for creating images.
 
 ### Auto Mode (no API key or Python needed)
 
-**Antigravity**, **Gemini CLI**, and **Codex / ChatGPT Desktop** include built-in image generation. Visualkan uses **Auto Mode** on those platforms by default.
+**Antigravity**, **Gemini CLI**, and **Codex / ChatGPT Desktop** include built-in image generation. Visualkan uses **Auto Mode** in those AI assistants by default.
 
 - No API key is needed.
 - No Python installation is needed.
@@ -151,7 +151,7 @@ You can still switch to **API Mode** during the interview if you want a specific
 - You **do** need Python 3.10 or later in **API Mode**, because the bundled helper script (`scripts/visualkan_runtime.py`) runs with Python's standard library (zero `pip install` packages required).
 
 > [!NOTE]
-> AI coding assistants (such as Antigravity, Codex, and Claude Code) do **not** automatically install Python on your computer when you install the assistant. Most macOS and Linux computers already include Python 3, while Windows users running API Mode may need to install it once.
+> AI assistants (such as Antigravity, Codex, and Claude Code) do **not** automatically install Python on your computer when you install the assistant. Most macOS and Linux computers already include Python 3, while Windows users running API Mode may need to install it once.
 
 #### Step 1: Check Python 3.10 or later
 

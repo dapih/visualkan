@@ -18,7 +18,7 @@ Keep every parsed node label and edge label word for word.
 
 ### Step 1: Part 1 deterministic options
 
-Use the platform's interactive question tool if available; otherwise present one compact numbered message with defaults marked and an option to accept all defaults at once.
+Use your AI assistant's interactive question tool if available; otherwise present one compact numbered message with defaults marked and an option to accept all defaults at once.
 
 Ask for these settings (skipping any already given by the user):
 1. **Output format**:

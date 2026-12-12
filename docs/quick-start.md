@@ -1,4 +1,4 @@
-[Home](../README.md) · **Quick Start** · [Installation](installation.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · **Quick Start** · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
 
 # Quick start
 
@@ -20,7 +20,7 @@ If you prefer installing from inside your assistant or installing all six skills
 
 ## 2. Check your generation mode
 
-- If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, you are ready. Auto Mode uses your platform's built-in image generator with no API key.
+- If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, you are ready. Auto Mode uses your assistant's built-in image generator with no API key.
 - If you use **Claude Code**, **OpenCode**, **Cursor**, or another assistant, set one API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) as an environment variable before starting your assistant. See [Installation and configuration](installation.md#image-generation-setup).
 
 ## 3. Start the skill
