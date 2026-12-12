@@ -1,6 +1,8 @@
+[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+
 # Installation and configuration
 
-Install Visualkan into your AI coding assistant and configure image generation. You can install all six style skills together or install one standalone skill.
+Install Visualkan into your AI coding assistant and set up image generation. You can install all six style skills together or install a single standalone skill.
 
 ## Supported AI assistants
 
@@ -19,62 +21,71 @@ Install Visualkan into your AI coding assistant and configure image generation. 
 
 ## Method 1: Install from inside your AI assistant
 
-Use your assistant's built-in command or ask the assistant directly in chat.
+Follow the numbered steps for your assistant below.
 
 ### Claude Code
 
-Run these slash commands inside Claude Code:
-
-```text
-/plugin marketplace add dapih/visualkan
-/plugin install visualkan@visualkan
-```
+1. Open a Claude Code session.
+2. Run both slash commands in chat:
+   ```text
+   /plugin marketplace add dapih/visualkan
+   /plugin install visualkan@visualkan
+   ```
+3. Verify the skills appear by typing `/visualkan-` in chat.
 
 ### Antigravity
 
-Open the plugin manager from chat by typing `/plugin`, then add `https://github.com/dapih/visualkan`. From a terminal, you can also run:
-
-```bash
-agy plugin install https://github.com/dapih/visualkan
-```
+1. Open an Antigravity chat session.
+2. Type `/plugin` in chat to open the plugin manager and add `https://github.com/dapih/visualkan`.
+3. Alternatively, install from your terminal:
+   ```bash
+   agy plugin install https://github.com/dapih/visualkan
+   ```
 
 ### Codex CLI and ChatGPT Desktop
 
-Invoke the built-in `$skill-installer` skill in chat and ask it to install from `https://github.com/dapih/visualkan` (or target one folder such as `skills/visualkan-whiteboard`). Restart Codex after installation finishes so the new skills appear.
+1. Open Codex CLI or ChatGPT Desktop.
+2. Run the built-in `$skill-installer` skill in chat:
+   ```text
+   $skill-installer Install skills from https://github.com/dapih/visualkan
+   ```
+   To install only one skill, name its folder inside the repo:
+   ```text
+   $skill-installer Install skills/visualkan-whiteboard from https://github.com/dapih/visualkan
+   ```
+3. Restart Codex so it reloads your skills folder.
 
 ### Gemini CLI
 
-Install from your terminal with Gemini CLI's built-in skills command:
-
-```bash
-gemini skills install https://github.com/dapih/visualkan.git
-```
-
-To install only one style skill, pass `--path`:
-
-```bash
-gemini skills install https://github.com/dapih/visualkan.git --path skills/visualkan-whiteboard
-```
-
-Inside an active Gemini CLI session, run `/skills list` to check loaded skills and `/skills reload` to refresh after installing.
+1. Run Gemini CLI's built-in installer in your terminal:
+   ```bash
+   gemini skills install https://github.com/dapih/visualkan.git
+   ```
+   To install only one style skill, add `--path`:
+   ```bash
+   gemini skills install https://github.com/dapih/visualkan.git --path skills/visualkan-whiteboard
+   ```
+2. Inside your active Gemini CLI session, reload skills and confirm they are listed:
+   ```text
+   /skills reload
+   /skills list
+   ```
 
 ### Cursor, OpenCode, and other assistants with terminal access
 
-Paste this instruction into chat and let your assistant run the installer for you:
-
-```text
-Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
-```
-
-To install only one skill instead of all six, name it with `-s`:
-
-```text
-Install visualkan-whiteboard by running: npx skills add dapih/visualkan -s visualkan-whiteboard
-```
+1. Open chat in your assistant.
+2. Ask it to run the installer for all six skills:
+   ```text
+   Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
+   ```
+3. To install only one skill, name it with `-s`:
+   ```text
+   Install visualkan-whiteboard by running: npx skills add dapih/visualkan -s visualkan-whiteboard
+   ```
 
 ## Method 2: Install from your terminal
 
-If you have Node.js installed, run `npx skills add` in your project folder. Project scope is the default.
+If you have Node.js installed, run `npx skills add` inside your project folder. Project scope is the default.
 
 Install all six skills:
 
@@ -113,41 +124,51 @@ Every folder inside `skills/` is completely self-contained.
 
 1. Download or clone `https://github.com/dapih/visualkan`.
 2. Copy any `skills/visualkan-<style>/` folder into your assistant's project or global skills directory from the table above.
-3. Keep the `SKILL.md`, `references/`, and `scripts/` subdirectories together inside that copied folder.
+3. Keep `SKILL.md`, `references/`, and `scripts/` together inside that copied folder.
 
 ## Image generation setup
 
 Visualkan supports two modes for creating images.
 
-### Auto Mode (no API key needed)
+### Auto Mode (no API key or Python needed)
 
 **Antigravity**, **Gemini CLI**, and **Codex / ChatGPT Desktop** include built-in image generation. Visualkan uses **Auto Mode** on those platforms by default.
 
 - No API key is needed.
 - No Python installation is needed.
-- No model list setup is needed.
+- No model setup is needed.
 
-You can still switch to **API Mode** during the skill interview if you want a specific provider or OpenRouter model.
+You can still switch to **API Mode** during the interview if you want a specific provider or OpenRouter model.
 
 ### API Mode (OpenAI, Gemini, or OpenRouter)
 
 **Claude Code**, **OpenCode**, **Cursor**, and other assistants without a built-in image tool use **API Mode** automatically.
 
+#### Do you need Python?
+
+- You do **not** need Python to install Visualkan skills.
+- You do **not** need Python in Auto Mode.
+- You **do** need Python 3.10 or later in **API Mode**, because the bundled helper script (`scripts/visualkan_runtime.py`) runs with Python's standard library (zero `pip install` packages required).
+
+> [!NOTE]
+> AI coding assistants (such as Antigravity, Codex, and Claude Code) do **not** automatically install Python on your computer when you install the assistant. Most macOS and Linux computers already include Python 3, while Windows users running API Mode may need to install it once.
+
 #### Step 1: Check Python 3.10 or later
 
-API Mode runs a bundled Python script that uses only the Python standard library. No `pip install` step is needed.
-
-Check your version in a terminal:
-
-```bash
-python3 --version
-```
-
-If `python3` prints a version older than `3.10`, or fails to run, install Python from [python.org/downloads](https://www.python.org/downloads/). On Windows, if `python3` opens the Microsoft Store instead of printing a version, install Python from `python.org` and check **Add python.exe to PATH** during setup.
+1. Open your terminal and run:
+   ```bash
+   python3 --version
+   ```
+   On Windows PowerShell, you can also run `python --version`.
+2. If the printed version is `3.10` or higher, continue to Step 2.
+3. If the command fails, prints an older version, or opens the Microsoft Store on Windows:
+   1. Download the installer from [python.org/downloads](https://www.python.org/downloads/).
+   2. On Windows, check **Add python.exe to PATH** on the first installer screen.
+   3. Complete the install, open a new terminal window, and run `python --version` again to confirm.
 
 #### Step 2: Get an API key
 
-An API key is a private password that identifies your account to an image service. Keep it secret and never commit it to a repository. Pick one provider below:
+An API key is a private password that identifies your account to an image provider. Keep it secret and never paste it into a prompt or commit it to git. Pick one provider below:
 
 - **OpenAI (`OPENAI_API_KEY`)**:
   1. Open [platform.openai.com/api-keys](https://platform.openai.com/api-keys) and sign in.
@@ -164,7 +185,7 @@ An API key is a private password that identifies your account to an image servic
 
 #### Step 3: Store your API key as an environment variable
 
-Set your key in an environment variable so your assistant never asks you to paste it into chat. Replace `OPENAI_API_KEY` and `"sk-..."` with your chosen provider variable (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) and real key.
+Set your key in an environment variable so your assistant reads it locally without you pasting secrets into chat. Replace `OPENAI_API_KEY` and `"sk-..."` with your chosen variable (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) and real key.
 
 ##### Windows (PowerShell, current terminal window only)
 
@@ -181,12 +202,13 @@ set OPENAI_API_KEY=sk-...
 ##### Windows (permanent across restarts)
 
 1. Press the **Windows** key and type `env`.
-2. Open **Edit environment variables for your account**.
+2. Click **Edit environment variables for your account**.
 3. Under **User variables**, click **New**.
-4. Enter `OPENAI_API_KEY` as the **Variable name**.
-5. Paste your key as the **Variable value**.
-6. Click **OK** on every open dialog.
-7. Close and reopen your terminal and AI assistant so they load the new variable.
+4. Type `OPENAI_API_KEY` (or `GEMINI_API_KEY` or `OPENROUTER_API_KEY`) in **Variable name**.
+5. Paste your key in **Variable value**.
+6. Click **OK** on the **New User Variable** dialog.
+7. Click **OK** on the **Environment Variables** window.
+8. Close and reopen your terminal and AI assistant so they load the new variable.
 
 ##### macOS (current terminal window only)
 
@@ -198,10 +220,15 @@ export OPENAI_API_KEY="sk-..."
 
 Modern macOS uses zsh by default (`~/.zshrc`). If you use bash, edit `~/.bash_profile` instead.
 
-```bash
-echo 'export OPENAI_API_KEY="sk-..."' >> ~/.zshrc
-source ~/.zshrc
-```
+1. Append the export command to `~/.zshrc`:
+   ```bash
+   echo 'export OPENAI_API_KEY="sk-..."' >> ~/.zshrc
+   ```
+2. Reload your shell profile:
+   ```bash
+   source ~/.zshrc
+   ```
+3. Reopen your AI assistant if it is already running.
 
 ##### Linux (current terminal window only)
 
@@ -213,34 +240,104 @@ export OPENAI_API_KEY="sk-..."
 
 Edit `~/.bashrc` (or `~/.zshrc` if you use zsh):
 
-```bash
-echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc
-source ~/.bashrc
+1. Append the export command to `~/.bashrc`:
+   ```bash
+   echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc
+   ```
+2. Reload your shell profile:
+   ```bash
+   source ~/.bashrc
+   ```
+3. Reopen your AI assistant if it is already running.
+
+#### Step 4: Configure default provider and model overrides (optional)
+
+When you run in API Mode without naming a provider or model, Visualkan checks these optional read-only environment variables first, then falls back to the first API key found in the order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`.
+
+Visualkan never writes config files or edits shell profiles. You manage all four variables manually:
+
+| Environment variable | Applies to formats | Purpose | Valid values |
+|---|---|---|---|
+| `VISUALKAN_STANDARD_PROVIDER` | `png` | Default API provider | `openai`, `gemini`, `openrouter` |
+| `VISUALKAN_STANDARD_MODEL` | `png` | Default model for that provider | Any curated `png` model, or any OpenRouter `provider/model` slug |
+| `VISUALKAN_VECTOR_GIF_PROVIDER` | `svg`, `gif`, `animated-gif` | Default API provider | `openai`, `gemini`, `openrouter` |
+| `VISUALKAN_VECTOR_GIF_MODEL` | `svg`, `gif`, `animated-gif` | Default model for that provider | Curated vector/GIF model matching the chosen provider |
+
+> [!TIP]
+> Always set the matching provider variable together with a model variable. For example, if `OPENAI_API_KEY` is set alongside `OPENROUTER_API_KEY`, setting `VISUALKAN_STANDARD_MODEL` to an OpenRouter slug without setting `VISUALKAN_STANDARD_PROVIDER="openrouter"` causes OpenAI to reject the OpenRouter model name.
+
+##### Example A: Standard image (`png`) defaults (OpenRouter + FLUX 3.1 Image)
+
+**Windows PowerShell (current window only):**
+
+```powershell
+$env:VISUALKAN_STANDARD_PROVIDER = "openrouter"
+$env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
 ```
 
-Reopen your terminal and AI assistant after saving permanent changes.
+**Windows (permanent across restarts):**
 
-#### Step 4: Provider precedence and read-only default overrides
+1. Press the **Windows** key and type `env`.
+2. Click **Edit environment variables for your account**.
+3. Under **User variables**, click **New**.
+4. Set **Variable name** to `VISUALKAN_STANDARD_PROVIDER` and **Variable value** to `openrouter`, then click **OK**.
+5. Click **New** again under **User variables**.
+6. Set **Variable name** to `VISUALKAN_STANDARD_MODEL` and **Variable value** to `black-forest-labs/flux-3-1-image`, then click **OK**.
+7. Click **OK** to close the **Environment Variables** window.
+8. Close and reopen your terminal and AI assistant.
 
-When you run in API Mode without naming a provider, Visualkan picks a provider in this order:
+**macOS (`~/.zshrc`):**
 
-1. Your optional mode-specific environment variable (`VISUALKAN_STANDARD_PROVIDER` for `png`, or `VISUALKAN_VECTOR_GIF_PROVIDER` for `svg`, `gif`, and `animated-gif`), if its matching API key is set.
-2. The first API key found in the order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`.
+1. Save both lines to `~/.zshrc` and reload:
+   ```bash
+   echo 'export VISUALKAN_STANDARD_PROVIDER="openrouter"' >> ~/.zshrc
+   echo 'export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"' >> ~/.zshrc
+   source ~/.zshrc
+   ```
+2. Reopen your AI assistant if it is already running.
 
-You can also pre-select a default model manually with read-only environment variables (`VISUALKAN_STANDARD_MODEL` or `VISUALKAN_VECTOR_GIF_MODEL`). Visualkan never writes config files or edits shell profiles on your behalf.
+**Linux (`~/.bashrc`):**
 
-For example, to make OpenRouter with `black-forest-labs/flux-3-1-image` your default for standard `png` images, set both variables using the same steps you used for your API key:
+1. Save both lines to `~/.bashrc` and reload:
+   ```bash
+   echo 'export VISUALKAN_STANDARD_PROVIDER="openrouter"' >> ~/.bashrc
+   echo 'export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"' >> ~/.bashrc
+   source ~/.bashrc
+   ```
+2. Reopen your AI assistant if it is already running.
 
-- **Windows PowerShell (current window):**
-  ```powershell
-  $env:VISUALKAN_STANDARD_PROVIDER = "openrouter"
-  $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
-  ```
-- **Windows (permanent):** Add both `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` under **User variables** in **Edit environment variables for your account**, then reopen your terminal and assistant.
-- **macOS (`~/.zshrc`) / Linux (`~/.bashrc`):**
-  ```bash
-  export VISUALKAN_STANDARD_PROVIDER="openrouter"
-  export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"
-  ```
+##### Example B: Vector and GIF (`svg`, `gif`, `animated-gif`) defaults (OpenRouter + Recraft V4.1 Vector)
 
-For `svg`, `gif`, or `animated-gif` defaults, use `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` in the same way.
+**Windows PowerShell (current window only):**
+
+```powershell
+$env:VISUALKAN_VECTOR_GIF_PROVIDER = "openrouter"
+$env:VISUALKAN_VECTOR_GIF_MODEL = "recraft/recraft-v4.1-vector"
+```
+
+**Windows (permanent across restarts):**
+
+1. Press the **Windows** key and type `env`.
+2. Click **Edit environment variables for your account**.
+3. Under **User variables**, click **New**.
+4. Set **Variable name** to `VISUALKAN_VECTOR_GIF_PROVIDER` and **Variable value** to `openrouter`, then click **OK**.
+5. Click **New** again under **User variables**.
+6. Set **Variable name** to `VISUALKAN_VECTOR_GIF_MODEL` and **Variable value** to `recraft/recraft-v4.1-vector`, then click **OK**.
+7. Click **OK** to close the **Environment Variables** window.
+8. Close and reopen your terminal and AI assistant.
+
+**macOS (`~/.zshrc`):**
+
+```bash
+echo 'export VISUALKAN_VECTOR_GIF_PROVIDER="openrouter"' >> ~/.zshrc
+echo 'export VISUALKAN_VECTOR_GIF_MODEL="recraft/recraft-v4.1-vector"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+**Linux (`~/.bashrc`):**
+
+```bash
+echo 'export VISUALKAN_VECTOR_GIF_PROVIDER="openrouter"' >> ~/.bashrc
+echo 'export VISUALKAN_VECTOR_GIF_MODEL="recraft/recraft-v4.1-vector"' >> ~/.bashrc
+source ~/.bashrc
+```

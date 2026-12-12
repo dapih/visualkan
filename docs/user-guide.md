@@ -1,3 +1,5 @@
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · **User Guide** · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+
 # User guide
 
 Learn how to choose styles, customize options in plain English, convert files and Mermaid diagrams, pick image models, and manage output files.
@@ -63,10 +65,10 @@ Inspect src/auth/ and src/api/ and summarize the module boundaries and data flow
 
 ### Mermaid diagrams
 
-Paste Mermaid code directly in chat or point to a `.mmd` or `.md` file. Visualkan detects Mermaid syntax automatically (`flowchart`, `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `pie`, `mindmap`, `timeline`) and preserves every node and edge label word for word.
+Paste Mermaid code directly in chat, or ask your assistant to read a `.mmd` or `.md` file first before calling a skill. Visualkan detects Mermaid syntax automatically (`flowchart`, `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `pie`, `mindmap`, `timeline`) and preserves every node and edge label word for word.
 
 ```text
-/visualkan-diagram Convert docs/checkout-flow.mmd into a polished diagram
+Read docs/checkout-flow.mmd, then /visualkan-diagram convert it into a polished diagram
 ```
 
 ## Generation modes, formats, and models
@@ -82,7 +84,7 @@ Every skill asks for your output format in Part 1:
 
 ### Auto Mode vs API Mode
 
-- **Auto Mode** (Antigravity, Gemini CLI, Codex / ChatGPT Desktop): Automatically uses your platform's built-in image tool (`generate_image` or `image_generation`). No model selection or API key is required. You can ask to use API Mode during the interview if you want a specific OpenAI, Gemini, or OpenRouter model.
+- **Auto Mode** (Antigravity, Gemini CLI, Codex / ChatGPT Desktop): Automatically uses your platform's built-in image tool (`generate_image` or `image_generation`). No model selection, API key, or Python setup is required. You can ask to use API Mode during the interview if you want a specific OpenAI, Gemini, or OpenRouter model.
 - **API Mode** (automatic on Claude Code, OpenCode, Cursor, and other platforms): Uses the bundled Python script and your configured API key.
 
 ### Standard image generation models (`png`)
@@ -112,7 +114,8 @@ After you pick a model, Visualkan asks if you want to make it your default. If y
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
 
-OpenRouter uses this hardcoded 3-model list only for `svg`, `gif`, and `animated-gif`. Live discovery is disabled in this mode because very few models produce vector or GIF output reliably.
+> [!NOTE]
+> Image models that natively generate vector (SVG) and GIF outputs are still very limited. As of December 12, 2026, OpenRouter's native SVG and GIF options are limited to **GPT Image 2.6 Sunburst**, **GPT Image 2.6 Flare**, **Nano Banana 3**, **Recraft V4.1 Vector**, **Recraft V4.1 Vector Pro**, **Recraft V4 Vector**, and **Recraft V4.1 Styles Vector**. Because so few models support those formats reliably, Visualkan uses the curated 3-model OpenRouter list above and disables live discovery for `svg`, `gif`, and `animated-gif` runs.
 
 ## Output files and cost control
 

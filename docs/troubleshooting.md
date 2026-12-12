@@ -1,3 +1,5 @@
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [User Guide](user-guide.md) · **Troubleshooting** · [FAQ](faq.md)
+
 # Troubleshooting
 
 Fixes for common installation, environment, and image generation errors.

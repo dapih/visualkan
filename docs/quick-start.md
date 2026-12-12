@@ -1,3 +1,5 @@
+[Home](../README.md) · **Quick Start** · [Installation](installation.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+
 # Quick start
 
 Go from zero to your first saved visual explanation in about five minutes.

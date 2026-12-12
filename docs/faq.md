@@ -1,6 +1,14 @@
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · **FAQ**
+
 # Frequently asked questions
 
 Answers to common questions about installing, configuring, and running Visualkan.
+
+## Do I need Python installed?
+
+Only if you use **API Mode**. You do **not** need Python to install Visualkan skills, and you do **not** need Python in **Auto Mode** (Antigravity, Gemini CLI, or Codex / ChatGPT Desktop).
+
+AI coding assistants do not install Python automatically when you install the assistant. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install Python 3.10+ from [python.org/downloads](https://www.python.org/downloads/). Visualkan's script uses only the Python standard library, so zero `pip install` steps are needed.
 
 ## Do I need an API key to use Visualkan?
 
@@ -35,7 +43,7 @@ Visualkan sends only the constructed visual prompt to the chosen provider's HTTP
 
 ## Can Visualkan generate SVG vector files and animated GIFs?
 
-Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview. In API Mode, Visualkan switches automatically to the vector/GIF model list (using `recraft/recraft-v4.1-vector` as the OpenRouter default) and verifies returned bytes before saving.
+Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview. Image models with native vector and GIF capability are still scarce. As of December 12, 2026, OpenRouter's native SVG and GIF options are limited to **GPT Image 2.6 Sunburst**, **GPT Image 2.6 Flare**, **Nano Banana 3**, **Recraft V4.1 Vector**, **Recraft V4.1 Vector Pro**, **Recraft V4 Vector**, and **Recraft V4.1 Styles Vector**. In API Mode, Visualkan switches automatically to its curated 3-model OpenRouter list (`recraft/recraft-v4.1-vector` by default) and verifies returned bytes before saving.
 
 ## Where are saved images and model preferences stored?
 
