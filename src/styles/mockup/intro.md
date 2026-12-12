@@ -1,6 +1,6 @@
 # Visualkan Mockup
 
-Create mobile, desktop, or tablet UI wireframes and interface mockups from product specs, PRDs, or existing codebases.
+Create mobile, desktop, or tablet UI wireframes and interface mockups from product specs, feature notes, or UI summaries shared in conversation.
 
 ## Style defaults
 

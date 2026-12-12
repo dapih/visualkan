@@ -1,6 +1,6 @@
 # Visualkan
 
-Turn any topic, document, Mermaid diagram, or codebase into a clear visual explanation directly inside your AI coding assistant.
+Turn any topic, notes, Mermaid diagram, or code summary into a clear visual explanation directly inside your AI coding assistant.
 
 Web tools like NotebookLM lock you into fixed templates and manual copy-pasting. Visualkan brings visual explanation straight into your workflow as six standalone skills. You pick a style, answer a short two-part interview in plain English, review the exact plan before spending a cent, and get publication-ready images saved right inside your project.
 
@@ -21,7 +21,7 @@ Every style is an independent skill with zero dependencies on the others. Instal
 
 Visualkan replaces complex command flags with a guided conversation.
 
-1. **Share what you want to visualize.** Type a topic, point at a file or codebase, or paste a Mermaid diagram. For example, type `/visualkan-whiteboard Explain how DNS resolution works`.
+1. **Share what you want to visualize.** Describe a topic, paste notes or a Mermaid diagram, or ask your assistant to read a file first before invoking a skill. For example, type `/visualkan-whiteboard Explain how DNS resolution works`.
 2. **Pick your deterministic settings (Part 1).** Choose output format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, and single or multi-frame output. You can also accept all defaults in one reply.
 3. **Sharpen the idea together (Part 2).** Answer 1 to 3 targeted clarifying questions, each with a recommended option. When a topic is too dense for one legible image, the skill recommends a 3 to 5 frame progressive series.
 4. **Approve the plan, then generate.** Review the extracted sections, visual metaphors, and route before anything runs. Your finished image saves to `visualkan-output/` in your project folder.
@@ -118,7 +118,9 @@ See [Installation and configuration](docs/installation.md#image-generation-setup
 - **Gemini (`GEMINI_API_KEY`)**: `gemini-nano-banana-3` (default), `gemini-nano-banana-2.1`
 - **OpenRouter (`OPENROUTER_API_KEY`)**: `microsoft/mai-image-2.7` (default), `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst`
 
-When using OpenRouter for `png` images, Visualkan can fetch the live OpenRouter image catalog with provider, release date, and pricing, then save your chosen model to `~/.visualkan/config.json`.
+When using OpenRouter for `png` images, Visualkan can fetch the live OpenRouter image catalog with provider, release date, and pricing, then print the exact `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` commands so you can set your default manually.
+
+Set optional read-only default provider or model overrides manually via environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, and `VISUALKAN_VECTOR_GIF_MODEL`). Visualkan never writes config files or edits shell profiles.
 
 ### Static Vector (SVG), GIF, and Animated GIF (`svg`, `gif`, `animated-gif`)
 

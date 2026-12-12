@@ -1,6 +1,6 @@
 # Visualkan Infographic
 
-Create structured, numbered editorial infographics from documents, step-by-step guides, comparisons, or data-rich topics. Best for text-heavy content that needs clear hierarchy.
+Create structured, numbered editorial infographics from notes, step-by-step guides, comparisons, or data-rich topics shared in conversation. Best for text-heavy content that needs clear hierarchy.
 
 ## Style defaults
 

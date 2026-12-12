@@ -98,7 +98,7 @@ Target a specific assistant or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.0
+npx skills add dapih/visualkan#v0.1.1
 ```
 
 Update an existing installation later:
@@ -220,11 +220,27 @@ source ~/.bashrc
 
 Reopen your terminal and AI assistant after saving permanent changes.
 
-#### Step 4: Provider precedence and saved defaults
+#### Step 4: Provider precedence and read-only default overrides
 
 When you run in API Mode without naming a provider, Visualkan picks a provider in this order:
 
-1. Your saved default provider in `~/.visualkan/config.json` (if its API key is set).
+1. Your optional mode-specific environment variable (`VISUALKAN_STANDARD_PROVIDER` for `png`, or `VISUALKAN_VECTOR_GIF_PROVIDER` for `svg`, `gif`, and `animated-gif`), if its matching API key is set.
 2. The first API key found in the order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`.
 
-When you pick a model during OpenRouter discovery and choose to save it as your default, Visualkan writes only your non-secret preference to `~/.visualkan/config.json`. API keys never leave your environment variables.
+You can also pre-select a default model manually with read-only environment variables (`VISUALKAN_STANDARD_MODEL` or `VISUALKAN_VECTOR_GIF_MODEL`). Visualkan never writes config files or edits shell profiles on your behalf.
+
+For example, to make OpenRouter with `black-forest-labs/flux-3-1-image` your default for standard `png` images, set both variables using the same steps you used for your API key:
+
+- **Windows PowerShell (current window):**
+  ```powershell
+  $env:VISUALKAN_STANDARD_PROVIDER = "openrouter"
+  $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
+  ```
+- **Windows (permanent):** Add both `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` under **User variables** in **Edit environment variables for your account**, then reopen your terminal and assistant.
+- **macOS (`~/.zshrc`) / Linux (`~/.bashrc`):**
+  ```bash
+  export VISUALKAN_STANDARD_PROVIDER="openrouter"
+  export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"
+  ```
+
+For `svg`, `gif`, or `animated-gif` defaults, use `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` in the same way.

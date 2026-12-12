@@ -39,6 +39,8 @@ During **Content analysis**, the skill checks whether your input has enough real
 
 ## Working with documents, codebases, and Mermaid diagrams
 
+Visualkan skills work strictly from content already shared in your conversation. When you want to visualize a file or code module, ask your assistant to read or summarize it into chat before running a Visualkan skill.
+
 ### Existing documents and PRDs
 
 Ask your assistant to read the document first, then invoke the style skill you want:
@@ -53,10 +55,10 @@ Review our meeting notes in notes/retro.md and /visualkan-whiteboard a sketch su
 
 ### Codebase architecture
 
-Point the skill at a directory or module list. Visualkan skips `.env` files, tokens, and private keys automatically:
+Ask your assistant to inspect the relevant modules first (without reading `.env` files, tokens, or private keys), then visualize the summary:
 
 ```text
-Inspect src/auth/ and src/api/, then /visualkan-diagram the module boundaries and data flow
+Inspect src/auth/ and src/api/ and summarize the module boundaries and data flow, then /visualkan-diagram that architecture
 ```
 
 ### Mermaid diagrams
@@ -100,7 +102,7 @@ When you select OpenRouter for standard `png` images, Visualkan asks if you want
 - Release date
 - Pricing
 
-After you pick a model, Visualkan asks whether to save it as your default in `~/.visualkan/config.json`.
+After you pick a model, Visualkan asks if you want to make it your default. If you say yes, it prints the exact read-only environment variable commands (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL`) for Windows, macOS, or Linux so you can set them yourself. Visualkan never edits config files or shell profiles.
 
 ### Static Vector (SVG), GIF, and Animated GIF models
 
@@ -116,7 +118,7 @@ OpenRouter uses this hardcoded 3-model list only for `svg`, `gif`, and `animated
 
 ### Where images are saved
 
-Images save to `visualkan-output/` inside your current project or workspace. If no workspace is open, they save to `~/visualkan-output/`.
+Images save to `visualkan-output/` inside your current project or workspace. When no workspace is open, Visualkan asks for your preferred output directory and permission before generating (suggesting `./visualkan-output/` or `~/visualkan-output/` if you have no preference).
 
 Filenames follow `<prefix>_<yyyymmdd>_<hhmmss>.<ext>` (for example `whiteboard_20261212_011530.png`), so multi-frame series sort automatically in generation order. A numeric suffix (`_2`, `_3`) is added only if two frames finish within the same second.
 

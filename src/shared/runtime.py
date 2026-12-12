@@ -7,13 +7,16 @@ installed skill runs with zero external files or third-party packages.
 """
 
 import base64
+import ipaddress
 import json
 import os
 import re
+import socket
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,13 +30,32 @@ DEFAULT_OUTPUT_DIR = "visualkan-output"
 TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
 GENERATE_TIMEOUT_SECONDS = 60
 DISCOVERY_TIMEOUT_SECONDS = 15
+MAX_JSON_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_BYTES = 50 * 1024 * 1024
+MAX_IMAGE_REDIRECTS = 3
 
 OUTPUT_FORMATS = ("png", "svg", "gif", "animated-gif")
 AUTO_MODE_PLATFORMS = ("Antigravity", "Gemini CLI", "Codex / ChatGPT Desktop")
 VALID_MODES = ("standard", "vector-gif")
+MODE_ENV_VARS = {
+    "standard": {
+        "provider": "VISUALKAN_STANDARD_PROVIDER",
+        "model": "VISUALKAN_STANDARD_MODEL",
+    },
+    "vector-gif": {
+        "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
+        "model": "VISUALKAN_VECTOR_GIF_MODEL",
+    },
+}
+
 MODEL_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+)?$")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-SECRET_PREFIXES = ("sk-", "AIza", "xai-", "ghp_")
+PRICING_NUM_RE = re.compile(r"^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$")
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+BLOCKED_SVG_TAGS = {"script", "foreignobject", "iframe", "object", "embed", "applet"}
+UNSAFE_URI_PREFIXES = ("javascript:", "vbscript:", "data:text/html")
 
 MEDIA_TYPE_EXTENSIONS = {
     "image/png": "png",
@@ -62,26 +84,6 @@ def get_models_config():
     return json.loads(models_path.read_text(encoding="utf-8"))
 
 
-def default_config_path():
-    """Return the global user configuration file path."""
-    return Path.home() / ".visualkan" / "config.json"
-
-
-def load_config(path=None):
-    """Load non-secret user defaults from JSON, returning {} if absent or corrupt."""
-    try:
-        target = Path(path) if path is not None else default_config_path()
-    except RuntimeError:
-        return {}
-    if not target.is_file():
-        return {}
-    try:
-        data = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def format_to_mode(output_format):
     """Map an output format to its model registry mode."""
     if output_format not in OUTPUT_FORMATS:
@@ -107,9 +109,6 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
         raise UserError(f'Unknown provider "{provider}". Choose one of: {choices}.')
 
     validate_model_slug(model)
-    if model.startswith(SECRET_PREFIXES):
-        raise UserError("Refusing to store a value that looks like an API key as a model name.")
-
     mode_entry = cfg["modes"][mode][provider]
     curated_ids = {item["id"] for item in mode_entry["models"]}
 
@@ -122,7 +121,6 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
             )
         return model
 
-    # OpenRouter
     if mode == "vector-gif":
         if model not in curated_ids:
             allowed = ", ".join(item["id"] for item in mode_entry["models"])
@@ -139,36 +137,12 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
     return model
 
 
-def save_default(mode, provider, model=None, path=None, models_config=None):
-    """Persist non-secret provider/model defaults into ~/.visualkan/config.json."""
-    cfg = models_config or get_models_config()
-    if mode not in VALID_MODES:
-        raise UserError(f'Unknown mode "{mode}". Choose standard or vector-gif.')
-    if provider not in cfg["providers"]:
-        choices = ", ".join(cfg["providers_order"])
-        raise UserError(f'Unknown provider "{provider}". Choose one of: {choices}.')
-    if model is not None:
-        validate_model_for_mode(mode, provider, model, cfg)
-
-    target = Path(path) if path is not None else default_config_path()
-    data = load_config(target)
-    defaults = data.setdefault("defaults", {})
-    mode_defaults = defaults.setdefault(mode, {})
-    mode_defaults["provider"] = provider
-    if model is not None:
-        models_map = mode_defaults.setdefault("models", {})
-        models_map[provider] = model
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return target
-
-
-def resolve_provider(requested, mode, env, config=None, models_config=None):
-    """Select an API provider from explicit request, saved default, or env keys."""
+def resolve_provider(requested, mode, env, models_config=None):
+    """Select an API provider from explicit request, mode env var, or key order."""
     cfg = models_config or get_models_config()
     order = cfg["providers_order"]
     providers = cfg["providers"]
+    provider_env_name = MODE_ENV_VARS[mode]["provider"]
 
     if requested:
         if requested not in providers:
@@ -181,9 +155,19 @@ def resolve_provider(requested, mode, env, config=None, models_config=None):
             )
         return requested
 
-    saved_provider = (config or {}).get("defaults", {}).get(mode, {}).get("provider")
-    if saved_provider in providers and env.get(providers[saved_provider]["env"]):
-        return saved_provider
+    env_provider = (env.get(provider_env_name) or "").strip()
+    if env_provider:
+        if env_provider not in providers:
+            raise UserError(
+                f'{provider_env_name}="{env_provider}" is invalid. Choose {", ".join(order)}.'
+            )
+        key_name = providers[env_provider]["env"]
+        if not env.get(key_name):
+            raise UserError(
+                f"{provider_env_name} selects {env_provider}, but {key_name} is not set. "
+                f"Create a key at {providers[env_provider]['keys_at']}."
+            )
+        return env_provider
 
     for name in order:
         if env.get(providers[name]["env"]):
@@ -201,20 +185,21 @@ def resolve_provider(requested, mode, env, config=None, models_config=None):
     )
 
 
-def resolve_model(mode, provider, requested=None, config=None, models_config=None):
+def resolve_model(mode, provider, requested=None, env=None, models_config=None):
     """Select and validate the model for the active mode and provider."""
     cfg = models_config or get_models_config()
     if requested:
         return validate_model_for_mode(mode, provider, requested, cfg)
 
-    saved_model = (
-        (config or {}).get("defaults", {}).get(mode, {}).get("models", {}).get(provider)
-    )
-    if saved_model:
+    env_vars = MODE_ENV_VARS[mode]
+    env_model = ((env or {}).get(env_vars["model"]) or "").strip()
+    if env_model:
         try:
-            return validate_model_for_mode(mode, provider, saved_model, cfg)
-        except UserError:
-            pass
+            return validate_model_for_mode(mode, provider, env_model, cfg)
+        except UserError as err:
+            raise UserError(
+                f"{err} (from {env_vars['model']}; ensure {env_vars['provider']} matches)"
+            ) from None
 
     return cfg["modes"][mode][provider]["default"]
 
@@ -278,6 +263,38 @@ def sanitize_prefix(prefix):
     return prefix
 
 
+def validate_output_dir(raw_output, skill_root=None):
+    """Validate and create an output directory without allowing traversal or symlinks."""
+    if not isinstance(raw_output, str) or not raw_output.strip() or "\x00" in raw_output:
+        raise UserError(f'Invalid output directory "{raw_output}".')
+
+    raw_path = Path(raw_output)
+    if ".." in raw_path.parts:
+        raise UserError(f'Refusing parent-directory traversal in --output "{raw_output}".')
+
+    candidate = raw_path if raw_path.is_absolute() else (Path.cwd() / raw_path)
+    # Ignore macOS /var and /tmp system-level symlinks while catching any user/workspace symlink.
+    for path_check in [candidate, *candidate.parents]:
+        if path_check.as_posix() in ("/", "/var", "/tmp"):
+            continue
+        if path_check.exists() and path_check.is_symlink():
+            raise UserError(f'Refusing symlinked output path "{path_check}".')
+
+    resolved = candidate.resolve()
+    if ".git" in resolved.parts:
+        raise UserError(f'Refusing to write inside a .git directory: "{resolved}".')
+
+    if skill_root is not None:
+        root_resolved = Path(skill_root).resolve()
+        if resolved == root_resolved or root_resolved in resolved.parents:
+            raise UserError(f'Refusing to write inside the skill directory: "{resolved}".')
+
+    resolved.mkdir(parents=True, exist_ok=True)
+    if resolved.is_symlink():
+        raise UserError(f'Refusing symlinked output directory "{resolved}".')
+    return resolved
+
+
 def timestamped_output_path(directory, prefix, exists, ext="png", now=None):
     """Build <prefix>_<yyyymmdd>_<hhmmss>.<ext>, suffixing only same-second collisions."""
     safe_prefix = sanitize_prefix(prefix)
@@ -301,18 +318,96 @@ def assert_https_url(url):
     return parsed
 
 
+def assert_public_https_url(url, resolver=socket.getaddrinfo):
+    """Ensure an HTTPS URL does not resolve to localhost, private, or link-local IPs."""
+    parsed = assert_https_url(url)
+    host = (parsed.hostname or "").lower()
+    if not host or host == "localhost" or host.endswith(".localhost"):
+        raise UserError(f'Refusing local host URL "{url}".')
+
+    port = parsed.port or 443
+    try:
+        infos = resolver(host, port, type=socket.SOCK_STREAM)
+    except OSError as err:
+        raise UserError(f"Could not resolve {host}: {err}") from None
+
+    if not infos:
+        raise UserError(f"No IP addresses resolved for {host}.")
+
+    for info in infos:
+        addr_raw = info[4][0].split("%", 1)[0]
+        try:
+            ip_obj = ipaddress.ip_address(addr_raw)
+        except ValueError:
+            raise UserError(f'Invalid resolved IP address "{addr_raw}" for {host}.') from None
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            raise UserError(f'Refusing non-public IP {addr_raw} for "{host}".')
+    return parsed
+
+
+def _read_bounded(response, max_bytes, label):
+    """Read an HTTP response stream up to max_bytes, failing if exceeded."""
+    data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise UserError(f"{label} exceeded maximum allowed size of {max_bytes} bytes.")
+    return data
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Block all HTTP redirects on authenticated API requests."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise UserError("Refusing HTTP redirect on authenticated API request.")
+
+
+class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validate redirect targets and strip credentials when downloading image bytes."""
+
+    def __init__(self, resolver=socket.getaddrinfo):
+        super().__init__()
+        self.resolver = resolver
+        self.hops = 0
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        self.hops += 1
+        if self.hops > MAX_IMAGE_REDIRECTS:
+            raise UserError("Too many redirects while downloading image.")
+        assert_public_https_url(newurl, resolver=self.resolver)
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None:
+            for hdr in list(redirected.headers.keys()):
+                if hdr.lower() in ("authorization", "x-goog-api-key"):
+                    redirected.headers.pop(hdr, None)
+            for hdr in list(redirected.unredirected_hdrs.keys()):
+                if hdr.lower() in ("authorization", "x-goog-api-key"):
+                    redirected.unredirected_hdrs.pop(hdr, None)
+        return redirected
+
+
 def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS):
-    """Perform an HTTPS GET request and decode a JSON response."""
+    """Perform an HTTPS GET request without redirects and decode a bounded JSON response."""
     parsed = assert_https_url(url)
     request = urllib.request.Request(url, method="GET")
     for key, value in (headers or {}).items():
         request.add_header(key, value)
     host = parsed.hostname
+    opener = urllib.request.build_opener(_NoRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            text = response.read().decode("utf-8", "replace")
+        with opener.open(request, timeout=timeout) as response:
+            text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
+                "utf-8", "replace"
+            )
+    except UserError:
+        raise
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", "replace")
+        detail = error.read(1024).decode("utf-8", "replace")
         raise UserError(f"{host} returned {error.code}:\n{detail[:600]}") from None
     except urllib.error.URLError as error:
         raise UserError(f"{host} could not be reached: {error.reason}") from None
@@ -323,7 +418,7 @@ def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS):
 
 
 def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS):
-    """Perform an HTTPS POST request with JSON body and decode JSON response."""
+    """Perform an HTTPS POST request without redirects and decode a bounded JSON response."""
     parsed = assert_https_url(url)
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST")
@@ -331,11 +426,16 @@ def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS):
     for key, value in (headers or {}).items():
         request.add_header(key, value)
     host = parsed.hostname
+    opener = urllib.request.build_opener(_NoRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            text = response.read().decode("utf-8", "replace")
+        with opener.open(request, timeout=timeout) as response:
+            text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
+                "utf-8", "replace"
+            )
+    except UserError:
+        raise
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", "replace")
+        detail = error.read(1024).decode("utf-8", "replace")
         raise UserError(f"{host} returned {error.code}:\n{detail[:600]}") from None
     except urllib.error.URLError as error:
         raise UserError(f"{host} could not be reached: {error.reason}") from None
@@ -345,12 +445,15 @@ def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS):
         raise UserError(f"{host} returned a response that is not JSON:\n{text[:300]}") from None
 
 
-def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS):
-    """Download image bytes from an HTTPS URL returned by an image provider."""
-    parsed = assert_https_url(url)
+def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getaddrinfo):
+    """Download bounded image bytes from a public HTTPS URL with validated redirects."""
+    parsed = assert_public_https_url(url, resolver=resolver)
+    opener = urllib.request.build_opener(_SafeImageRedirectHandler(resolver=resolver))
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
-            return response.read()
+        with opener.open(url, timeout=timeout) as response:
+            return _read_bounded(response, MAX_IMAGE_BYTES, "Downloaded image")
+    except UserError:
+        raise
     except urllib.error.HTTPError as error:
         raise UserError(f"Could not download image from {parsed.hostname} ({error.code}).") from None
     except urllib.error.URLError as error:
@@ -422,6 +525,51 @@ def _extract_svg_from_text(text):
     return match.group(0) if match else None
 
 
+def _local_xml_name(tag_or_attr):
+    return tag_or_attr.rsplit("}", 1)[-1].lower()
+
+
+def sanitize_svg(data):
+    """Strip scripts, event handlers, foreignObject, and unsafe URIs from SVG bytes."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise UserError("Returned SVG is not valid UTF-8.") from None
+
+    if re.search(r"<!\s*(doctype|entity)\b", text, re.IGNORECASE):
+        raise UserError("Refusing SVG containing DOCTYPE or ENTITY declarations.")
+
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as err:
+        raise UserError(f"Returned SVG is malformed XML: {err}") from None
+
+    if _local_xml_name(root.tag) != "svg":
+        raise UserError("Returned XML root element is not <svg>.")
+
+    def _clean_element(elem):
+        for child in list(elem):
+            if _local_xml_name(child.tag) in BLOCKED_SVG_TAGS:
+                elem.remove(child)
+            else:
+                _clean_element(child)
+
+        for attr in list(elem.attrib):
+            local_attr = _local_xml_name(attr)
+            if local_attr.startswith("on"):
+                del elem.attrib[attr]
+                continue
+            if local_attr in ("href", "src"):
+                cleaned_val = re.sub(r"[\x00-\x20]+", "", elem.attrib[attr]).lower()
+                if cleaned_val.startswith(UNSAFE_URI_PREFIXES):
+                    del elem.attrib[attr]
+
+    _clean_element(root)
+    ET.register_namespace("", "http://www.w3.org/2000/svg")
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    return ET.tostring(root, encoding="utf-8")
+
+
 def extract_image(provider, body, output_format="png"):
     """Extract base64, raw bytes, or HTTPS download URL from provider response JSON."""
     if provider == "gemini":
@@ -488,33 +636,56 @@ def _format_release_date(created):
     return "unknown"
 
 
+def _clean_cell(value):
+    text = ANSI_ESCAPE_RE.sub("", str(value))
+    text = CTRL_CHARS_RE.sub(" ", text)
+    return text.replace("|", "/").strip()
+
+
+def _valid_price_number(value):
+    if value in (None, "", "0", 0):
+        return None
+    text = str(value).strip()
+    if PRICING_NUM_RE.fullmatch(text):
+        return text
+    return None
+
+
 def _format_pricing(pricing):
     if not isinstance(pricing, dict) or not pricing:
-        return "not listed"
+        return "unlisted"
     parts = []
-    if pricing.get("image") not in (None, "", "0", 0):
-        parts.append(f"${pricing['image']}/image")
-    if pricing.get("megapixel") not in (None, "", "0", 0):
-        parts.append(f"${pricing['megapixel']}/MP")
-    if pricing.get("prompt") not in (None, "") or pricing.get("completion") not in (None, ""):
-        p_cost = pricing.get("prompt", "?")
-        c_cost = pricing.get("completion", "?")
-        parts.append(f"in:{p_cost} out:{c_cost}/tok")
-    return ", ".join(parts) if parts else "free or unlisted"
+    img_cost = _valid_price_number(pricing.get("image"))
+    if img_cost is not None:
+        parts.append(f"${img_cost}/image")
+    mp_cost = _valid_price_number(pricing.get("megapixel"))
+    if mp_cost is not None:
+        parts.append(f"${mp_cost}/MP")
+    p_cost = _valid_price_number(pricing.get("prompt"))
+    c_cost = _valid_price_number(pricing.get("completion"))
+    if p_cost is not None or c_cost is not None:
+        parts.append(f"in:{p_cost or '?'} out:{c_cost or '?'}/tok")
+    return _clean_cell(", ".join(parts)) if parts else "unlisted"
 
 
 def format_openrouter_models(items):
-    """Normalize and format OpenRouter model entries with provider, release date, and pricing."""
+    """Validate and sanitize OpenRouter model entries before displaying to agent context."""
     rows = []
     for item in items or []:
-        model_id = item.get("id") or ""
-        if not model_id:
+        if not isinstance(item, dict):
             continue
-        provider = model_id.split("/", 1)[0] if "/" in model_id else "openrouter"
+        model_id = item.get("id")
+        if (
+            not isinstance(model_id, str)
+            or "/" not in model_id
+            or ".." in model_id
+            or not MODEL_SLUG_RE.fullmatch(model_id)
+        ):
+            continue
+        provider = _clean_cell(model_id.split("/", 1)[0])
         rows.append(
             {
                 "id": model_id,
-                "name": item.get("name") or model_id,
                 "provider": provider,
                 "release_date": _format_release_date(item.get("created")),
                 "pricing": _format_pricing(item.get("pricing")),
@@ -573,37 +744,41 @@ def parse_args(argv):
     return flags, positional
 
 
-def build_status_report(mode, env, config=None, style_config=None, models_config=None):
-    """Build non-secret status text showing key availability, saved defaults, and models."""
+def build_status_report(mode, env, style_config=None, models_config=None):
+    """Build non-secret status text showing key availability, env defaults, and models."""
     cfg = models_config or get_models_config()
     if mode not in VALID_MODES:
         raise UserError(f'Unknown mode "{mode}". Choose standard or vector-gif.')
+
+    env_vars = MODE_ENV_VARS[mode]
+    env_provider = (env.get(env_vars["provider"]) or "").strip()
+    env_model = (env.get(env_vars["model"]) or "").strip()
 
     lines = []
     if style_config:
         lines.append(f"Skill: {style_config['name']} (default size {style_config['default_size']})")
     lines.append(f"Mode: {mode}")
+    lines.append(
+        f"Env overrides: {env_vars['provider']}={env_provider or '(unset)'}, "
+        f"{env_vars['model']}={env_model or '(unset)'}"
+    )
     lines.append("")
     lines.append("Providers (API Mode):")
-
-    saved = (config or {}).get("defaults", {}).get(mode, {})
-    saved_provider = saved.get("provider")
-    saved_models = saved.get("models", {})
 
     for name in cfg["providers_order"]:
         p = cfg["providers"][name]
         has_key = bool(env.get(p["env"]))
         state = "available" if has_key else f"missing {p['env']}"
-        default_tag = " [saved default provider]" if saved_provider == name else ""
+        default_tag = f" [selected by {env_vars['provider']}]" if env_provider == name else ""
         lines.append(f"  {name.ljust(12)} {p['label'].ljust(12)} {state}{default_tag}")
 
         mode_entry = cfg["modes"][mode][name]
-        active_model = saved_models.get(name) or mode_entry["default"]
+        active_model = env_model if (env_model and (not env_provider or env_provider == name)) else mode_entry["default"]
         for item in mode_entry["models"]:
             marker = "*" if item["id"] == active_model else " "
             lines.append(f"    {marker} {item['id']} ({item['label']})")
-        if active_model not in {m["id"] for m in mode_entry["models"]}:
-            lines.append(f"    * {active_model} (saved custom model)")
+        if env_model and env_provider == name and env_model not in {m["id"] for m in mode_entry["models"]}:
+            lines.append(f"    * {env_model} (from {env_vars['model']})")
 
     discovery_state = (
         "enabled (run discover-openrouter)"
@@ -622,11 +797,10 @@ def _require_str_flag(flags, name):
     return val
 
 
-def cmd_status(flags, env=None, config_path=None):
+def cmd_status(flags, env=None):
     env = env if env is not None else os.environ
     mode = flags["mode"] if isinstance(flags.get("mode"), str) else "standard"
-    config = load_config(config_path)
-    print(build_status_report(mode, env, config=config, style_config=STYLE_CONFIG))
+    print(build_status_report(mode, env, style_config=STYLE_CONFIG))
 
 
 def cmd_discover_openrouter(flags, env=None):
@@ -642,20 +816,10 @@ def cmd_discover_openrouter(flags, env=None):
         print(f"{row['id']} | {row['provider']} | {row['release_date']} | {row['pricing']}")
 
 
-def cmd_set_default(flags, config_path=None):
-    mode = _require_str_flag(flags, "mode")
-    provider = _require_str_flag(flags, "provider")
-    model = flags["model"] if isinstance(flags.get("model"), str) else None
-    saved_to = save_default(mode, provider, model=model, path=config_path)
-    detail = f"{provider}/{model}" if model else provider
-    print(f"Saved {mode} default ({detail}) to {saved_to.as_posix()}")
-
-
-def cmd_generate(flags, env=None, config_path=None):
+def cmd_generate(flags, env=None):
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
     env = env if env is not None else os.environ
-    config = load_config(config_path)
 
     allowed_flags = {
         "prompt-file",
@@ -667,7 +831,6 @@ def cmd_generate(flags, env=None, config_path=None):
         "size",
         "output",
         "prefix",
-        "out",
     }
     unknown = [f for f in flags if f not in allowed_flags]
     if unknown:
@@ -698,9 +861,9 @@ def cmd_generate(flags, env=None, config_path=None):
     requested_provider = (
         flags["provider"] if isinstance(flags.get("provider"), str) else None
     )
-    provider = resolve_provider(requested_provider, mode, env, config=config)
+    provider = resolve_provider(requested_provider, mode, env)
     requested_model = flags["model"] if isinstance(flags.get("model"), str) else None
-    model = resolve_model(mode, provider, requested=requested_model, config=config)
+    model = resolve_model(mode, provider, requested=requested_model, env=env)
 
     device = flags["device"] if isinstance(flags.get("device"), str) else "mobile"
     size = resolve_size(
@@ -709,15 +872,16 @@ def cmd_generate(flags, env=None, config_path=None):
         device=device,
     )
 
-    out_dir = Path(
+    skill_root = Path(__file__).resolve().parent.parent
+    raw_output = (
         flags["output"] if isinstance(flags.get("output"), str) else DEFAULT_OUTPUT_DIR
     )
+    out_dir = validate_output_dir(raw_output, skill_root=skill_root)
     prefix = sanitize_prefix(
         flags["prefix"]
         if isinstance(flags.get("prefix"), str)
         else STYLE_CONFIG.get("prefix", "visualkan")
     )
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
     cfg = get_models_config()
@@ -741,13 +905,15 @@ def cmd_generate(flags, env=None, config_path=None):
 
     ext = detect_format(data, image.get("mediaType"))
     verify_requested_format(output_format, ext)
+    if ext == "svg":
+        data = sanitize_svg(data)
 
-    if isinstance(flags.get("out"), str):
-        out_path = Path(flags["out"])
-    else:
-        out_path = timestamped_output_path(out_dir, prefix, Path.exists, ext)
+    out_path = timestamped_output_path(out_dir, prefix, Path.exists, ext)
+    if out_path.is_symlink():
+        raise UserError(f'Refusing symlinked output file "{out_path}".')
+    with open(out_path, "xb") as fh:
+        fh.write(data)
 
-    out_path.write_bytes(data)
     print(out_path.resolve().as_posix())
 
 
@@ -755,7 +921,6 @@ RUNTIME_USAGE = """visualkan runtime
 
   python3 <this file> status [--mode standard|vector-gif]
   python3 <this file> discover-openrouter [--mode standard]
-  python3 <this file> set-default --mode standard|vector-gif --provider NAME [--model ID]
   python3 <this file> generate --prompt-file PATH [options]
 """
 
@@ -767,8 +932,6 @@ def main(argv):
         cmd_status(flags)
     elif command == "discover-openrouter":
         cmd_discover_openrouter(flags)
-    elif command == "set-default":
-        cmd_set_default(flags)
     elif command == "generate":
         cmd_generate(flags)
     elif command in (None, "help"):

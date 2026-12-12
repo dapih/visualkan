@@ -1,6 +1,6 @@
 # Visualkan Whiteboard
 
-Create hand-drawn whiteboard explanations from any topic, document, Mermaid diagram, or codebase. Best for teaching, brainstorming, system walkthroughs, and approachable visual summaries.
+Create hand-drawn whiteboard explanations from any topic, pasted notes, Mermaid diagram, or conversation summary. Best for teaching, brainstorming, system walkthroughs, and approachable visual summaries.
 
 ## Style defaults
 

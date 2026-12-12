@@ -66,13 +66,13 @@ Fixes for common installation, environment, and image generation errors.
 2. Check that `OPENROUTER_API_KEY` is valid if your proxy requires authentication.
 3. If discovery remains unavailable, select one of the nine built-in curated OpenRouter models listed in the [User guide](user-guide.md#standard-image-generation-models-png).
 
-## Images save to `~/visualkan-output/` instead of my project folder
+## Output directory prompt appears when no project is open
 
-**Symptom:** Generated images land in your home directory instead of your repository.
+**Symptom:** Visualkan asks where to save images instead of saving automatically.
 
-**Cause:** Your AI assistant has no active project or workspace directory open.
+**Cause:** Your AI assistant has no active project or workspace directory open, so Visualkan asks for your preference and permission before writing outside a workspace.
 
-**Fix:** Open your project folder as the active workspace before invoking the skill, or move the saved file from `~/visualkan-output/`.
+**Fix:** Open your project folder as the active workspace, or confirm `./visualkan-output/` or `~/visualkan-output/` when asked during the interview.
 
 ## HTTP 401, 402, or 429 from a provider
 

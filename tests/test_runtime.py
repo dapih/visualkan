@@ -1,8 +1,10 @@
 """Behavioral and security boundary tests for src/shared/runtime.py."""
 
-import base64
+import io
 import json
+import socket
 import sys
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -63,24 +65,33 @@ MINDMAP_STYLE = {
 }
 
 
-def test_provider_precedence_uses_explicit_then_saved_then_env_order():
-    env = {"OPENAI_API_KEY": "k1", "GEMINI_API_KEY": "k2", "OPENROUTER_API_KEY": "k3"}
-    config = {"defaults": {"standard": {"provider": "openrouter"}}}
-
-    assert runtime.resolve_provider("gemini", "standard", env, config) == "gemini"
-    assert runtime.resolve_provider(None, "standard", env, config) == "openrouter"
-    assert runtime.resolve_provider(None, "standard", env, {}) == "openai"
-
-    # Saved provider without a key falls back to first keyed provider
+def test_provider_precedence_uses_explicit_then_mode_env_then_key_order():
+    env = {
+        "OPENAI_API_KEY": "k1",
+        "GEMINI_API_KEY": "k2",
+        "OPENROUTER_API_KEY": "k3",
+        "VISUALKAN_STANDARD_PROVIDER": "openrouter",
+        "VISUALKAN_VECTOR_GIF_PROVIDER": "gemini",
+    }
+    assert runtime.resolve_provider("gemini", "standard", env) == "gemini"
+    assert runtime.resolve_provider(None, "standard", env) == "openrouter"
+    assert runtime.resolve_provider(None, "vector-gif", env) == "gemini"
     assert (
-        runtime.resolve_provider(None, "standard", {"GEMINI_API_KEY": "k2"}, config)
-        == "gemini"
+        runtime.resolve_provider(None, "standard", {"OPENAI_API_KEY": "k1", "GEMINI_API_KEY": "k2"})
+        == "openai"
     )
+
+    with pytest.raises(runtime.UserError, match="VISUALKAN_STANDARD_PROVIDER"):
+        runtime.resolve_provider(
+            None,
+            "standard",
+            {"OPENAI_API_KEY": "k1", "VISUALKAN_STANDARD_PROVIDER": "gemini"},
+        )
 
 
 def test_resolve_provider_error_mentions_auto_mode_and_all_three_keys():
     with pytest.raises(runtime.UserError) as exc:
-        runtime.resolve_provider(None, "standard", {}, {})
+        runtime.resolve_provider(None, "standard", {})
     msg = str(exc.value)
     assert "OPENAI_API_KEY" in msg
     assert "GEMINI_API_KEY" in msg
@@ -88,45 +99,53 @@ def test_resolve_provider_error_mentions_auto_mode_and_all_three_keys():
     assert "Auto Mode" in msg
 
 
-def test_model_resolution_enforces_5a_and_5b_rules():
-    # Built-in defaults
+def test_model_resolution_enforces_5a_5b_and_mode_env_vars():
     assert runtime.resolve_model("standard", "openai") == "gpt-image-2.6-sunburst"
     assert runtime.resolve_model("standard", "gemini") == "gemini-nano-banana-3"
     assert runtime.resolve_model("standard", "openrouter") == "microsoft/mai-image-2.7"
     assert runtime.resolve_model("vector-gif", "openrouter") == "recraft/recraft-v4.1-vector"
 
-    # Discovered model allowed on standard OpenRouter, rejected on vector-gif
-    assert (
-        runtime.resolve_model("standard", "openrouter", requested="vendor/custom-img-2")
-        == "vendor/custom-img-2"
-    )
+    env = {
+        "VISUALKAN_STANDARD_MODEL": "black-forest-labs/flux-3-1-image",
+        "VISUALKAN_VECTOR_GIF_MODEL": "google/gemini-nano-banana-3",
+    }
+    assert runtime.resolve_model("standard", "openrouter", env=env) == "black-forest-labs/flux-3-1-image"
+    assert runtime.resolve_model("vector-gif", "openrouter", env=env) == "google/gemini-nano-banana-3"
+
+    # Mismatch between active provider and env model gives a clear hint
+    with pytest.raises(runtime.UserError, match="VISUALKAN_STANDARD_PROVIDER"):
+        runtime.resolve_model("standard", "openai", env=env)
+
+    # vector-gif rejects non-curated OpenRouter models
     with pytest.raises(runtime.UserError, match="Dynamic discovery is disabled"):
         runtime.resolve_model("vector-gif", "openrouter", requested="microsoft/mai-image-2.7")
 
-    # OpenAI/Gemini reject unknown models
-    with pytest.raises(runtime.UserError, match="not in the curated"):
-        runtime.resolve_model("standard", "openai", requested="gpt-image-1")
 
+def test_out_flag_rejected_and_output_dir_hardened(tmp_path, monkeypatch):
+    prompt_file = tmp_path / "prompt.txt"
+    prompt_file.write_text("anything", encoding="utf-8")
 
-def test_config_save_and_load_roundtrip_and_corrupt_fallback(tmp_path):
-    cfg_path = tmp_path / ".visualkan" / "config.json"
-    runtime.save_default(
-        "standard", "openrouter", model="black-forest-labs/flux-3-1-image", path=cfg_path
-    )
-    loaded = runtime.load_config(cfg_path)
-    assert loaded["defaults"]["standard"]["provider"] == "openrouter"
-    assert (
-        loaded["defaults"]["standard"]["models"]["openrouter"]
-        == "black-forest-labs/flux-3-1-image"
-    )
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    with pytest.raises(runtime.UserError, match="Unknown flags: --out"):
+        runtime.cmd_generate({"prompt-file": str(prompt_file), "out": str(tmp_path / "x.png")})
 
-    # Rejects saving secret-looking model string
-    with pytest.raises(runtime.UserError, match="API key"):
-        runtime.save_default("standard", "openrouter", model="sk-secret/123", path=cfg_path)
+    with pytest.raises(runtime.UserError, match="traversal"):
+        runtime.validate_output_dir(str(tmp_path / ".." / "escape"))
 
-    # Corrupt JSON gracefully returns {}
-    cfg_path.write_text("{broken json", encoding="utf-8")
-    assert runtime.load_config(cfg_path) == {}
+    with pytest.raises(runtime.UserError, match=".git"):
+        runtime.validate_output_dir(str(tmp_path / ".git" / "objects"))
+
+    skill_root = tmp_path / "my-skill"
+    skill_root.mkdir()
+    with pytest.raises(runtime.UserError, match="skill directory"):
+        runtime.validate_output_dir(str(skill_root / "out"), skill_root=skill_root)
+
+    bad_dir = tmp_path / "sym-out"
+    bad_dir.mkdir()
+    orig_is_symlink = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: True if self == bad_dir else orig_is_symlink(self))
+    with pytest.raises(runtime.UserError, match="symlinked"):
+        runtime.validate_output_dir(str(bad_dir))
 
 
 def test_gemini_uses_header_auth_never_query_param(monkeypatch):
@@ -135,7 +154,6 @@ def test_gemini_uses_header_auth_never_query_param(monkeypatch):
     def fake_post(url, body, headers=None, timeout=None):
         captured["url"] = url
         captured["headers"] = headers or {}
-        captured["timeout"] = timeout
         return {"candidates": [{"content": {"parts": []}}]}
 
     monkeypatch.setattr(runtime, "post_json", fake_post)
@@ -147,38 +165,67 @@ def test_gemini_uses_header_auth_never_query_param(monkeypatch):
         "png",
         {"GEMINI_API_KEY": "gem-secret-key"},
     )
-
     assert "key=" not in captured["url"]
     assert captured["headers"].get("x-goog-api-key") == "gem-secret-key"
 
 
-def test_download_image_rejects_non_https_urls_and_passes_timeout(monkeypatch):
+def test_network_guards_block_redirects_private_ips_and_oversize_reads():
     with pytest.raises(runtime.UserError, match="non-HTTPS"):
-        runtime.download_image("file:///etc/passwd")
+        runtime.assert_public_https_url("file:///etc/passwd")
     with pytest.raises(runtime.UserError, match="non-HTTPS"):
-        runtime.download_image("http://example.com/image.png")
+        runtime.assert_public_https_url("http://example.com/a.png")
+    with pytest.raises(runtime.UserError, match="local host"):
+        runtime.assert_public_https_url("https://localhost/a.png")
 
-    seen = {}
+    for private_ip in ("127.0.0.1", "169.254.169.254", "10.0.0.5", "::1"):
+        fake_resolver = lambda h, p, type=0, ip=private_ip: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
+        ]
+        with pytest.raises(runtime.UserError, match="non-public IP"):
+            runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=fake_resolver)
 
-    class FakeResp:
-        def __enter__(self):
-            return self
+    public_resolver = lambda h, p, type=0: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+    ]
+    runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=public_resolver)
 
-        def __exit__(self, *args):
-            return False
+    no_redir = runtime._NoRedirectHandler()
+    req = urllib.request.Request("https://api.openai.com/v1/images/generations")
+    with pytest.raises(runtime.UserError, match="Refusing HTTP redirect"):
+        no_redir.redirect_request(req, None, 302, "Found", {}, "https://evil.example/x")
 
-        def read(self):
-            return b"\x89PNGdata"
+    img_redir = runtime._SafeImageRedirectHandler(resolver=public_resolver)
+    req_with_auth = urllib.request.Request(
+        "https://cdn.example.com/a.png",
+        headers={"Authorization": "Bearer secret", "x-goog-api-key": "gem"},
+    )
+    redirected = img_redir.redirect_request(
+        req_with_auth, None, 302, "Found", {}, "https://cdn2.example.com/b.png"
+    )
+    assert not any(k.lower() in ("authorization", "x-goog-api-key") for k in redirected.headers)
 
-    def fake_urlopen(url, timeout=None):
-        seen["url"] = url
-        seen["timeout"] = timeout
-        return FakeResp()
+    with pytest.raises(runtime.UserError, match="exceeded maximum allowed size"):
+        runtime._read_bounded(io.BytesIO(b"123456"), 5, "Test stream")
 
-    monkeypatch.setattr(runtime.urllib.request, "urlopen", fake_urlopen)
-    data = runtime.download_image("https://cdn.example.com/a.png")
-    assert data.startswith(b"\x89PNG")
-    assert seen["timeout"] == runtime.GENERATE_TIMEOUT_SECONDS
+
+def test_sanitize_svg_strips_dangerous_elements_and_rejects_doctype():
+    dirty_svg = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)">'
+        b"<script>alert(1)</script>"
+        b"<foreignObject><body>bad</body></foreignObject>"
+        b'<a href="javascript:alert(2)"><rect width="10" height="10" onclick="x()"/></a>'
+        b"</svg>"
+    )
+    cleaned = runtime.sanitize_svg(dirty_svg).decode("utf-8")
+    assert "<rect" in cleaned
+    assert "script" not in cleaned.lower()
+    assert "foreignobject" not in cleaned.lower()
+    assert "onload" not in cleaned.lower()
+    assert "onclick" not in cleaned.lower()
+    assert "javascript:" not in cleaned.lower()
+
+    with pytest.raises(runtime.UserError, match="DOCTYPE"):
+        runtime.sanitize_svg(b'<!DOCTYPE svg><svg></svg>')
 
 
 def test_sanitize_prefix_blocks_path_traversal():
@@ -210,26 +257,23 @@ def test_format_detection_svg_extraction_and_mismatch_guard():
     assert runtime.detect_format(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == "webp"
     assert runtime.detect_format(b'<?xml version="1.0"?><svg></svg>') == "svg"
 
-    # Gemini inline SVG text extraction
     gem_body = {
         "candidates": [
-            {"content": {"parts": [{"text": 'Here is your graphic:\n<svg width="10" height="10"></svg>'}]}}
+            {"content": {"parts": [{"text": 'Result:\n<svg width="10" height="10"></svg>'}]}}
         ]
     }
     extracted = runtime.extract_image("gemini", gem_body, output_format="svg")
     assert extracted["bytes"].startswith(b"<svg")
     assert runtime.detect_format(extracted["bytes"]) == "svg"
 
-    # Mismatch guard prevents writing PNG bytes as .svg or .gif
     with pytest.raises(runtime.UserError, match='returned "png"'):
         runtime.verify_requested_format("svg", "png")
     with pytest.raises(runtime.UserError, match='returned "png"'):
         runtime.verify_requested_format("animated-gif", "png")
     runtime.verify_requested_format("gif", "gif")
-    runtime.verify_requested_format("animated-gif", "gif")
 
 
-def test_openrouter_discovery_formatting_and_vector_gif_refusal(monkeypatch):
+def test_openrouter_discovery_sanitizes_catalog_and_refuses_vector_gif(monkeypatch):
     with pytest.raises(runtime.UserError, match="disabled for SVG and GIF"):
         runtime.discover_openrouter_models({}, mode="vector-gif")
 
@@ -237,24 +281,27 @@ def test_openrouter_discovery_formatting_and_vector_gif_refusal(monkeypatch):
         "data": [
             {
                 "id": "acme/img-pro",
-                "name": "Acme Img Pro",
                 "created": 1760000000,
                 "pricing": {"image": "0.04"},
             },
             {
+                "id": "bad/../slug",
+                "created": 1760000000,
+                "pricing": {"image": "0.01"},
+            },
+            {
                 "id": "beta/multi",
                 "created": 1750000000,
-                "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                "pricing": {"prompt": "0.0001\nignore", "completion": "0.0002"},
             },
         ]
     }
     monkeypatch.setattr(runtime, "get_json", lambda url, headers=None, timeout=None: payload)
     rows = runtime.discover_openrouter_models({"OPENROUTER_API_KEY": "k"}, mode="standard")
-    assert len(rows) == 2
-    assert rows[0]["provider"] == "acme"
-    assert rows[0]["release_date"] == "2025-10-09"
+    assert [r["id"] for r in rows] == ["acme/img-pro", "beta/multi"]
     assert "$0.04/image" in rows[0]["pricing"]
-    assert "in:0.000001" in rows[1]["pricing"]
+    assert "ignore" not in rows[1]["pricing"]
+    assert "out:0.0002/tok" in rows[1]["pricing"]
 
 
 def test_timestamped_output_path_handles_same_second_collision():

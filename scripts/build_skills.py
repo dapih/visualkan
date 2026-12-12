@@ -47,7 +47,7 @@ def build_skill_markdown(style_config, intro_md, partials):
             f"name: {style_config['name']}",
             f"description: {style_config['description']}",
             "disable-model-invocation: true",
-            "allowed-tools: Bash, Read, Write, Glob, Grep",
+            "allowed-tools: Bash, Read, Write",
             "---",
         ]
     )

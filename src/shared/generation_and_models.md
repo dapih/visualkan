@@ -17,6 +17,15 @@ python3 "<this skill's own directory>/scripts/visualkan_runtime.py" status --mod
 
 Use `standard` for `png` output and `vector-gif` for `svg`, `gif`, or `animated-gif` output. Never inspect raw API key values or call provider APIs with `curl`.
 
+### Read-only environment variable defaults
+
+User defaults for API Mode are read-only environment variables configured manually by the user outside any script:
+
+- Standard raster output (`png`): `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL`
+- Vector/GIF output (`svg`, `gif`, `animated-gif`): `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL`
+
+Never write config files or modify shell profiles on the user's behalf.
+
 ### API Mode model registries
 
 #### Standard image generation (`png`)
@@ -46,10 +55,13 @@ python3 "<this skill's own directory>/scripts/visualkan_runtime.py" discover-ope
 ```
 2. Display the full table with model ID, provider, release date, and pricing info.
 3. Let the user pick any model from the list.
-4. Ask whether to save that choice as their default model. If yes, run:
-```bash
-python3 "<this skill's own directory>/scripts/visualkan_runtime.py" set-default --mode standard --provider openrouter --model <chosen-model-id>
-```
+4. Ask whether they want to save that choice as their default. If yes, tell them to set both environment variables manually outside the skill and print the exact commands for their OS (never edit files or run a script for this):
+   - Windows PowerShell (current session):
+     `$env:VISUALKAN_STANDARD_PROVIDER = "openrouter"; $env:VISUALKAN_STANDARD_MODEL = "<chosen-model-id>"`
+     (Plus remind them to add both under **Edit environment variables for your account** for permanent use.)
+   - macOS (`~/.zshrc`) / Linux (`~/.bashrc`):
+     `export VISUALKAN_STANDARD_PROVIDER="openrouter"`
+     `export VISUALKAN_STANDARD_MODEL="<chosen-model-id>"`
 
 #### Static Vector (SVG), GIF, and Animated GIF (`svg`, `gif`, `animated-gif`)
 
@@ -66,12 +78,17 @@ python3 "<this skill's own directory>/scripts/visualkan_runtime.py" set-default 
 
 ### Step 5: Confirmation gate
 
-Before generating any image or sending data off-machine, print one concise confirmation summary and wait for explicit user approval:
+Before generating any image or sending data off-machine, resolve the output directory first:
+- When a workspace or project directory is open, default to `<workspace>/visualkan-output/`.
+- When **no workspace is open**, do not automatically write into the user's home directory. Ask the user for their preferred output directory and explicit permission first (suggesting `./visualkan-output/` or `~/visualkan-output/` if they have no preference).
+
+Print one concise confirmation summary and wait for explicit user approval:
 
 ```text
 Style: [skill name]         Format: [png | svg | gif | animated-gif]
 Size: [WxH]                 Draw feel: [sketch | normal | polished]
 Density: [simple|moderate|detailed]   Frames: [1 | 3-5 multi-frame]
+Output dir: [<workspace>/visualkan-output/ | user-approved path]
 Route: [Auto Mode (<tool>) | API Mode (<provider> / <model> -> <endpoint>)]
 Core concept: [one sentence]
 Sections: [numbered titles]
@@ -79,7 +96,7 @@ Sections: [numbered titles]
 
 ### Step 6: Generate and save output
 
-Resolve the output directory to `<workspace>/visualkan-output/` (or `~/visualkan-output/` when no workspace is open). Never write inside this skill's directory or tool configuration folders.
+Never write inside this skill's directory or tool configuration folders.
 
 - **Auto Mode**: Call the platform's native image tool with the finished prompt and matching aspect ratio (`3:2` landscape, `2:3` portrait, `1:1` square). Move or save the generated output to `<output-dir>/<prefix>_<yyyymmdd>_<hhmmss>.<ext>`.
 - **API Mode**: Write the finished prompt to a temporary file (for example `.visualkan-prompt.txt`), never as a shell argument, then run:

@@ -31,7 +31,7 @@ Image models draw whatever you specify and guess everything you leave vague. Ask
 
 ## What data leaves my machine when I use API Mode?
 
-Visualkan sends only the constructed visual prompt to the chosen provider's HTTPS endpoint (`api.openai.com`, `generativelanguage.googleapis.com`, or `openrouter.ai`). Skills skip `.env` files, tokens, and private keys when inspecting codebases, and you approve the exact endpoint and model in the confirmation block before anything is sent. When you choose OpenRouter, OpenRouter routes the prompt to the third-party provider hosting that model.
+Visualkan sends only the constructed visual prompt to the chosen provider's HTTPS endpoint (`api.openai.com`, `generativelanguage.googleapis.com`, or `openrouter.ai`). Skills operate strictly on content shared in conversation, skip secrets and `.env` values, and require your approval on the exact endpoint and model in the confirmation block before anything is sent. When you choose OpenRouter, OpenRouter routes the prompt to the third-party provider hosting that model.
 
 ## Can Visualkan generate SVG vector files and animated GIFs?
 
@@ -39,8 +39,8 @@ Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview. In API
 
 ## Where are saved images and model preferences stored?
 
-- **Images**: Saved in `<workspace>/visualkan-output/` (or `~/visualkan-output/` when no workspace is open), named `<prefix>_<yyyymmdd>_<hhmmss>.<ext>`.
-- **Default model preferences**: Saved in `~/.visualkan/config.json`. This file stores only provider and model names, never API keys.
+- **Images**: Saved in `<workspace>/visualkan-output/` when a workspace is open, or in the output folder you approve during the confirmation step when no workspace is open, named `<prefix>_<yyyymmdd>_<hhmmss>.<ext>`.
+- **Default model preferences**: Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, and `VISUALKAN_VECTOR_GIF_MODEL`) that you manage yourself outside Visualkan.
 
 ## How do I update or uninstall Visualkan?
 

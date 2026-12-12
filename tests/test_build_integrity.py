@@ -54,7 +54,13 @@ def test_frontmatter_and_zero_cross_skill_references():
         assert f"name: {name}" in frontmatter
         assert "description:" in frontmatter
         assert re.search(r"disable-model-invocation:\s*true", frontmatter)
+        assert re.search(r"allowed-tools:\s*Bash, Read, Write$", frontmatter, re.M)
+        assert "Glob" not in frontmatter and "Grep" not in frontmatter
         assert "argument-hint:" not in frontmatter
+        assert "https://openrouter.ai/api/v1/models?output_modalities=image" in skill_md
+        assert "https://openrouter.ai/api/v1/images/models" in skill_md
+        assert "set-default" not in skill_md
+        assert "config.json" not in skill_md
 
         for file_path in (ROOT / "skills" / name).rglob("*"):
             if file_path.is_dir() or "__pycache__" in file_path.parts:
@@ -119,7 +125,7 @@ def test_plugin_manifests_and_release_notes_align_with_version():
     assert marketplace["plugins"][0]["name"] == plugin["name"]
     assert marketplace["plugins"][0]["source"] == "./"
     assert release_notes.run_guard(f"v{version}", ROOT) == []
-    assert "Visualkan is rebuilt" in release_notes.extract_changelog_section(version, ROOT)
+    assert "Security hardening" in release_notes.extract_changelog_section(version, ROOT)
 
 
 def test_public_docs_do_not_link_to_private_developer_files():
@@ -143,6 +149,8 @@ def test_public_docs_do_not_link_to_private_developer_files():
     for doc_path in public_docs:
         assert doc_path.is_file(), f"Missing public doc: {doc_path.relative_to(ROOT)}"
         text = doc_path.read_text(encoding="utf-8")
+        assert "set-default" not in text
+        assert "~/.visualkan/config.json" not in text
         for target in re.findall(r"\]\(([^)]+)\)", text):
             if target.startswith(("http://", "https://", "#", "mailto:")):
                 continue
