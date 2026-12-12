@@ -132,13 +132,12 @@ def test_public_docs_do_not_link_to_private_developer_files():
     private_names = {
         "AGENTS.md",
         "CLAUDE.md",
-        "ARCHITECTURE.md",
+        "lessons.md",
+        "progress.md",
         "LESSONS.md",
         "PROGRESS.md",
-        "RELEASING.md",
-        "SECURITY.md",
     }
-    public_docs = [
+    user_docs = [
         ROOT / "README.md",
         ROOT / "docs" / "installation.md",
         ROOT / "docs" / "quick-start.md",
@@ -146,11 +145,20 @@ def test_public_docs_do_not_link_to_private_developer_files():
         ROOT / "docs" / "troubleshooting.md",
         ROOT / "docs" / "faq.md",
     ]
-    for doc_path in public_docs:
-        assert doc_path.is_file(), f"Missing public doc: {doc_path.relative_to(ROOT)}"
+    public_docs = user_docs + [
+        ROOT / "docs" / "architecture.md",
+        ROOT / "docs" / "releasing.md",
+        ROOT / "docs" / "security.md",
+    ]
+    for doc_path in user_docs:
+        assert doc_path.is_file(), f"Missing user doc: {doc_path.relative_to(ROOT)}"
         text = doc_path.read_text(encoding="utf-8")
         assert "set-default" not in text
         assert "~/.visualkan/config.json" not in text
+
+    for doc_path in public_docs:
+        assert doc_path.is_file(), f"Missing public doc: {doc_path.relative_to(ROOT)}"
+        text = doc_path.read_text(encoding="utf-8")
         for target in re.findall(r"\]\(([^)]+)\)", text):
             if target.startswith(("http://", "https://", "#", "mailto:")):
                 continue
@@ -160,6 +168,9 @@ def test_public_docs_do_not_link_to_private_developer_files():
             resolved = (doc_path.parent / rel_target).resolve()
             assert resolved.exists(), (
                 f"{doc_path.relative_to(ROOT)} links to missing file {target}"
+            )
+            assert resolved.name in {p.name for p in resolved.parent.iterdir()}, (
+                f"{doc_path.relative_to(ROOT)} link {target} has mismatched filename case"
             )
             assert resolved.name not in private_names, (
                 f"{doc_path.relative_to(ROOT)} links to private file {resolved.name}"

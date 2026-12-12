@@ -15,8 +15,9 @@ Open a terminal in your project folder and install the whiteboard skill:
 ```bash
 npx skills add dapih/visualkan -s visualkan-whiteboard
 ```
+Note: Download and install [`nodejs`](https://nodejs.org/en/download) if `npx` command was not found or not recognized on your operating system, then try again.
 
-If you prefer installing from inside your assistant or installing all six skills at once, see [Installation and configuration](installation.md).
+If you prefer installing from inside your assistant (e.g., Claude Code, Codex, or Antigravity) or installing all six skills at once, see [Installation and configuration](installation.md).
 
 ## 2. Check your generation mode
 
@@ -70,6 +71,7 @@ Your assistant analyzes the topic and shows a summary block before generating or
 Style: visualkan-whiteboard   Format: png
 Size: 1536x1024               Draw feel: normal
 Density: moderate             Frames: 1
+Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: How a browser translates a domain name into an IP address through four DNS servers.
 Sections: 1. Browser & OS Cache, 2. Recursive Resolver, 3. Root Nameserver, 4. TLD Nameserver, 5. Authoritative Nameserver, 6. IP Returned
