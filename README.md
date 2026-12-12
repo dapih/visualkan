@@ -3,7 +3,6 @@
 # Visualkan
 
 Turn ideas, concepts, topics, notes, Mermaid diagrams, report or code summaries into clear visual explanations inside your AI agents. 
-Runs natively on Codex CLI, ChatGPT Desktop, Antigravity and Gemini CLI. Also fully compatible with Claude Code, Claude Desktop, Cursor, OpenCode, Pi, Hermes, and many other AI agents (requires Python 3.10+ and OpenAI/Gemini/OpenRouter API key for image generation).
 
 [![CI](https://img.shields.io/github/actions/workflow/status/dapih/visualkan/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/dapih/visualkan/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/releases)
@@ -69,6 +68,8 @@ Dedicated web tools lock you into fixed templates and manual copy-pasting. Visua
 
 Each skill works completely on its own with zero cross-skill dependencies. Install all six together or install only the style you need.
 
+Visualkan runs natively on Codex CLI, ChatGPT Desktop, Antigravity, and Gemini CLI without any API key or additional setup. It also works with Claude Code, Claude Desktop, Cursor, OpenCode, Pi, Hermes, and many other AI agents (requires Python 3.10+ and an OpenAI/Gemini/OpenRouter API key for image generation).
+
 ## Quick start
 
 1. **Install one skill** (or all six with `npx skills add dapih/visualkan`):
@@ -77,7 +78,7 @@ Each skill works completely on its own with zero cross-skill dependencies. Insta
    ```
    *(Using Claude Code, Antigravity, Codex, or Gemini CLI? See [Install Visualkan](#install-visualkan).)*
 
-2. **Set an API key only if needed:** Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Auto Mode** with no API key or Python setup. In Claude Code, Cursor, or OpenCode (**API Mode**), export `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (requires Python 3.10+).
+2. **Set an API key only if needed:** Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Auto Mode** with no API key or Python setup. In Claude Code, Cursor, or OpenCode (**API Mode**), export `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (requires Python 3.10+). See [Setting up API keys](#option-2-api-mode-openai-gemini-or-openrouter).
 
 3. **Run your first visual in chat:**
    ```text
@@ -186,9 +187,9 @@ Pick your agent below and run its steps directly.
    ```
 2. Inside your active Gemini CLI session, run `/skills reload` to load the new skills.
 
-#### Cursor, OpenCode, and other assistants
+#### Cursor, OpenCode, and other AI agents
 
-1. Open chat inside your assistant.
+1. Open chat inside your AI agent.
 2. Ask it to run the installer for all six skills (or add `-s visualkan-whiteboard` for one skill):
    ```text
    Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
@@ -211,13 +212,25 @@ npx skills add dapih/visualkan -g
 
 ### Option C: Manual folder copy
 
-Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your assistant's skills directory. See [Installation and configuration](docs/installation.md) for every assistant's folder paths.
+Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your agent's skills directory. See [Installation and configuration](docs/installation.md) for every agent's folder paths.
 
-**Verify your installation:** Type `/visualkan-` in your assistant's chat to confirm the skill appears. In API Mode, you can also check available keys and defaults with:
+**Verify your installation:** Type `/visualkan-` in your chat with your AI agent to confirm the skill appears. In API Mode, you can also check available keys and default models from terminal with these commands:
 
+<details>
+<summary>Linux/MacOS/WSL:</summary>
 ```bash
 python3 "<skill-dir>/scripts/visualkan_runtime.py" status
 ```
+Replace `<skill-dir>` with the absolute path to the installed skill directory (e.g., `~/.agents/skills/visualkan-whiteboard` or `my-project/.agents/skills/visualkan-mindmap`).
+</details>
+
+<details>
+<summary>Windows (using Command Prompt):</summary>
+```bash
+python "<skill-dir>/scripts/visualkan_runtime.py" status
+```
+Replace `<skill-dir>` with the absolute path to the installed skill directory (e.g., `C:\Users\<username>\.agents\skills\visualkan-whiteboard` or `C:\Users\<username>\my-project\.agents\skills\visualkan-mindmap`).
+</details>
 
 ## Set up image generation
 
