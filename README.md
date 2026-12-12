@@ -12,6 +12,61 @@ Turn topics, notes, Mermaid diagrams, and code summaries into clear visual expla
 
 </div>
 
+<div align="center">
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="examples/whiteboard/01-how-dns-works/README.md">
+        <img src="examples/whiteboard/01-how-dns-works/output.jpg" width="260" alt="Whiteboard example: How DNS works" />
+      </a><br />
+      <a href="examples/whiteboard/01-how-dns-works/README.md"><strong>Whiteboard</strong></a><br />
+      <sub>How DNS works</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="examples/presentation/01-remote-work-playbook/README.md">
+        <img src="examples/presentation/01-remote-work-playbook/output.jpg" width="260" alt="Presentation example: Async-first remote work" />
+      </a><br />
+      <a href="examples/presentation/01-remote-work-playbook/README.md"><strong>Presentation</strong></a><br />
+      <sub>Async-first remote work</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="examples/mindmap/01-learning-piano-colorful/README.md">
+        <img src="examples/mindmap/01-learning-piano-colorful/output.jpg" width="260" alt="Mindmap example: Learning the piano" />
+      </a><br />
+      <a href="examples/mindmap/01-learning-piano-colorful/README.md"><strong>Mindmap</strong></a><br />
+      <sub>Learning the piano</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="examples/diagram/01-oauth2-login-flow/README.md">
+        <img src="examples/diagram/01-oauth2-login-flow/output.jpg" height="220" alt="Diagram example: OAuth 2.0 login flow" />
+      </a><br />
+      <a href="examples/diagram/01-oauth2-login-flow/README.md"><strong>Diagram</strong></a><br />
+      <sub>OAuth 2.0 login flow</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="examples/infographic/01-sql-vs-nosql/README.md">
+        <img src="examples/infographic/01-sql-vs-nosql/output.jpg" height="220" alt="Infographic example: SQL vs. NoSQL databases" />
+      </a><br />
+      <a href="examples/infographic/01-sql-vs-nosql/README.md"><strong>Infographic</strong></a><br />
+      <sub>SQL vs. NoSQL databases</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="examples/mockup/01-mobile-habit-tracker/README.md">
+        <img src="examples/mockup/01-mobile-habit-tracker/output.jpg" height="220" alt="Mockup example: Mobile habit tracker" />
+      </a><br />
+      <a href="examples/mockup/01-mobile-habit-tracker/README.md"><strong>Mockup</strong></a><br />
+      <sub>Mobile habit tracker</sub>
+    </td>
+  </tr>
+</table>
+
+<p><a href="examples/README.md">Browse all 12 examples and full walkthroughs</a></p>
+
+</div>
+
 ## Why Visualkan
 
 Dedicated web tools lock you into fixed templates and manual copy-pasting. Visualkan runs directly inside your AI assistant as six independent skills. You pick the style you want, answer a short guided interview in plain English, review the plan before any API call runs, and save finished visuals straight into your project folder.
