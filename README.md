@@ -72,7 +72,7 @@ Visualkan runs natively on Codex CLI, ChatGPT Desktop, Antigravity, and Gemini C
 
 ## Quick start
 
-1. **Install one skill** (or all six with `npx skills add dapih/visualkan`):
+1. **Install Visualkan skills**:
   *Install all six skills at once:*
   ```bash
   npx skills add dapih/visualkan
@@ -82,7 +82,7 @@ Visualkan runs natively on Codex CLI, ChatGPT Desktop, Antigravity, and Gemini C
    ```bash
    npx skills add dapih/visualkan -s visualkan-whiteboard
    ```
-   See all Visualkan skills *[here](#pick-the-style-you-need)*.
+   See all available skills *[here](#pick-the-style-you-need)*.
 
   *Using Claude Code, Antigravity, Codex, or Gemini CLI? See [Install Visualkan](#install-visualkan).*
 
