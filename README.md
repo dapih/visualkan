@@ -72,30 +72,34 @@ Visualkan runs natively on Codex CLI, ChatGPT Desktop, Antigravity, and Gemini C
 
 ## Quick start
 
-1. **Install Visualkan skills**:
-  *Install all six skills at once:*
-  ```bash
-  npx skills add dapih/visualkan
-  ```
+### 1. Install Visualkan skills
 
-  *Or install one skill at a time:*
-   ```bash
-   npx skills add dapih/visualkan -s visualkan-whiteboard
-   ```
-   See all available skills *[here](#pick-the-style-you-need)*.
+Install all six skills at once:  
+```bash
+npx skills add dapih/visualkan
+```
 
-  *Using Claude Code, Antigravity, Codex, or Gemini CLI? See [Install Visualkan](#install-visualkan).*
+Or install one skill at a time:
+```bash
+npx skills add dapih/visualkan -s visualkan-whiteboard
+```
+*See all available skills [here](#pick-the-style-you-need)*.
 
-2. **Set an API key only if needed:** Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Auto Mode** with no API key or Python setup. In Claude Code, Cursor, or OpenCode (**API Mode**), export `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (requires Python 3.10+). See [Setting up API keys](#option-2-api-mode-openai-gemini-or-openrouter).
+*Using Claude Code, Antigravity, Codex, or Gemini CLI? Or looking for other installation methods? See [Install Visualkan](#install-visualkan).*
 
-3. **Run your first visual in chat:**
-   ```text
-   /visualkan-whiteboard Explain how DNS works
-   ```
-   Accept the interview defaults, approve the Step 5 confirmation plan, and inspect the saved file:
-   ```text
-   visualkan-output/whiteboard_20261212_011530.png
-   ```
+### 2. Set an API key only if needed
+
+Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Auto Mode** with no API key or Python setup. In Claude Code, Cursor, or OpenCode (**API Mode**), export `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (requires Python 3.10+). See [Setting up API keys](#option-2-api-mode-openai-gemini-or-openrouter).
+
+### 3. Run your first visual in chat
+
+```text
+/visualkan-whiteboard Explain how DNS works
+```
+Accept the interview defaults, approve the Step 5 confirmation plan, and inspect the saved file:
+```text
+visualkan-output/whiteboard_20261212_011530.png
+```
 
 See the [Quick start guide](docs/quick-start.md) for the full five-minute walkthrough.
 
