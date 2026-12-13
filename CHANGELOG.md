@@ -2,9 +2,19 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.3 | 2026-12-13 | Opt-in companion Markdown briefs, slim api-models guide, Auto-to-API switching, manual failure recovery, parameters reference, and terminology cleanup |
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.3
+
+Opt-in companion Markdown briefs, slimmed `api-models.md` reference, Auto-to-API route switching, manual quota/credit failure recovery, complete parameters reference, and documentation alignment.
+
+- **Opt-in companion Markdown briefs and shared run timestamps**: Added `--timestamp YYYYMMDD_HHMMSS` to `generate` and `sanitize-svg` so multi-frame series and companion briefs share one timestamp, added `write-brief` subcommand in `runtime.py` with basename-only path stripping and exclusive `"xb"` creation, and added Option A progressive fallback in `SKILL.md` (runtime `write-brief` when Python is available, native `Write` in Auto Mode when Python is absent).
+- **Slimmed `references/api-models.md`**: Removed duplicated curated model tables from `build_skills.py` so `visualkan_runtime.py status --mode <standard|vector|gif>` serves as the single runtime model listing while `api-models.md` keeps OS Python commands, OpenRouter discovery, env-var setup, and CLI capabilities.
+- **Auto-to-API switching and manual failure recovery**: Added route, provider, model, and companion brief pre-fill cues in Step 0 and Step 1, and added manual failure recovery in Step 6 so quota, `402`, or `429` errors preserve the approved Content Analysis and prompt(s) and offer a re-confirmed route switch without silent auto-failover.
+- **Documentation and parameters reference**: Added `docs/parameters.md`, standardized terminology across docs and skills on `agent harness` and `plain language`, constrained `VISUALKAN_*_PROVIDER` docs to `openai`, `gemini`, or `openrouter`, clarified output language as an interview option, and expanded FAQ coverage for files, codebases, URLs, Auto-to-API switching, and quota recovery.
 
 ### v0.1.2
 
