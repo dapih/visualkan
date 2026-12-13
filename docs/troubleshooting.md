@@ -64,13 +64,13 @@ Pick a permitted model for the chosen mode or switch output format to `png` to u
 
 **Fix:** Ask your agent harness to re-read `references/style-template.md` inside the installed skill folder, rebuild the prompt with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
 
-## Invalid `--device` or `--size` error
+## Invalid `--device`, `--size`, or `--timestamp` error
 
-**Symptom:** `visualkan_runtime.py` rejects `--device` or `--size` with a `UserError`.
+**Symptom:** `visualkan_runtime.py` rejects `--device`, `--size`, or `--timestamp` with a `UserError`.
 
-**Cause:** `--device` is accepted only for `visualkan-mockup` (`mobile`, `desktop`, `tablet`) and rejected on all other styles; `--size` requires `WxH` integers between `256` and `4096`.
+**Cause:** `--device` is accepted only for `visualkan-mockup` (`mobile`, `desktop`, `tablet`) and rejected on all other styles, `--size` requires `WxH` integers between `256` and `4096`, and `--timestamp` requires `YYYYMMDD_HHMMSS`.
 
-**Fix:** Omit `--device` on non-mockup styles, pick one of `mobile`, `tablet`, or `desktop` for mockups, and keep both `--size` dimensions within `256`–`4096`.
+**Fix:** Omit `--device` on non-mockup styles, pick one of `mobile`, `tablet`, or `desktop` for mockups, keep both `--size` dimensions within `256` to `4096`, and pass `--timestamp` in `YYYYMMDD_HHMMSS` format.
 
 ## Gemini safety block or finishReason error
 
@@ -95,11 +95,12 @@ Pick a permitted model for the chosen mode or switch output format to `png` to u
 
 **Fix:** Open your project folder as the active workspace, or confirm `./visualkan-output/` or `~/visualkan-output/` when asked during the interview.
 
-## HTTP 401, 402, or 429 from a provider
+## Auto Mode quota limits or HTTP 401, 402, or 429 from a provider
 
-**Symptom:** The provider API returns `401 Unauthorized`, `402 Payment Required`, or `429 Too Many Requests`.
+**Symptom:** Auto Mode hits a subscription quota limit, or an API provider returns `401 Unauthorized`, `402 Payment Required`, or `429 Too Many Requests`.
 
 **Fix:**
+- **Auto Mode quota limit**: Confirm a manual switch to API Mode if Python 3.10+ and an API key are set. Visualkan keeps your approved Content Analysis and prompt(s) intact and retries only Step 6 after confirmation.
 - **401**: Your API key is invalid, revoked, or copied with extra whitespace. Regenerate it and update your environment variable.
-- **402 / billing error**: Your OpenAI, Gemini, or OpenRouter account needs billing credits or an active payment method.
-- **429**: Wait a moment and retry, or confirm a manual switch to another configured provider (or Auto Mode). Visualkan keeps your approved Content Analysis and prompt intact so you do not have to restart from Step 0.
+- **402 / billing error**: Your OpenAI, Gemini, or OpenRouter account needs billing credits or an active payment method, or confirm a manual switch to another configured provider (or Auto Mode).
+- **429**: Wait a moment and retry, or confirm a manual switch to another configured provider (or Auto Mode). Visualkan never silently auto-switches routes and keeps your approved Content Analysis and prompt intact so you do not have to restart from Step 0.

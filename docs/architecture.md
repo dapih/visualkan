@@ -54,7 +54,8 @@ flowchart TD
   native --> save["visualkan-output/<prefix>_<timestamp>[_fXofY].<ext>"]
   api --> save
   svg_guard --> save
-  save --> s7("Step 7 + 7b: Summary and visual check / delta retry")
+  save --> brief["Optional write-brief: <prefix>_<timestamp>.md"]
+  brief --> s7("Step 7 + 7b: Summary and visual check / delta retry")
 ```
 
 ### Runtime subcommands and contracts

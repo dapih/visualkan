@@ -50,9 +50,9 @@ Examples:
 
 ### Fast-path and confirmation gate
 
-1. **Part 1 (Deterministic options)**: Style-specific options (`device`, `variant`, `theme`, `fidelity`, `layout`) and output language are resolved before Size and orientation so device or Mermaid layout defaults take effect first. Reply `"use defaults"` to skip remaining Part 1 and Part 2 questions whenever your material already meets the density floor.
+1. **Part 1 (Deterministic options)**: Style-specific options (`device`, `variant`, `theme`, `fidelity`, `layout`), output language, opt-in companion Markdown brief, and generation route, provider, or model can be pre-filled in your prompt or answered in Part 1 before Size and orientation resolve. Reply `"use defaults"` to skip remaining Part 1 and Part 2 questions whenever your material already meets the density floor.
 2. **Part 2 (Adaptive brainstorming)**: Asks 1 to 3 targeted questions with recommended answers, checks density floors (`simple` needs 3 sections, `moderate` needs 5, `detailed` needs 8) without inventing filler claims, and recommends `multi-frame` when content is too dense for one legible frame (including `detailed` single-frame infographics or presentations with 6+ takeaways).
-3. **Content Analysis and Step 4 Confirmation Gate**: Reads `references/style-template.md`, writes the 7-field Content Analysis (separating traced claims, specimen text, and connective accents), and prints the confirmation summary, including `Variant` or `Device` and the exact `API calls` count (`3 to 5` calls for `multi-frame`), before building the 300+ word prompt or calling any image tool.
+3. **Content Analysis and Step 4 Confirmation Gate**: Reads `references/style-template.md`, writes the 7-field Content Analysis (separating traced claims, specimen text, and connective accents), and prints the confirmation summary, including `Variant` or `Device`, `Brief`, and the exact `API calls` count (`3 to 5` calls for `multi-frame`), before building the 300+ word prompt or calling any image tool.
 4. **Post-generation visual check (Step 7b)**: On vision-capable agent harnesses, inspects the saved image against your Content Analysis for garbled labels or missing sections and offers a targeted single-change or single-frame retry without restarting from Step 0.
 
 ## Working with documents, codebases, and Mermaid diagrams
@@ -149,7 +149,7 @@ Images save to `visualkan-output/` inside your current project or workspace. Whe
 
 Filenames follow `<prefix>_<yyyymmdd>_<hhmmss>.<ext>` (for example `whiteboard_20261212_011530.png`), or include `_f<X>of<Y>` when generated with `--frame XofY` (for example `presentation_20261212_011530_f2of4.png`) so single-frame retries and multi-frame runs share one timestamp and stay in order. A numeric suffix (`_2`, `_3`) is added if two outputs land in the same second.
 
-When you opt in to the companion Markdown brief (`image + markdown brief`), Visualkan also writes one `<prefix>_<yyyymmdd>_<hhmmss>.md` file per run in the same output directory (linking all `_fXofY` image filenames on multi-frame runs). It records your prompt, referenced file names only (never file contents or secrets), parameters, visual specification, final image prompt(s), agent harness, LLM model, image model, and created date.
+When you opt in to the companion Markdown brief (`image + markdown brief`), Visualkan also writes one `<prefix>_<yyyymmdd>_<hhmmss>.md` file per run in the same output directory (linking all `_fXofY` image filenames on multi-frame runs). It records your prompt, referenced file names only (never file contents or secrets), parameters, visual specification, final image prompt(s), agent harness, LLM model, image model, and created date. Using a shared `--timestamp` keeps frames and the brief aligned, and `write-brief` enforces exclusive `"xb"` file creation and basename-only file lists whenever Python 3.10+ is installed (falling back to native `Write` in Auto Mode when Python is absent).
 
 The runtime runs `validate-prompt` before calling an API, inspects actual magic bytes, GIF frame counts, or `<svg>` XML headers before saving, and stops rather than writing a mislabeled or static file.
 
@@ -157,5 +157,6 @@ The runtime runs `validate-prompt` before calling an API, inspects actual magic 
 
 - **Auto Mode** uses your existing agent harness subscription with no extra API charges.
 - **API Mode** charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), shown in the Step 4 Confirmation Gate before running. OpenAI supports `--quality draft` (`medium`) for lower-cost iteration alongside `--quality high` (default).
+- **Manual failure recovery**: Visualkan never silently auto-switches between Auto Mode and API Mode or across API providers. If Auto Mode hits a quota limit or an API call returns `402` or `429`, Visualkan keeps your Step 3 Content Analysis and Step 5 prompt(s) intact and asks you to confirm a manual route switch before retrying Step 6.
 - **Prompt hygiene**: API Mode supports `--prompt-file -` (stdin) and `--delete-prompt-file` so temporary prompt files do not stay in your workspace.
 - When you use **OpenRouter**, OpenRouter forwards your approved prompt to the underlying third-party model provider for the chosen model slug.

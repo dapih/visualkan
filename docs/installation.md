@@ -138,7 +138,7 @@ Visualkan supports two modes for creating images.
 - No Python installation is needed.
 - No model setup is needed.
 
-You can still switch to **API Mode** during the interview if you want a specific provider or OpenRouter model.
+You can still switch to **API Mode** per run (in your prompt, Part 1 interview, or Step 4 confirmation gate) when Python 3.10+ and the target provider API key are set.
 
 ### API Mode (OpenAI, Gemini, or OpenRouter)
 
@@ -147,7 +147,7 @@ You can still switch to **API Mode** during the interview if you want a specific
 #### Do you need Python?
 
 - You do **not** need Python to install Visualkan skills.
-- You do **not** need Python in Auto Mode.
+- You do **not** need Python in Auto Mode for image generation. Opt-in companion Markdown briefs use `visualkan_runtime.py write-brief` when Python 3.10+ is installed and fall back to native `Write` in Auto Mode when Python is absent.
 - You **do** need Python 3.10 or later in **API Mode**, because the bundled helper script (`scripts/visualkan_runtime.py`) runs with Python's standard library (zero `pip install` packages required).
 
 > [!NOTE]

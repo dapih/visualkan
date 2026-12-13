@@ -47,6 +47,7 @@ Your agent harness asks you to confirm core settings, with defaults marked:
 4. Information density: simple (3 to 4 sections), moderate (5 to 7, default), detailed (8 to 12)
 5. Frame mode: single (default), multi-frame (3 to 5 progressive frames)
 6. Output language: Matches your input language (default)
+7. Companion Markdown brief: image only (default), image + markdown brief
 ```
 
 Reply `Use defaults` to jump straight to Content Analysis if your topic already has enough detail, or name any changes you want, such as `Use sketch draw feel`.
@@ -73,6 +74,7 @@ Style: visualkan-whiteboard     Options: none
 Format: png                     Language: English
 Size: 1536x1024                 Draw feel: normal
 Density: moderate               Frames: 1
+Brief: image only
 API calls: 0 (Auto Mode)        Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: How a browser translates a domain name into an IP address through four DNS servers.
@@ -94,4 +96,4 @@ Open that file to inspect your whiteboard illustration.
 ## Next steps
 
 - Try visualizing an existing Markdown document or codebase by asking your agent harness to read the file first, then running `/visualkan-diagram` or `/visualkan-infographic`.
-- Read the [User guide](user-guide.md) and [Parameters reference](parameters.md) to explore all six styles, `theme`, `fidelity`, `layout`, and output language options, SVG/GIF output, style-aware `multi-frame` modes, and OpenRouter model discovery.
+- Read the [User guide](user-guide.md) and [Parameters reference](parameters.md) to explore all six styles, `theme`, `fidelity`, `layout`, and output language options, opt-in companion Markdown briefs, SVG/GIF output, style-aware `multi-frame` modes, switching from Auto Mode to API Mode, and OpenRouter model discovery.

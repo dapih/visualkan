@@ -121,7 +121,7 @@ All six skills also let you set the output text language in plain language (defa
 1. **Share what you want to visualize.** Type a topic, paste notes or a Mermaid diagram, or ask your agent harness to read a file into chat before calling a skill. Mermaid `LR`/`RL` flows auto-select landscape (`1536x1024`) and tall `TD`/`TB` flows auto-select portrait (`1024x1536`).
 2. **Choose deterministic settings (Part 1).** Pick style-specific options (`device`, `variant`, `theme`, `fidelity`, `layout`), output language, output format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, `single` or `multi-frame` output, and whether to also save an opt-in companion Markdown brief (`<prefix>_<timestamp>.md`). Reply `"use defaults"` to jump straight to Content Analysis when your input already meets the section floor.
 3. **Refine the idea together (Part 2).** Answer 1 to 3 targeted clarifying questions, each paired with a recommended option. When your topic is too dense for one legible image, the skill recommends a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
-4. **Confirm the plan before prompt construction (Step 4).** Review the 7-field Content Analysis, extracted sections, `Options` (`variant`, `device`, `theme`, `fidelity`, `layout`), `Language`, output directory, route, and `API calls` count before any 300+ word prompt is written or credits are spent.
+4. **Confirm the plan before prompt construction (Step 4).** Review the 7-field Content Analysis, extracted sections, `Options` (`variant`, `device`, `theme`, `fidelity`, `layout`), `Language`, `Brief` (`image only` or `image + markdown brief`), output directory, route, and `API calls` count before any 300+ word prompt is written or credits are spent.
 5. **Generate and visually inspect (Steps 5 to 7b).** After approval, the skill builds the prompt, validates headers and brackets, saves the image (plus the opt-in `.md` brief if requested) to `visualkan-output/` (or your approved folder when no workspace is open), and on vision-capable agent harnesses checks the saved image for garbled labels so you can fix a single detail or frame without starting over. If a provider hits a quota or credit error, Visualkan keeps your brief intact so you can confirm a manual switch to another route.
 
 ## Usage examples
@@ -148,6 +148,7 @@ Style: visualkan-diagram        Options: theme=light
 Format: png                     Language: English
 Size: 1024x1024                 Draw feel: polished
 Density: moderate               Frames: 1
+Brief: image only
 API calls: 0 (Auto Mode)        Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Checkout request flow from cart validation through payment confirmation.
@@ -273,7 +274,7 @@ Visualkan works in two modes depending on your agent harness.
 
 ### Option 1: Auto Mode (no API key or Python needed)
 
-If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, image generation is built into your agent harness. No API key, model list, or Python setup is required. You can still switch to API Mode during the interview if you want a specific provider or OpenRouter model.
+If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, image generation is built into your agent harness. No API key, model list, or Python setup is required. You can still switch to API Mode per run (in your prompt, Part 1 interview, or Step 4 confirmation gate) if you set Python 3.10+ and the provider API key.
 
 ### Option 2: API Mode (OpenAI, Gemini, or OpenRouter)
 
@@ -369,7 +370,7 @@ See [Step 4 of Installation and configuration](docs/installation.md#step-4-confi
 ## Scope and limitations
 
 - **Share files, code, or URLs in chat first:** Visualkan can visualize documents, Mermaid files, codebases, and web summaries, but only from content already shared in your conversation (for example, ask your agent harness to read a file or attach it first, then run a skill). This security boundary prevents a skill from silently scanning your workspace or reading secrets like `.env`. If you pass only a file path, the skill pauses and asks you to share it first. See [the FAQ](docs/faq.md#can-visualkan-read-my-project-files-codebase-or-urls) for examples.
-- **Per-image API Mode billing:** API Mode charges per image call on your provider account (`multi-frame` runs make 3 to 5 separate calls), always shown in the Step 4 Confirmation Gate before any prompt is constructed or API call runs. OpenAI supports `--quality draft` (`medium`) for cheaper iteration before `--quality high`.
+- **Per-image API Mode billing:** API Mode charges per image call on your provider account (`multi-frame` runs make 3 to 5 separate calls), always shown in the Step 4 Confirmation Gate before any prompt is constructed or API call runs. OpenAI supports `--quality draft` (`medium`) for cheaper iteration before `--quality high`. Visualkan never silently auto-switches providers or billing accounts on quota or credit errors, and instead keeps your approved brief intact for a manual route switch.
 - **Strict vector and GIF format checks:** When you request `svg`, `gif`, or `animated-gif`, the runtime inspects returned bytes (including GIF image descriptor frame counts for `animated-gif`), sanitizes SVG XML via `sanitize_svg`, and stops instead of silently saving a mislabeled or static file. Live OpenRouter model discovery is disabled for `vector` and `gif` runs.
 - **No persistent config writes:** Visualkan never writes home-directory config files or edits shell profiles; user defaults are read only from environment variables you manage yourself.
 
