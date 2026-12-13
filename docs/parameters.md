@@ -30,7 +30,7 @@ Shorthand:
 | Information density | `simple` (3 to 4 sections), `moderate` (5 to 7 sections; default except presentation), `detailed` (8 to 12 sections) | Number of content sections and detail depth | `detailed` or `density=simple` |
 | Frame mode | `single` (default), `multi-frame` (3 to 5 frames; mode depends on style) | Single image or a 3 to 5 frame visual series | `in 4 frames` or `frames=multi-frame` |
 | Output language | Any language (defaults to your input language) | Text language for labels inside the image (interview step, not a CLI flag) | `with English labels` or `language=Japanese` |
-| Companion Markdown brief | `image only` (default), `image + markdown brief` | Saves a sibling `<prefix>_<timestamp>.md` brief with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, and models | `save markdown brief` or `brief=yes` |
+| Output | `image only` (default), `image + markdown brief` | Saves a sibling `<prefix>_<timestamp>.md` brief with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, and models | `save markdown brief` or `output=image+brief` |
 | Generation route and quality | Auto Mode (default on supported agent harnesses; switchable per run) or API Mode (`openai`, `gemini`, or `openrouter` plus model ID); OpenAI adds `draft` or `high` quality | Which image backend runs and OpenAI iteration quality | `use API Mode with OpenAI gpt-image-2.6-sunburst` or `provider=openai, quality=draft` |
 
 ## Style-specific parameters and examples

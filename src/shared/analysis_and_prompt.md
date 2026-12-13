@@ -26,7 +26,7 @@ Style: [skill name]         Options: [variant/device/theme/fidelity/layout, or n
 Format: [png|svg|gif|animated-gif]   Language: [output language]
 Size: [WxH]                 Draw feel: [sketch | normal | polished]
 Density: [simple|moderate|detailed]   Frames: [1 | 3-5 <multi_frame_mode>]
-Brief: [image only | image + markdown brief]
+Output: [image only | image + markdown brief]
 API calls: [0 (Auto Mode) | 1 | 3-5]   Output dir: [resolved path]
 Route: [Auto Mode (<tool>) | API Mode (<provider> / <model> -> <endpoint>)]
 Core concept: [one sentence]

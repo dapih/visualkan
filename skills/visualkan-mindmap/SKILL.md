@@ -27,7 +27,7 @@ Gather intent, settings, and content from this conversation before generating an
 
 Work strictly from content already shared in chat. Reserve `Read` for `<skill-dir>/references/style-template.md` and `<skill-dir>/references/api-models.md` (resolve `<skill-dir>` from where this skill loaded, using forward slashes). If given only a bare file path or folder name not yet read into chat, ask the user to read or paste it first.
 
-Pre-fill any choices the user already stated in plain text (orientation, size, draw feel, density, frame mode, output format, style options, output text language defaulting to the input language, generation route, provider, model, and companion Markdown brief) and ask only what remains unset.
+Pre-fill any choices the user already stated in plain text (orientation, size, draw feel, density, frame mode, output format, style options, output text language defaulting to the input language, generation route, provider, model, and output files) and ask only what remains unset.
 
 If the input contains Mermaid syntax (`flowchart`, `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `pie`, `mindmap`, `timeline`, or a `mermaid` block), parse it first:
 1. Strip `%%` comments and `classDef` or `style` directives.
@@ -49,7 +49,7 @@ Ask only unset items in order:
 5. **Information density**: `simple` (3 to 4), `moderate` (5 to 7), or `detailed` (8 to 12); default from `## Style defaults`.
 6. **Frame mode**: `single` (default) or `multi-frame` (3 to 5 frames using the style's `multi-frame` mode).
 7. **Output text language**: Defaults to input language; ask only for bilingual input or explicit override.
-8. **Companion Markdown brief**: `image only` (default) or `image + markdown brief` (opt-in; saves `<prefix>_<timestamp>.md` alongside the image with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, LLM/image model, and created date). Confirm explicitly when unset unless the user requested `"use defaults"`.
+8. **Output**: `image only` (default) or `image + markdown brief` (opt-in; saves `<prefix>_<timestamp>.md` alongside the image with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, LLM/image model, and created date). Confirm explicitly when unset unless the user requested `"use defaults"`.
 9. **Generation route**: Auto Mode (default on Antigravity, Gemini CLI, Codex / ChatGPT Desktop; users may also switch to API Mode by naming a provider or model) or API Mode (default on Claude Code, OpenCode, Cursor, Pi; read `references/api-models.md` and run `visualkan_runtime.py status --mode <standard|vector|gif>` to inspect curated models, available keys, and active overrides).
 
 ### Step 2: Part 2 adaptive brainstorming
@@ -88,7 +88,7 @@ Style: [skill name]         Options: [variant/device/theme/fidelity/layout, or n
 Format: [png|svg|gif|animated-gif]   Language: [output language]
 Size: [WxH]                 Draw feel: [sketch | normal | polished]
 Density: [simple|moderate|detailed]   Frames: [1 | 3-5 <multi_frame_mode>]
-Brief: [image only | image + markdown brief]
+Output: [image only | image + markdown brief]
 API calls: [0 (Auto Mode) | 1 | 3-5]   Output dir: [resolved path]
 Route: [Auto Mode (<tool>) | API Mode (<provider> / <model> -> <endpoint>)]
 Core concept: [one sentence]
