@@ -37,6 +37,7 @@ def test_expected_six_standalone_skills_exist_without_legacy_sidecars():
         skill_dir = skills_dir / name
         assert (skill_dir / "SKILL.md").is_file()
         assert (skill_dir / "references" / "style-template.md").is_file()
+        assert (skill_dir / "references" / "api-models.md").is_file()
         assert (skill_dir / "scripts" / "visualkan_runtime.py").is_file()
         assert not list(skill_dir.glob("*.metadata.json"))
 
@@ -72,6 +73,11 @@ def test_frontmatter_and_zero_cross_skill_references():
                 )
 
 
+def _has_header_in_template(header_spec, template_text):
+    options = [opt.strip() for opt in header_spec.split("|") if opt.strip()]
+    return any(re.search(rf"(?m)^{re.escape(opt)}\b", template_text) for opt in options)
+
+
 def test_every_required_header_exists_in_its_style_template():
     for style_dir in sorted((ROOT / "src" / "styles").iterdir()):
         if not style_dir.is_dir():
@@ -81,14 +87,23 @@ def test_every_required_header_exists_in_its_style_template():
             ROOT / "skills" / style_cfg["name"] / "references" / "style-template.md"
         ).read_text(encoding="utf-8")
         if "variants" in style_cfg:
+            if style_cfg.get("style_key") == "mindmap":
+                assert "### Variant B:" in template, "mindmap style-template.md missing '### Variant B:'"
+                variant_a, variant_b = template.split("### Variant B:", 1)
+                variant_sections = {"colorful": variant_a, "structured": variant_b}
+            else:
+                variant_sections = {}
             for variant_name, spec in style_cfg["variants"].items():
+                section = variant_sections.get(variant_name, template)
                 for header in spec["required_headers"]:
-                    assert header in template, (
+                    assert _has_header_in_template(header, section), (
                         f"{style_cfg['name']} ({variant_name}) missing header {header}"
                     )
         else:
             for header in style_cfg["required_headers"]:
-                assert header in template, f"{style_cfg['name']} missing header {header}"
+                assert _has_header_in_template(header, template), (
+                    f"{style_cfg['name']} missing header {header}"
+                )
 
 
 def test_each_generated_skill_runs_standalone_outside_repo(tmp_path):
@@ -125,7 +140,7 @@ def test_plugin_manifests_and_release_notes_align_with_version():
     assert marketplace["plugins"][0]["name"] == plugin["name"]
     assert marketplace["plugins"][0]["source"] == "./"
     assert release_notes.run_guard(f"v{version}", ROOT) == []
-    assert "Security hardening" in release_notes.extract_changelog_section(version, ROOT)
+    assert len(release_notes.extract_changelog_section(version, ROOT).strip()) > 20
 
 
 def test_public_docs_do_not_link_to_private_developer_files():
@@ -219,3 +234,67 @@ def test_examples_gallery_is_complete_and_valid():
                 else None
             )
             assert runtime.prompt_gaps(match.group(1), style_cfg, variant=variant) == []
+
+
+def test_models_json_matches_docs_and_generated_api_models():
+    models_cfg = json.loads((ROOT / "src" / "shared" / "models.json").read_text(encoding="utf-8"))
+    readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
+    user_guide_text = (ROOT / "docs" / "user-guide.md").read_text(encoding="utf-8")
+
+    assert "vector" in models_cfg["modes"]
+    assert "gif" in models_cfg["modes"]
+
+    gif_openrouter = models_cfg["modes"]["gif"]["openrouter"]
+    gif_openrouter_ids = {item["id"] for item in gif_openrouter["models"]}
+    assert "recraft/recraft-v4.1-vector" not in gif_openrouter_ids
+    assert gif_openrouter["default"] != "recraft/recraft-v4.1-vector"
+
+    all_model_ids = set()
+    for mode_entry in models_cfg["modes"].values():
+        for provider_key in models_cfg["providers_order"]:
+            provider_entry = mode_entry[provider_key]
+            all_model_ids.add(provider_entry["default"])
+            for item in provider_entry["models"]:
+                all_model_ids.add(item["id"])
+
+    for model_id in sorted(all_model_ids):
+        assert model_id in readme_text, f"README.md missing model ID {model_id}"
+        assert model_id in user_guide_text, f"docs/user-guide.md missing model ID {model_id}"
+
+    for name in EXPECTED_SKILLS:
+        api_models_path = ROOT / "skills" / name / "references" / "api-models.md"
+        api_models_text = api_models_path.read_text(encoding="utf-8")
+        for model_id in sorted(all_model_ids):
+            assert model_id in api_models_text, (
+                f"{api_models_path.relative_to(ROOT)} missing model ID {model_id}"
+            )
+
+
+def test_evals_suite_is_valid_and_covers_all_six_skills():
+    evals_path = ROOT / "evals" / "evals.json"
+    assert evals_path.is_file(), "Missing evals/evals.json"
+    data = json.loads(evals_path.read_text(encoding="utf-8"))
+    cases = data.get("evals")
+    assert isinstance(cases, list) and len(cases) >= 6
+
+    seen_ids = set()
+    seen_names = set()
+    covered_skills = set()
+    forbidden_flags = ("--style", "--draw-level", "--complexity", "visualkan-wizard")
+
+    for case in cases:
+        for field in ("id", "name", "skill", "prompt", "expected_output", "assertions"):
+            assert field in case, f"Eval case missing field {field}: {case}"
+        assert case["id"] not in seen_ids, f"Duplicate eval id: {case['id']}"
+        assert case["name"] not in seen_names, f"Duplicate eval name: {case['name']}"
+        seen_ids.add(case["id"])
+        seen_names.add(case["name"])
+        assert case["skill"] in EXPECTED_SKILLS, f"Unknown skill in eval: {case['skill']}"
+        covered_skills.add(case["skill"])
+        assert isinstance(case["prompt"], str) and case["prompt"].strip()
+        assert isinstance(case["expected_output"], str) and case["expected_output"].strip()
+        assert isinstance(case["assertions"], list) and len(case["assertions"]) >= 1
+        for flag in forbidden_flags:
+            assert flag not in case["prompt"], f"Deprecated flag {flag} in eval {case['name']}"
+
+    assert covered_skills == set(EXPECTED_SKILLS)

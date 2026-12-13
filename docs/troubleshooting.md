@@ -20,7 +20,7 @@ Fixes for common installation, environment, and image generation errors.
 **Fix:**
 1. Download Python 3.10 or later from [python.org/downloads](https://www.python.org/downloads/).
 2. Run the installer and check **Add python.exe to PATH**.
-3. Open a new terminal window and run `python --version` to verify.
+3. Open a new terminal window and run `python --version` (or `py -3 --version`) to verify.
 
 ## "No API image generation key found"
 
@@ -35,29 +35,48 @@ Fixes for common installation, environment, and image generation errors.
 2. If empty, follow [Installation and configuration](installation.md#step-3-store-your-api-key-as-an-environment-variable).
 3. Close and reopen your terminal and AI assistant after saving a permanent variable.
 
-## Provider returned PNG instead of SVG or GIF
+## Provider returned PNG or single-frame GIF instead of SVG or animated GIF
 
-**Symptom:** You requested `svg`, `gif`, or `animated-gif`, and Visualkan stopped with `Requested SVG output, but the provider returned "png" data instead`.
+**Symptom:** You requested `svg`, `gif`, or `animated-gif`, and Visualkan stopped with `Requested SVG output, but the provider returned "png" data instead` or rejected a 1-frame GIF for `animated-gif`.
 
-**Cause:** The chosen model returned a raster PNG payload rather than vector XML or GIF bytes, and Visualkan refuses to write a mislabeled extension.
+**Cause:** The model returned a raster PNG payload or a static 1-frame GIF without animation frames, and Visualkan refuses to save a mislabeled or non-animated file.
 
 **Fix:**
-- For `svg` on OpenRouter, use the default `recraft/recraft-v4.1-vector`.
-- Or switch to **Auto Mode** on Antigravity, Gemini CLI, or Codex / ChatGPT Desktop, or choose a raster `png` format if the selected provider does not return vector/GIF bytes for that request.
+- For `svg` on OpenRouter, use the `vector` default `recraft/recraft-v4.1-vector`, or use the assistant's LLM-authored SVG + `sanitize-svg` flow for structured styles (`diagram`, `structured` mindmap, `mockup` wireframes).
+- For `gif` or `animated-gif` on OpenRouter, use the `gif` default `google/gemini-nano-banana-3` or `openai/gpt-image-2.6-sunburst` (do not set `VISUALKAN_VECTOR_GIF_MODEL` to `recraft/recraft-v4.1-vector` when running `gif` mode).
+- If Auto Mode's native tool returns PNG/WebP, switch to API Mode or select `png`.
 
 ## OpenRouter model rejected in SVG or GIF mode
 
 **Symptom:** Passing a custom or discovered OpenRouter model fails with `Dynamic discovery is disabled for this mode`.
 
-**Fix:** Only three OpenRouter models are permitted for `svg`, `gif`, and `animated-gif`: `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, and `openai/gpt-image-2.6-sunburst`. Pick one of those three or switch output format to `png` to use any OpenRouter image model.
+**Fix:** Live OpenRouter discovery is disabled for `vector` (`svg`) and `gif` (`gif`, `animated-gif`) modes:
+- `vector` (`svg`) permits `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, and `openai/gpt-image-2.6-sunburst`.
+- `gif` (`gif`, `animated-gif`) permits `google/gemini-nano-banana-3` and `openai/gpt-image-2.6-sunburst`.
 
-## Prompt rejected by the quality gate
+Pick a permitted model for the chosen mode or switch output format to `png` to use any OpenRouter image model.
 
-**Symptom:** `visualkan_runtime.py` rejects the run with `only X words` or `missing section: ...`.
+## Prompt rejected by the quality gate (`validate-prompt` or `generate`)
 
-**Cause:** The assistant built a prompt shorter than 300 words or skipped required ALL-CAPS headers from `references/style-template.md`.
+**Symptom:** `visualkan_runtime.py` rejects the prompt with `only X words`, `missing section: ...`, or unresolved template brackets.
 
-**Fix:** Ask your assistant to re-read `references/style-template.md` inside the installed skill folder and rebuild the prompt with every required section header intact.
+**Cause:** The prompt is shorter than 300 words, missed a line-start required ALL-CAPS header from `references/style-template.md`, or left `[...]` template instructions unexpanded (literal quoted `"[Image]"` and `"[Photo]"` wireframe placeholders are allowed).
+
+**Fix:** Ask your assistant to re-read `references/style-template.md` inside the installed skill folder, rebuild the prompt with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
+
+## Invalid `--device` or `--size` error
+
+**Symptom:** `visualkan_runtime.py` rejects `--device` or `--size` with a `UserError`.
+
+**Cause:** `--device` is accepted only for `visualkan-mockup` (`mobile`, `desktop`, `tablet`) and rejected on all other styles; `--size` requires `WxH` integers between `256` and `4096`.
+
+**Fix:** Omit `--device` on non-mockup styles, pick one of `mobile`, `tablet`, or `desktop` for mockups, and keep both `--size` dimensions within `256`–`4096`.
+
+## Gemini safety block or finishReason error
+
+**Symptom:** Gemini generation stops with a `promptFeedback.blockReason` or `finishReason` error (such as `SAFETY`) instead of saving an empty file.
+
+**Fix:** Rephrase sensitive terms or specimen copy in plain, neutral language and re-run the Confirmation Gate and `generate`.
 
 ## OpenRouter discovery fails or times out
 
@@ -66,7 +85,7 @@ Fixes for common installation, environment, and image generation errors.
 **Fix:**
 1. Verify your internet connection and check that `https://openrouter.ai/api/v1/models` is reachable from your network.
 2. Check that `OPENROUTER_API_KEY` is valid if your proxy requires authentication.
-3. If discovery remains unavailable, select one of the nine built-in curated OpenRouter models listed in the [User guide](user-guide.md#standard-image-generation-models-png).
+3. If discovery remains unavailable, select one of the nine built-in curated OpenRouter models listed in the [User guide](user-guide.md#generation-modes-formats-and-models).
 
 ## Output directory prompt appears when no project is open
 

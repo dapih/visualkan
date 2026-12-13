@@ -56,7 +56,7 @@
         ]
       }
     },
-    "vector-gif": {
+    "vector": {
       "allow_openrouter_discovery": false,
       "openai": {
         "default": "gpt-image-2.6-sunburst",
@@ -76,6 +76,30 @@
         "default": "recraft/recraft-v4.1-vector",
         "models": [
           {"id": "recraft/recraft-v4.1-vector", "label": "Recraft V4.1 Vector"},
+          {"id": "google/gemini-nano-banana-3", "label": "Nano Banana 3"},
+          {"id": "openai/gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"}
+        ]
+      }
+    },
+    "gif": {
+      "allow_openrouter_discovery": false,
+      "openai": {
+        "default": "gpt-image-2.6-sunburst",
+        "models": [
+          {"id": "gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"},
+          {"id": "gpt-image-2.6-flare", "label": "GPT Image 2.6 Flare"}
+        ]
+      },
+      "gemini": {
+        "default": "gemini-nano-banana-3",
+        "models": [
+          {"id": "gemini-nano-banana-3", "label": "Gemini Nano Banana 3"},
+          {"id": "gemini-nano-banana-2.1", "label": "Gemini Nano Banana 2.1"}
+        ]
+      },
+      "openrouter": {
+        "default": "google/gemini-nano-banana-3",
+        "models": [
           {"id": "google/gemini-nano-banana-3", "label": "Nano Banana 3"},
           {"id": "openai/gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"}
         ]

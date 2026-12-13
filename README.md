@@ -96,7 +96,7 @@ Antigravity, Gemini CLI, and Codex / ChatGPT Desktop work out of the box in **Au
 ```text
 /visualkan-whiteboard Explain how DNS works
 ```
-Accept the interview defaults, approve the Step 5 confirmation plan, and inspect the saved file:
+Accept the interview defaults (or reply `use defaults`), approve the Step 4 confirmation plan, and inspect the saved file:
 ```text
 visualkan-output/whiteboard_20261212_011530.png
 ```
@@ -105,21 +105,24 @@ See the [Quick start guide](docs/quick-start.md) for the full five-minute walkth
 
 ## Pick the style you need
 
-| Skill | Best for | Default size | Example prompt |
-|---|---|---|---|
-| `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (Landscape) | `/visualkan-whiteboard Explain how DNS works` |
-| `visualkan-infographic` | Text-heavy content, numbered guides, side-by-side comparisons | `1024x1536` (Portrait) | `/visualkan-infographic Compare SQL and NoSQL` |
-| `visualkan-presentation` | Keynote slides with one main graphic and 2 to 5 takeaways | `1536x1024` (Landscape) | `/visualkan-presentation Summarize our Q3 launch` |
-| `visualkan-diagram` | Technical architecture, flowcharts, and Mermaid conversions | `1024x1024` (Square) | `/visualkan-diagram Draw the OAuth2 login flow` |
-| `visualkan-mindmap` | Radial knowledge maps (`colorful` organic or `structured` XMind-style) | `1536x1024` (Landscape) | `/visualkan-mindmap Map Python testing tools` |
-| `visualkan-mockup` | UI wireframes inside `mobile`, `tablet`, or `desktop` frames | `1024x1536` (`mobile`/`tablet`) / `1536x1024` (`desktop`) | `/visualkan-mockup Desktop admin dashboard` |
+| Skill | Best for | Default size | Style-specific options & defaults | Example prompt |
+|---|---|---|---|---|
+| `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (Landscape) | `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
+| `visualkan-infographic` | Text-heavy content, numbered guides, timelines, comparisons | `1024x1536` (Portrait) | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `/visualkan-infographic Compare SQL and NoSQL` |
+| `visualkan-presentation` | Keynote slides with one main graphic and 3 to 4 takeaways | `1536x1024` (Landscape) | Default `simple` density; `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame | `/visualkan-presentation Summarize our Q3 launch` |
+| `visualkan-diagram` | Technical architecture, flowcharts, sequence/ER, Mermaid conversions | `1024x1024` (Square; `LR`/`RL` -> `1536x1024`) | `theme`: `light`, `dark`; `progressive-build` multi-frame | `/visualkan-diagram Draw the OAuth2 login flow` |
+| `visualkan-mindmap` | Radial knowledge maps (`colorful` organic or `structured` XMind-style) | `1536x1024` (Landscape) | `variant`: `colorful` (default), `structured`; `progressive-build` multi-frame | `/visualkan-mindmap Map Python testing tools` |
+| `visualkan-mockup` | UI wireframes and hi-fi mockups in `mobile`, `tablet`, or `desktop` frames | `1024x1536` (`mobile`/`tablet`) / `1536x1024` (`desktop`) | `device`: `mobile`/`tablet`/`desktop`; `fidelity`: `wireframe`/`hi-fi`; `theme`: `light`/`dark`; `user-flow` multi-frame | `/visualkan-mockup Desktop admin dashboard` |
+
+All six skills also accept an output text `language` in plain English (defaulting to your conversation language) and support style-aware `multi-frame` modes (`progressive-build`, `slide-deck`, or `user-flow`).
 
 ## How a run works
 
-1. **Share what you want to visualize.** Type a topic, paste notes or a Mermaid diagram, or ask your assistant to read a file into chat before calling a skill.
-2. **Choose deterministic settings (Part 1).** Pick output format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, and single or multi-frame output. You can also accept all defaults in one reply.
-3. **Refine the idea together (Part 2).** Answer 1 to 3 targeted clarifying questions, each paired with a recommended option. When your topic is too dense for one legible image, the skill recommends a 3 to 5 frame progressive series.
-4. **Approve the plan and generate.** Review the extracted sections, visual metaphors, output directory, and route before anything runs. Your finished image saves inside `visualkan-output/` when a workspace is open (or asks for your preferred output directory and permission first when no workspace is open).
+1. **Share what you want to visualize.** Type a topic, paste notes or a Mermaid diagram, or ask your assistant to read a file into chat before calling a skill. Mermaid `LR`/`RL` flows auto-select landscape (`1536x1024`) and tall `TD`/`TB` flows auto-select portrait (`1024x1536`).
+2. **Choose deterministic settings (Part 1).** Pick style-specific options (`device`, `variant`, `theme`, `fidelity`, `layout`, `language`), output format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, and `single` or `multi-frame` output. Reply `"use defaults"` to jump straight to Content Analysis when your input already meets the section floor.
+3. **Refine the idea together (Part 2).** Answer 1 to 3 targeted clarifying questions, each paired with a recommended option. When your topic is too dense for one legible image, the skill recommends a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
+4. **Confirm the plan before prompt construction (Step 4).** Review the 7-field Content Analysis, extracted sections, `Variant`/`Device` settings, output directory, route, and API call count before any 300+ word prompt is written or credits are spent.
+5. **Generate and visually inspect (Steps 5 to 7b).** After approval, the skill builds the prompt, validates headers and brackets, saves the image to `visualkan-output/` (or your approved folder when no workspace is open), and on vision-capable assistants checks the saved image for garbled labels so you can fix a single detail or frame without starting over.
 
 ## Usage examples
 
@@ -328,7 +331,7 @@ See [Installation and configuration](docs/installation.md#image-generation-setup
 
 When using OpenRouter for standard `png` images, Visualkan can fetch the live OpenRouter image catalog showing provider, release date, and pricing.
 
-### Static Vector (SVG), GIF, and Animated GIF (`svg`, `gif`, `animated-gif`)
+### Static Vector (`svg` — `vector` mode)
 
 | Provider | API key variable | Models | Default |
 |---|---|---|---|
@@ -336,8 +339,18 @@ When using OpenRouter for standard `png` images, Visualkan can fetch the live Op
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
 
+For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes), your assistant can also author deterministic SVG directly and pass it through the runtime's `sanitize-svg` guard.
+
+### GIF and Animated GIF (`gif`, `animated-gif` — `gif` mode)
+
+| Provider | API key variable | Models | Default |
+|---|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
+| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
+| OpenRouter | `OPENROUTER_API_KEY` | `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `google/gemini-nano-banana-3` |
+
 > [!NOTE]
-> Image models that natively generate SVG vector graphics or GIF files are still rare. As of December 12, 2026, OpenRouter's native SVG and GIF options are limited to **GPT Image 2.6 Sunburst**, **GPT Image 2.6 Flare**, **Nano Banana 3**, **Recraft V4.1 Vector**, **Recraft V4.1 Vector Pro**, **Recraft V4 Vector**, and **Recraft V4.1 Styles Vector**. Because options are narrow, Visualkan uses the curated 3-model OpenRouter list above and turns off live model discovery for SVG and GIF runs.
+> Image models that natively generate SVG vector graphics or GIF files are still rare. As of December 12, 2026, OpenRouter's native vector and GIF options are narrow, so Visualkan splits `vector` (`svg`, defaulting to `recraft/recraft-v4.1-vector`) from `gif` (`gif` and `animated-gif`, defaulting to `google/gemini-nano-banana-3`, with `recraft/recraft-v4.1-vector` excluded from `gif`) and disables live model discovery for both modes. Native Auto Mode tools generally output raster PNG or WebP images rather than SVG or animated GIF.
 
 ### Optional: Default provider and model overrides
 
@@ -345,19 +358,19 @@ Set these read-only environment variables manually if you want a custom default 
 
 | Environment variable | Mode | Purpose | Example value |
 |---|---|---|---|
-| `VISUALKAN_STANDARD_PROVIDER` | `png` | Preferred API provider | `openrouter` |
-| `VISUALKAN_STANDARD_MODEL` | `png` | Default model for that provider | `black-forest-labs/flux-3-1-image` |
-| `VISUALKAN_VECTOR_GIF_PROVIDER` | `svg`, `gif`, `animated-gif` | Preferred API provider | `openrouter` |
-| `VISUALKAN_VECTOR_GIF_MODEL` | `svg`, `gif`, `animated-gif` | Default model for that provider | `recraft/recraft-v4.1-vector` |
+| `VISUALKAN_STANDARD_PROVIDER` | `standard` (`png`) | Preferred API provider | `openrouter` |
+| `VISUALKAN_STANDARD_MODEL` | `standard` (`png`) | Default model for that provider | `black-forest-labs/flux-3-1-image` |
+| `VISUALKAN_VECTOR_GIF_PROVIDER` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Preferred API provider | `openrouter` |
+| `VISUALKAN_VECTOR_GIF_MODEL` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Default model for that provider | `recraft/recraft-v4.1-vector` |
 
 See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for step-by-step Windows, macOS, and Linux setup.
 
 ## Scope and limitations
 
 - **Conversation-scoped inputs only:** Skills work strictly from content already shared in chat; ask your assistant to read files or summarize code modules before running a skill.
-- **Per-image API Mode billing:** API Mode charges per image call on your provider account (`multi-frame` runs make 3 to 5 separate calls), always shown in the Step 5 confirmation block before anything runs.
-- **Strict vector and GIF format checks:** When you request `svg`, `gif`, or `animated-gif`, the runtime inspects returned bytes and stops instead of silently saving a mislabeled PNG. Live OpenRouter model discovery is disabled for vector and GIF runs.
-- **No persistent config writes:** Visualkan never creates `~/.visualkan/` config files or edits shell profiles; user defaults are read only from environment variables you manage yourself.
+- **Per-image API Mode billing:** API Mode charges per image call on your provider account (`multi-frame` runs make 3 to 5 separate calls), always shown in the Step 4 Confirmation Gate before any prompt is constructed or API call runs. OpenAI supports `--quality draft` (`medium`) for cheaper iteration before `--quality high`.
+- **Strict vector and GIF format checks:** When you request `svg`, `gif`, or `animated-gif`, the runtime inspects returned bytes (including GIF image descriptor frame counts for `animated-gif`), sanitizes SVG XML via `sanitize_svg`, and stops instead of silently saving a mislabeled or static file. Live OpenRouter model discovery is disabled for `vector` and `gif` runs.
+- **No persistent config writes:** Visualkan never writes home-directory config files or edits shell profiles; user defaults are read only from environment variables you manage yourself.
 
 ## Documentation
 

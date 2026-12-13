@@ -6,7 +6,7 @@ Go from zero to your first saved visual explanation in about five minutes.
 
 ## What you will build
 
-You will install `visualkan-whiteboard`, walk through its two-part interview on how DNS resolution works, approve the visual plan, and inspect the generated image in `visualkan-output/`.
+You will install `visualkan-whiteboard`, walk through its interview on how DNS resolution works, approve the visual plan before the prompt is built, and inspect the generated image in `visualkan-output/`.
 
 ## 1. Install one skill
 
@@ -34,11 +34,11 @@ In your AI assistant chat, type:
 
 ## 4. Complete the two-part interview
 
-The skill runs a short interview before generating anything.
+The skill runs a short interview before building the prompt or generating anything.
 
 ### Part 1: Deterministic options
 
-Your assistant asks you to confirm five core settings, with defaults marked:
+Your assistant asks you to confirm core settings, with defaults marked:
 
 ```text
 1. Output format: png (default), svg, gif, animated-gif
@@ -46,9 +46,10 @@ Your assistant asks you to confirm five core settings, with defaults marked:
 3. Draw feel: sketch, normal (default), polished
 4. Information density: simple (3 to 4 sections), moderate (5 to 7, default), detailed (8 to 12)
 5. Frame mode: single (default), multi-frame (3 to 5 progressive frames)
+6. Output language: Matches your input language (default)
 ```
 
-Reply `Accept all defaults` or name any changes you want, such as `Use sketch draw feel`.
+Reply `Use defaults` to jump straight to Content Analysis if your topic already has enough detail, or name any changes you want, such as `Use sketch draw feel`.
 
 ### Part 2: Adaptive brainstorming
 
@@ -63,9 +64,9 @@ Next, your assistant asks 1 to 3 targeted questions about your audience and cont
 
 Reply `Accept recommendations` or adjust the scope in plain English.
 
-## 5. Review and approve the confirmation plan
+## 5. Review and approve the confirmation plan (Step 4)
 
-Your assistant analyzes the topic and shows a summary block before generating or spending any API credits:
+Your assistant reads `references/style-template.md`, writes a 7-field Content Analysis, and shows a confirmation block **before** constructing the 300+ word image prompt or spending any API credits:
 
 ```text
 Style: visualkan-whiteboard   Format: png
@@ -79,9 +80,9 @@ Sections: 1. Browser & OS Cache, 2. Recursive Resolver, 3. Root Nameserver, 4. T
 
 Reply `Confirm` (or ask to change a section title or model first).
 
-## 6. Inspect your saved image
+## 6. Inspect your saved image and run visual check
 
-Your assistant saves the finished image inside your project folder and prints a structured summary of every section and connection:
+After you approve, your assistant builds and validates the prompt, saves the finished image inside your project folder, prints a structured summary, and (on vision-capable assistants) checks the rendered image for label accuracy so you can tweak one detail or frame if needed:
 
 ```text
 visualkan-output/whiteboard_20261212_011530.png
@@ -92,4 +93,4 @@ Open that file to inspect your whiteboard illustration.
 ## Next steps
 
 - Try visualizing an existing Markdown document or codebase by asking your assistant to read the file first, then running `/visualkan-diagram` or `/visualkan-infographic`.
-- Read the [User guide](user-guide.md) to explore all six styles, SVG/GIF output, multi-frame series, and OpenRouter model discovery.
+- Read the [User guide](user-guide.md) to explore all six styles, `theme`/`fidelity`/`layout`/`language` options, SVG/GIF output, style-aware `multi-frame` modes, and OpenRouter model discovery.

@@ -2,6 +2,8 @@
 
 Choose the section matching the selected variant (`colorful` or `structured`), and remove the other variant and all bracketed instructions before generating.
 
+> Depth note: Use Level 2 sub-branches by default (`simple`/`moderate` density), and add optional Level 3 leaf branches only when `detailed` density or deep hierarchy calls for them.
+
 ---
 
 ### Variant A: `colorful` (Organic Radial)
@@ -9,7 +11,7 @@ Choose the section matching the selected variant (`colorful` or `structured`), a
 ```text
 Create a bright, colorful radial mind map illustration. Organic branches radiate from a central concept with clear visual hierarchy and rich personality.
 
-CANVAS: [White / cream / light gray] background in landscape orientation. [If sketch: visible paper grain, faint pencil guide marks, and light smudges. If normal: subtle paper texture only. If polished: pure flat background with zero paper texture.]
+CANVAS: [White / cream / light gray] background in [chosen orientation]. [If sketch: visible paper grain, faint pencil guide marks, and light smudges. If normal: subtle paper texture only. If polished: pure flat background with zero paper texture.]
 
 DRAW LEVEL: Keep the palette bright and saturated at every draw level. Draw feel changes only how strokes are rendered, never color saturation.
 
@@ -25,7 +27,7 @@ MAIN BRANCHES: [3 to 12 depending on density] thick, curved branches radiating o
 
 BRANCH NODES (Level 1): At the tip of each main branch, place a pill or rounded rectangle in a lighter tint of its branch color containing "[Section Title]" in bold horizontal text and a specific small icon.
 
-SUB-BRANCHES (Level 2 and Level 3): Extend 2 to 4 thinner matching branches from each Level 1 node ending in concise labels ("[detail point]") kept horizontal and legible. For detailed density, add fine Level 3 leaf branches.
+SUB-BRANCHES: (Level 2 and optional Level 3): Extend 2 to 4 thinner matching branches from each Level 1 node ending in concise labels ("[detail point]") kept horizontal and legible. Keep at Level 2 by default; add fine Level 3 leaf branches only when deeper breakdown is needed.
 
 DECORATIVE ELEMENTS:
 - Concrete small icons near branches: [specify exact objects]
@@ -46,7 +48,7 @@ OVERALL FEEL: Organic, radiant, and balanced without crowding. [If sketch: noteb
 ```text
 Create a clean, structured, data-oriented mind map in the style of XMind or MindMeister. Organized, muted, and information-dense with compact metadata badges.
 
-CANVAS: Clean white or light gray (#F8F9FA) background in landscape orientation. [If sketch: whiteboard or plain paper sheet with faint texture. If normal: flat minimal background with zero texture. If polished: flat minimal background with zero texture.]
+CANVAS: Clean white or light gray (#F8F9FA) background in [chosen orientation]. [If sketch: whiteboard or plain paper sheet with faint texture. If normal: flat minimal background with zero texture. If polished: flat minimal background with zero texture.]
 
 DRAW LEVEL: Keep every data badge, count, and muted color across all draw levels. Draw feel changes only line rendering.
 
@@ -58,10 +60,11 @@ MAIN BRANCHES: [3 to 12 depending on density] clean straight or gently curved ro
 
 BRANCH NODES (Level 1): Uniformly sized rounded rectangles with thin branch-colored borders, light fill, "[Section Title]" in dark charcoal bold text, and optional monochrome line icon.
 
-SUB-BRANCHES (Level 2 and Level 3): Neatly stacked or fanned 1px to 2px branches ending in bordered pills or compact text blocks ("[detail]"). Keep sibling spacing equal and prevent branch crossings.
+SUB-BRANCHES: (Level 2 and optional Level 3): Neatly stacked or fanned 1px to 2px branches ending in bordered pills or compact text blocks ("[detail]"). Keep sibling spacing equal and prevent branch crossings. Use Level 2 by default; include Level 3 leaves only when needed.
 
-DATA ELEMENTS:
-- Attach compact inline metadata where relevant: priority pills (e.g., "HIGH", "LOW"), tiny progress bars, status icons (green check, yellow dot, red X), and count badges (e.g., "3 items").
+DATA ELEMENTS (optional — omit or write "None (no traced metadata)" when absent):
+- [GUARDRAIL: NEVER fabricate priority pills (`HIGH`, `LOW`), status icons (`ON TRACK`, checkmarks, red X), progress bars, or counts unless explicitly traced to the user's input or approved as specimen placeholders. When no traced metadata exists, write "None (no traced metadata)".]
+- [When traced metadata is present, attach compact inline pills, progress bars, status icons, or count badges:]
 - [If sketch: hand-drawn pills and markers, all legible. If normal: clean vector pills and bars. If polished: pixel-exact aligned badges.]
 
 CROSS-CONNECTIONS: Thin dashed gray arrows linking related nodes across branches with short relationship labels.

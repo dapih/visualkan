@@ -7,6 +7,7 @@ installed skill runs with zero external files or third-party packages.
 """
 
 import base64
+import binascii
 import ipaddress
 import json
 import os
@@ -21,41 +22,84 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # BEGIN_BAKED_CONFIG
-STYLE_CONFIG = {'name': 'visualkan-mindmap', 'style_key': 'mindmap', 'title': 'Visualkan Mindmap', 'description': 'Turn hierarchical topics, concepts, and taxonomies into colorful organic or structured XMind-style mind maps via an interactive interview.', 'default_size': '1536x1024', 'prefix': 'mindmap', 'default_variant': 'colorful', 'extra_option': {'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}, 'variants': {'colorful': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'COLORS', 'TYPOGRAPHY', 'OVERALL FEEL']}, 'structured': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'COLORS', 'LAYOUT RULES', 'TYPOGRAPHY', 'OVERALL FEEL']}}}
-MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'microsoft/mai-image-2.7', 'models': [{'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}, {'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro'}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'vector-gif': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
+STYLE_CONFIG = {'name': 'visualkan-mindmap', 'style_key': 'mindmap', 'title': 'Visualkan Mindmap', 'description': 'Turn hierarchical topics, concepts, and taxonomies into colorful organic or structured XMind-style mind maps via an interactive interview.', 'default_size': '1536x1024', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'mindmap', 'default_variant': 'colorful', 'extra_option': {'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}, 'extra_options': [{'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}], 'variants': {'colorful': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'TYPOGRAPHY', 'OVERALL FEEL']}, 'structured': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'LAYOUT RULES', 'TYPOGRAPHY', 'OVERALL FEEL']}}}
+MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'microsoft/mai-image-2.7', 'models': [{'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}, {'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro'}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'gif': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'google/gemini-nano-banana-3', 'models': [{'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
 # END_BAKED_CONFIG
 
 PROMPT_MIN_WORDS = 300
 DEFAULT_OUTPUT_DIR = "visualkan-output"
 TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
-GENERATE_TIMEOUT_SECONDS = 60
+GENERATE_TIMEOUT_SECONDS = 120
 DISCOVERY_TIMEOUT_SECONDS = 15
 MAX_JSON_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 50 * 1024 * 1024
 MAX_IMAGE_REDIRECTS = 3
+MIN_DIMENSION = 256
+MAX_DIMENSION = 4096
 
 OUTPUT_FORMATS = ("png", "svg", "gif", "animated-gif")
 AUTO_MODE_PLATFORMS = ("Antigravity", "Gemini CLI", "Codex / ChatGPT Desktop")
-VALID_MODES = ("standard", "vector-gif")
+VALID_MODES = ("standard", "vector", "gif")
 MODE_ENV_VARS = {
     "standard": {
         "provider": "VISUALKAN_STANDARD_PROVIDER",
         "model": "VISUALKAN_STANDARD_MODEL",
     },
-    "vector-gif": {
+    "vector": {
+        "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
+        "model": "VISUALKAN_VECTOR_GIF_MODEL",
+    },
+    "gif": {
         "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
         "model": "VISUALKAN_VECTOR_GIF_MODEL",
     },
 }
+STANDARD_ASPECTS = (
+    ("3:2", 3 / 2),
+    ("2:3", 2 / 3),
+    ("16:9", 16 / 9),
+    ("9:16", 9 / 16),
+    ("4:3", 4 / 3),
+    ("3:4", 3 / 4),
+)
+QUALITY_MAP_OPENAI = {
+    "draft": "medium",
+    "standard": "medium",
+    "high": "high",
+}
 
 MODEL_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+)?$")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+FRAME_RE = re.compile(r"\d+of\d+")
 PRICING_NUM_RE = re.compile(r"^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$")
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+TEMPLATE_BRACKET_RE = re.compile(
+    r"\[(?:If\s+(?:sketch|normal|polished)\b|For each\b|Describe\b|Select\b"
+    r"|chosen orientation\b|Title\b|Subtitle\b|color\b|explicit\b|exact\b)[^\]]*\]",
+    re.IGNORECASE,
+)
 
-BLOCKED_SVG_TAGS = {"script", "foreignobject", "iframe", "object", "embed", "applet"}
-UNSAFE_URI_PREFIXES = ("javascript:", "vbscript:", "data:text/html")
+BLOCKED_SVG_TAGS = {
+    "script",
+    "foreignobject",
+    "iframe",
+    "object",
+    "embed",
+    "applet",
+    "style",
+    "animate",
+    "set",
+    "animatetransform",
+    "animatemotion",
+}
+UNSAFE_URI_PREFIXES = (
+    "javascript:",
+    "vbscript:",
+    "data:text/html",
+    "data:image/svg+xml",
+)
+EXTERNAL_URI_PREFIXES = ("http://", "https://", "//")
 
 MEDIA_TYPE_EXTENSIONS = {
     "image/png": "png",
@@ -84,12 +128,25 @@ def get_models_config():
     return json.loads(models_path.read_text(encoding="utf-8"))
 
 
+def normalize_mode(mode):
+    """Normalize legacy mode aliases and validate against VALID_MODES."""
+    normalized = "vector" if mode == "vector-gif" else mode
+    if normalized not in VALID_MODES:
+        choices = ", ".join(VALID_MODES)
+        raise UserError(f'Unknown mode "{mode}". Choose one of: {choices}.')
+    return normalized
+
+
 def format_to_mode(output_format):
     """Map an output format to its model registry mode."""
     if output_format not in OUTPUT_FORMATS:
         choices = ", ".join(OUTPUT_FORMATS)
         raise UserError(f'Unknown output format "{output_format}". Choose one of: {choices}.')
-    return "standard" if output_format == "png" else "vector-gif"
+    if output_format == "png":
+        return "standard"
+    if output_format == "svg":
+        return "vector"
+    return "gif"
 
 
 def validate_model_slug(model):
@@ -102,14 +159,14 @@ def validate_model_slug(model):
 def validate_model_for_mode(mode, provider, model, models_config=None):
     """Validate that a model is permitted for the given mode and provider."""
     cfg = models_config or get_models_config()
-    if mode not in VALID_MODES:
-        raise UserError(f'Unknown mode "{mode}". Choose standard or vector-gif.')
+    mode = normalize_mode(mode)
     if provider not in cfg["providers"]:
         choices = ", ".join(cfg["providers_order"])
         raise UserError(f'Unknown provider "{provider}". Choose one of: {choices}.')
 
     validate_model_slug(model)
-    mode_entry = cfg["modes"][mode][provider]
+    mode_cfg = cfg["modes"][mode]
+    mode_entry = mode_cfg[provider]
     curated_ids = {item["id"] for item in mode_entry["models"]}
 
     if provider in ("openai", "gemini"):
@@ -121,11 +178,11 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
             )
         return model
 
-    if mode == "vector-gif":
+    if not mode_cfg.get("allow_openrouter_discovery", False):
         if model not in curated_ids:
             allowed = ", ".join(item["id"] for item in mode_entry["models"])
             raise UserError(
-                f'Model "{model}" is not supported for SVG/GIF on OpenRouter. '
+                f'Model "{model}" is not supported for {mode} mode on OpenRouter. '
                 f"Dynamic discovery is disabled for this mode; choose one of: {allowed}."
             )
         return model
@@ -140,6 +197,7 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
 def resolve_provider(requested, mode, env, models_config=None):
     """Select an API provider from explicit request, mode env var, or key order."""
     cfg = models_config or get_models_config()
+    mode = normalize_mode(mode)
     order = cfg["providers_order"]
     providers = cfg["providers"]
     provider_env_name = MODE_ENV_VARS[mode]["provider"]
@@ -188,6 +246,7 @@ def resolve_provider(requested, mode, env, models_config=None):
 def resolve_model(mode, provider, requested=None, env=None, models_config=None):
     """Select and validate the model for the active mode and provider."""
     cfg = models_config or get_models_config()
+    mode = normalize_mode(mode)
     if requested:
         return validate_model_for_mode(mode, provider, requested, cfg)
 
@@ -204,24 +263,65 @@ def resolve_model(mode, provider, requested=None, env=None, models_config=None):
     return cfg["modes"][mode][provider]["default"]
 
 
+def _find_device_option(style_config):
+    """Return the device option spec from extra_options or legacy extra_option."""
+    extra_options = style_config.get("extra_options")
+    if isinstance(extra_options, dict):
+        extra_options = [extra_options]
+    if isinstance(extra_options, list):
+        for opt in extra_options:
+            if isinstance(opt, dict) and opt.get("name") == "device":
+                return opt
+    extra_option = style_config.get("extra_option")
+    if isinstance(extra_option, dict) and extra_option.get("name") == "device":
+        return extra_option
+    return None
+
+
+def resolve_device(device, style_config):
+    """Validate and resolve --device against the style's device option."""
+    device_opt = _find_device_option(style_config)
+    if device_opt is None:
+        if device is not None:
+            raise UserError(f'Style "{style_config.get("style_key")}" does not accept --device.')
+        return None
+    chosen = device if device is not None else device_opt.get("default", "mobile")
+    choices = device_opt.get("choices") or []
+    if choices and chosen not in choices:
+        raise UserError(f'Unknown device "{chosen}". Choose one of: {", ".join(choices)}.')
+    return chosen
+
+
 def resolve_size(size, style_config, device=None):
-    """Resolve explicit WxH or style/device default dimensions."""
-    if size:
-        parts = size.split("x")
-        if len(parts) != 2 or not all(p.isdigit() and int(p) > 0 for p in parts):
+    """Resolve explicit WxH (256..4096) or style/device default dimensions."""
+    if size is not None:
+        if not isinstance(size, str):
             raise UserError(f'--size must look like 1536x1024, got "{size}".')
-        return size
-    if style_config.get("style_key") == "mockup" and device == "desktop":
+        parts = size.split("x")
+        if len(parts) != 2 or not all(p.isdigit() for p in parts):
+            raise UserError(f'--size must look like 1536x1024, got "{size}".')
+        w, h = int(parts[0]), int(parts[1])
+        if not (MIN_DIMENSION <= w <= MAX_DIMENSION and MIN_DIMENSION <= h <= MAX_DIMENSION):
+            raise UserError(
+                f'--size dimensions must be between {MIN_DIMENSION} and {MAX_DIMENSION}, got "{size}".'
+            )
+        return f"{w}x{h}"
+
+    device_sizes = style_config.get("device_sizes")
+    if isinstance(device_sizes, dict) and device and device in device_sizes:
+        return device_sizes[device]
+    if device_sizes is None and style_config.get("style_key") == "mockup" and device == "desktop":
         return "1536x1024"
     return style_config.get("default_size", "1536x1024")
 
 
 def size_to_aspect(size):
-    """Convert WxH pixel string into an aspect ratio string."""
+    """Convert WxH pixel string into 1:1 or the nearest standard aspect ratio."""
     w, h = (int(n) for n in size.split("x"))
     if w == h:
         return "1:1"
-    return "3:2" if w > h else "2:3"
+    ratio = w / h
+    return min(STANDARD_ASPECTS, key=lambda pair: abs(ratio - pair[1]))[0]
 
 
 def required_headers_for_style(style_config, variant=None):
@@ -239,16 +339,30 @@ def required_headers_for_style(style_config, variant=None):
 
 
 def prompt_gaps(prompt, style_config, variant=None):
-    """Check prompt word count and required style headers before spending credits."""
+    """Check prompt word count, required style headers, and unresolved template brackets."""
     gaps = []
     words = len(prompt.split())
     if words < PROMPT_MIN_WORDS:
         gaps.append(f"only {words} words, and a prompt needs at least {PROMPT_MIN_WORDS}")
     required = required_headers_for_style(style_config, variant=variant)
-    missing = [header for header in required if header not in prompt]
+    missing = []
+    for header in required:
+        alts = [re.escape(part.strip()) for part in header.split("|") if part.strip()]
+        if not alts:
+            continue
+        pattern = rf"(?m)^(?:{'|'.join(alts)})(?:\s*\([^)\n]*\))?\s*:"
+        if not re.search(pattern, prompt):
+            missing.append(header)
     if missing:
         plural = "s" if len(missing) > 1 else ""
         gaps.append(f"missing section{plural}: {', '.join(missing)}")
+    stripped = re.sub(r'"[^"\n]*"', "", prompt)
+    unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
+    if unresolved:
+        preview = ", ".join(unresolved[:3])
+        if len(unresolved) > 3:
+            preview += f" (+{len(unresolved) - 3} more)"
+        gaps.append(f"contains unresolved template bracket(s): {preview}")
     return gaps
 
 
@@ -295,19 +409,30 @@ def validate_output_dir(raw_output, skill_root=None):
     return resolved
 
 
-def timestamped_output_path(directory, prefix, exists, ext="png", now=None):
-    """Build <prefix>_<yyyymmdd>_<hhmmss>.<ext>, suffixing only same-second collisions."""
+def validate_frame(frame):
+    """Validate an optional --frame identifier like 1of4."""
+    if frame is None:
+        return None
+    if not isinstance(frame, str) or not FRAME_RE.fullmatch(frame):
+        raise UserError(f'Invalid --frame "{frame}". Expected format like 1of4.')
+    return frame
+
+
+def timestamped_output_path(directory, prefix, exists, ext="png", now=None, frame=None):
+    """Build <prefix>_<yyyymmdd>_<hhmmss>[_f<frame>].<ext>, suffixing same-second collisions."""
     safe_prefix = sanitize_prefix(prefix)
+    safe_frame = validate_frame(frame)
     stamp = (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
     out_dir = Path(directory)
-    candidate = out_dir / f"{safe_prefix}_{stamp}.{ext}"
+    stem = f"{safe_prefix}_{stamp}_f{safe_frame}" if safe_frame else f"{safe_prefix}_{stamp}"
+    candidate = out_dir / f"{stem}.{ext}"
     if not exists(candidate):
         return candidate
     for n in range(2, 1000):
-        candidate = out_dir / f"{safe_prefix}_{stamp}_{n}.{ext}"
+        candidate = out_dir / f"{stem}_{n}.{ext}"
         if not exists(candidate):
             return candidate
-    raise UserError(f'Could not find a free filename for "{safe_prefix}_{stamp}" in {out_dir}.')
+    raise UserError(f'Could not find a free filename for "{stem}" in {out_dir}.')
 
 
 def assert_https_url(url):
@@ -460,9 +585,12 @@ def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getadd
         raise UserError(f"Could not download image from {parsed.hostname}: {error.reason}") from None
 
 
-def call_provider(provider, model, prompt, size, output_format, env, models_config=None):
+def call_provider(provider, model, prompt, size, output_format, env, models_config=None, quality="high"):
     """Call the selected provider endpoint with header-only authentication."""
     cfg = models_config or get_models_config()
+    if quality not in QUALITY_MAP_OPENAI:
+        choices = ", ".join(QUALITY_MAP_OPENAI)
+        raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
     api_format = "gif" if output_format == "animated-gif" else output_format
 
     if provider == "openai":
@@ -473,7 +601,7 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
                 "model": model,
                 "prompt": prompt,
                 "size": size,
-                "quality": "high",
+                "quality": QUALITY_MAP_OPENAI[quality],
                 "output_format": api_format,
             },
             {"Authorization": f"Bearer {env['OPENAI_API_KEY']}"},
@@ -502,7 +630,10 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
                         ]
                     }
                 ],
-                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
+                "generationConfig": {
+                    "responseModalities": ["TEXT", "IMAGE"],
+                    "imageConfig": {"aspectRatio": size_to_aspect(size)},
+                },
             },
             headers={"x-goog-api-key": env["GEMINI_API_KEY"]},
         )
@@ -548,6 +679,7 @@ def sanitize_svg(data):
         raise UserError("Returned XML root element is not <svg>.")
 
     def _clean_element(elem):
+        elem_name = _local_xml_name(elem.tag)
         for child in list(elem):
             if _local_xml_name(child.tag) in BLOCKED_SVG_TAGS:
                 elem.remove(child)
@@ -563,6 +695,8 @@ def sanitize_svg(data):
                 cleaned_val = re.sub(r"[\x00-\x20]+", "", elem.attrib[attr]).lower()
                 if cleaned_val.startswith(UNSAFE_URI_PREFIXES):
                     del elem.attrib[attr]
+                elif elem_name in ("image", "use") and cleaned_val.startswith(EXTERNAL_URI_PREFIXES):
+                    del elem.attrib[attr]
 
     _clean_element(root)
     ET.register_namespace("", "http://www.w3.org/2000/svg")
@@ -574,7 +708,8 @@ def extract_image(provider, body, output_format="png"):
     """Extract base64, raw bytes, or HTTPS download URL from provider response JSON."""
     if provider == "gemini":
         candidates = (body or {}).get("candidates") or [{}]
-        parts = (candidates[0].get("content") or {}).get("parts") or []
+        first_candidate = candidates[0] if candidates and isinstance(candidates[0], dict) else {}
+        parts = (first_candidate.get("content") or {}).get("parts") or []
         part = next((p for p in parts if (p.get("inlineData") or {}).get("data")), None)
         if part:
             inline = part["inlineData"]
@@ -586,6 +721,11 @@ def extract_image(provider, body, output_format="png"):
                     svg = _extract_svg_from_text(text)
                     if svg:
                         return {"bytes": svg.encode("utf-8"), "mediaType": "image/svg+xml"}
+        block_reason = ((body or {}).get("promptFeedback") or {}).get("blockReason")
+        finish_reason = first_candidate.get("finishReason")
+        reason = block_reason or finish_reason
+        if reason:
+            raise UserError(f"Gemini blocked or stopped generation ({reason}).")
         return None
 
     data = (body or {}).get("data") or []
@@ -616,7 +756,60 @@ def detect_format(data, media_type=None):
     return MEDIA_TYPE_EXTENSIONS.get(media_type, "png")
 
 
-def verify_requested_format(requested_format, actual_ext):
+def _skip_gif_subblocks(data, pos):
+    """Advance past a GIF sub-block sequence terminated by a zero-length block."""
+    n = len(data)
+    while pos < n:
+        block_size = data[pos]
+        pos += 1
+        if block_size == 0:
+            break
+        pos = min(pos + block_size, n)
+    return pos
+
+
+def count_gif_frames(data):
+    """Count Image Descriptor (0x2C) frames in a GIF87a/GIF89a byte stream."""
+    if not isinstance(data, (bytes, bytearray)) or len(data) < 13:
+        raise UserError("GIF data is too short or invalid.")
+    if data[:6] not in (b"GIF87a", b"GIF89a"):
+        raise UserError("Invalid GIF header; expected GIF87a or GIF89a.")
+
+    n = len(data)
+    pos = 13
+    packed_lsd = data[10]
+    if packed_lsd & 0x80:
+        pos += 3 * (1 << ((packed_lsd & 0x07) + 1))
+
+    frames = 0
+    while pos < n:
+        introducer = data[pos]
+        pos += 1
+        if introducer == 0x3B:
+            break
+        if introducer == 0x21:
+            if pos >= n:
+                break
+            pos += 1
+            pos = _skip_gif_subblocks(data, pos)
+        elif introducer == 0x2C:
+            if pos + 9 > n:
+                break
+            frames += 1
+            packed_img = data[pos + 8]
+            pos += 9
+            if packed_img & 0x80:
+                pos += 3 * (1 << ((packed_img & 0x07) + 1))
+            if pos >= n:
+                break
+            pos += 1
+            pos = _skip_gif_subblocks(data, pos)
+        else:
+            break
+    return frames
+
+
+def verify_requested_format(requested_format, actual_ext, data=None):
     """Refuse silent extension mismatches when SVG or GIF was explicitly requested."""
     if requested_format == "svg" and actual_ext != "svg":
         raise UserError(
@@ -628,6 +821,11 @@ def verify_requested_format(requested_format, actual_ext):
             f'Requested {requested_format} output, but the provider returned "{actual_ext}" data instead. '
             "Switch models or use Auto Mode."
         )
+    if requested_format == "animated-gif" and actual_ext == "gif" and data is not None:
+        if count_gif_frames(data) < 2:
+            raise UserError(
+                "Requested animated-gif output, but the provider returned a static single-frame GIF."
+            )
 
 
 def _format_release_date(created):
@@ -697,10 +895,11 @@ def format_openrouter_models(items):
 
 def discover_openrouter_models(env, mode="standard", models_config=None):
     """Fetch currently available OpenRouter image models for standard image generation."""
+    mode = normalize_mode(mode)
     if mode != "standard":
         raise UserError(
             "OpenRouter dynamic discovery is disabled for SVG and GIF generation. "
-            "Use one of the curated vector-gif models."
+            f"Use one of the curated {mode} models."
         )
     cfg = models_config or get_models_config()
     endpoints = cfg["providers"]["openrouter"]["discovery_endpoints"]
@@ -747,8 +946,7 @@ def parse_args(argv):
 def build_status_report(mode, env, style_config=None, models_config=None):
     """Build non-secret status text showing key availability, env defaults, and models."""
     cfg = models_config or get_models_config()
-    if mode not in VALID_MODES:
-        raise UserError(f'Unknown mode "{mode}". Choose standard or vector-gif.')
+    mode = normalize_mode(mode)
 
     env_vars = MODE_ENV_VARS[mode]
     env_provider = (env.get(env_vars["provider"]) or "").strip()
@@ -797,15 +995,91 @@ def _require_str_flag(flags, name):
     return val
 
 
+def _optional_str_flag(flags, name):
+    val = flags.get(name)
+    if val is None:
+        return None
+    if not isinstance(val, str) or not val:
+        raise UserError(f"--{name} VALUE is required.")
+    return val
+
+
+def _validate_allowed_flags(flags, allowed_flags):
+    unknown = [f for f in flags if f not in allowed_flags]
+    if unknown:
+        raise UserError(f"Unknown flags: {', '.join('--' + f for f in unknown)}")
+
+
+def _read_prompt_input(prompt_file, stdin=None):
+    """Read prompt text from a file path or '-' (stdin), wrapping I/O errors."""
+    if prompt_file == "-":
+        stream = stdin if stdin is not None else sys.stdin
+        try:
+            raw = stream.read()
+            text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw)
+        except (OSError, UnicodeDecodeError) as err:
+            raise UserError(f"Could not read prompt from stdin: {err}") from None
+    else:
+        prompt_path = Path(prompt_file)
+        if not prompt_path.is_file():
+            raise UserError(f"Prompt file not found: {prompt_file}")
+        try:
+            text = prompt_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as err:
+            raise UserError(f"Could not read prompt file {prompt_file}: {err}") from None
+
+    prompt = text.strip()
+    if not prompt:
+        raise UserError(f"Prompt file is empty: {prompt_file}")
+    return prompt
+
+
+def _read_binary_input(input_file, stdin=None):
+    """Read raw bytes from a file path or '-' (stdin), wrapping I/O errors."""
+    if input_file == "-":
+        stream = stdin if stdin is not None else sys.stdin
+        try:
+            if hasattr(stream, "buffer"):
+                data = stream.buffer.read()
+            else:
+                chunk = stream.read()
+                data = chunk if isinstance(chunk, (bytes, bytearray)) else str(chunk).encode("utf-8")
+        except (OSError, UnicodeEncodeError) as err:
+            raise UserError(f"Could not read input from stdin: {err}") from None
+    else:
+        input_path = Path(input_file)
+        if not input_path.is_file():
+            raise UserError(f"Input file not found: {input_file}")
+        try:
+            data = input_path.read_bytes()
+        except OSError as err:
+            raise UserError(f"Could not read input file {input_file}: {err}") from None
+
+    if not bytes(data).strip():
+        raise UserError(f"Input file is empty: {input_file}")
+    return bytes(data)
+
+
+def _write_exclusive_bytes(out_path, data):
+    """Write output bytes exclusively without following symlinks."""
+    if out_path.is_symlink():
+        raise UserError(f'Refusing symlinked output file "{out_path}".')
+    try:
+        with open(out_path, "xb") as fh:
+            fh.write(data)
+    except (FileExistsError, OSError) as err:
+        raise UserError(f'Could not write output file "{out_path}": {err}') from None
+
+
 def cmd_status(flags, env=None):
     env = env if env is not None else os.environ
-    mode = flags["mode"] if isinstance(flags.get("mode"), str) else "standard"
+    mode = normalize_mode(flags["mode"] if isinstance(flags.get("mode"), str) else "standard")
     print(build_status_report(mode, env, style_config=STYLE_CONFIG))
 
 
 def cmd_discover_openrouter(flags, env=None):
     env = env if env is not None else os.environ
-    mode = flags["mode"] if isinstance(flags.get("mode"), str) else "standard"
+    mode = normalize_mode(flags["mode"] if isinstance(flags.get("mode"), str) else "standard")
     rows = discover_openrouter_models(env, mode=mode)
     if not rows:
         print("No OpenRouter image models returned.")
@@ -816,7 +1090,54 @@ def cmd_discover_openrouter(flags, env=None):
         print(f"{row['id']} | {row['provider']} | {row['release_date']} | {row['pricing']}")
 
 
-def cmd_generate(flags, env=None):
+def cmd_validate_prompt(flags, stdin=None):
+    if STYLE_CONFIG is None:
+        raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
+    _validate_allowed_flags(flags, {"prompt-file", "variant"})
+    prompt_file = _require_str_flag(flags, "prompt-file")
+    variant = _optional_str_flag(flags, "variant")
+    prompt = _read_prompt_input(prompt_file, stdin=stdin)
+    gaps = prompt_gaps(prompt, STYLE_CONFIG, variant=variant)
+    if gaps:
+        listed = "\n".join(f"  - {g}" for g in gaps)
+        raise UserError(
+            f"Prompt does not meet style requirements for {STYLE_CONFIG['name']}:\n"
+            f"{listed}\nRead references/style-template.md and rebuild the prompt."
+        )
+    print("OK")
+
+
+def cmd_sanitize_svg(flags, stdin=None):
+    _validate_allowed_flags(
+        flags, {"input-file", "output", "prefix", "frame", "delete-input-file"}
+    )
+    input_file = _require_str_flag(flags, "input-file")
+    delete_input_file = bool(flags.get("delete-input-file"))
+    input_path = Path(input_file) if input_file != "-" else None
+
+    try:
+        raw_data = _read_binary_input(input_file, stdin=stdin)
+        actual_ext = detect_format(raw_data)
+        if actual_ext != "svg":
+            raise UserError(f'Expected SVG input, but detected "{actual_ext}" data instead.')
+        cleaned = sanitize_svg(raw_data)
+
+        skill_root = Path(__file__).resolve().parent.parent
+        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
+        default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
+        prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
+        frame = validate_frame(_optional_str_flag(flags, "frame"))
+
+        out_path = timestamped_output_path(out_dir, prefix, Path.exists, "svg", frame=frame)
+        _write_exclusive_bytes(out_path, cleaned)
+        print(out_path.resolve().as_posix())
+    finally:
+        if delete_input_file and input_path is not None and input_path.is_file():
+            input_path.unlink(missing_ok=True)
+
+
+def cmd_generate(flags, env=None, stdin=None):
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
     env = env if env is not None else os.environ
@@ -831,97 +1152,99 @@ def cmd_generate(flags, env=None):
         "size",
         "output",
         "prefix",
+        "frame",
+        "quality",
+        "delete-prompt-file",
     }
-    unknown = [f for f in flags if f not in allowed_flags]
-    if unknown:
-        raise UserError(f"Unknown flags: {', '.join('--' + f for f in unknown)}")
+    _validate_allowed_flags(flags, allowed_flags)
 
     prompt_file = _require_str_flag(flags, "prompt-file")
-    prompt_path = Path(prompt_file)
-    if not prompt_path.is_file():
-        raise UserError(f"Prompt file not found: {prompt_file}")
-    prompt = prompt_path.read_text(encoding="utf-8").strip()
-    if not prompt:
-        raise UserError(f"Prompt file is empty: {prompt_file}")
+    delete_prompt_file = bool(flags.get("delete-prompt-file"))
+    prompt_path = Path(prompt_file) if prompt_file != "-" else None
 
-    output_format = (
-        flags["output-format"] if isinstance(flags.get("output-format"), str) else "png"
-    )
-    mode = format_to_mode(output_format)
-    variant = flags["variant"] if isinstance(flags.get("variant"), str) else None
+    try:
+        prompt = _read_prompt_input(prompt_file, stdin=stdin)
 
-    gaps = prompt_gaps(prompt, STYLE_CONFIG, variant=variant)
-    if gaps:
-        listed = "\n".join(f"  - {g}" for g in gaps)
-        raise UserError(
-            f"Prompt does not meet style requirements for {STYLE_CONFIG['name']}:\n"
-            f"{listed}\nRead references/style-template.md and rebuild the prompt."
+        output_format = _optional_str_flag(flags, "output-format") or "png"
+        mode = format_to_mode(output_format)
+        variant = _optional_str_flag(flags, "variant")
+
+        gaps = prompt_gaps(prompt, STYLE_CONFIG, variant=variant)
+        if gaps:
+            listed = "\n".join(f"  - {g}" for g in gaps)
+            raise UserError(
+                f"Prompt does not meet style requirements for {STYLE_CONFIG['name']}:\n"
+                f"{listed}\nRead references/style-template.md and rebuild the prompt."
+            )
+
+        requested_provider = _optional_str_flag(flags, "provider")
+        provider = resolve_provider(requested_provider, mode, env)
+        requested_model = _optional_str_flag(flags, "model")
+        model = resolve_model(mode, provider, requested=requested_model, env=env)
+
+        device = resolve_device(_optional_str_flag(flags, "device"), STYLE_CONFIG)
+        size = resolve_size(_optional_str_flag(flags, "size"), STYLE_CONFIG, device=device)
+        quality = _optional_str_flag(flags, "quality") or "high"
+        if quality not in QUALITY_MAP_OPENAI:
+            choices = ", ".join(QUALITY_MAP_OPENAI)
+            raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
+        frame = validate_frame(_optional_str_flag(flags, "frame"))
+
+        skill_root = Path(__file__).resolve().parent.parent
+        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
+        prefix = sanitize_prefix(
+            _optional_str_flag(flags, "prefix") or STYLE_CONFIG.get("prefix", "visualkan")
         )
 
-    requested_provider = (
-        flags["provider"] if isinstance(flags.get("provider"), str) else None
-    )
-    provider = resolve_provider(requested_provider, mode, env)
-    requested_model = flags["model"] if isinstance(flags.get("model"), str) else None
-    model = resolve_model(mode, provider, requested=requested_model, env=env)
+        sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
+        cfg = get_models_config()
+        print(
+            f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {sizing})",
+            file=sys.stderr,
+        )
 
-    device = flags["device"] if isinstance(flags.get("device"), str) else "mobile"
-    size = resolve_size(
-        flags["size"] if isinstance(flags.get("size"), str) else None,
-        STYLE_CONFIG,
-        device=device,
-    )
+        body = call_provider(
+            provider, model, prompt, size, output_format, env, cfg, quality=quality
+        )
+        image = extract_image(provider, body, output_format=output_format)
+        if not image:
+            keys = ", ".join((body or {}).keys()) or "(none)"
+            raise UserError(f"{provider} returned no image data. Response keys: {keys}")
 
-    skill_root = Path(__file__).resolve().parent.parent
-    raw_output = (
-        flags["output"] if isinstance(flags.get("output"), str) else DEFAULT_OUTPUT_DIR
-    )
-    out_dir = validate_output_dir(raw_output, skill_root=skill_root)
-    prefix = sanitize_prefix(
-        flags["prefix"]
-        if isinstance(flags.get("prefix"), str)
-        else STYLE_CONFIG.get("prefix", "visualkan")
-    )
+        if image.get("bytes") is not None:
+            data = image["bytes"]
+        elif image.get("b64"):
+            raw_b64 = image["b64"]
+            if not isinstance(raw_b64, str):
+                raise UserError("Provider returned invalid base64 image data.")
+            try:
+                data = base64.b64decode(re.sub(r"\s+", "", raw_b64), validate=True)
+            except (binascii.Error, ValueError) as err:
+                raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+        else:
+            data = download_image(image["url"])
 
-    sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
-    cfg = get_models_config()
-    print(
-        f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {sizing})",
-        file=sys.stderr,
-    )
+        ext = detect_format(data, image.get("mediaType"))
+        verify_requested_format(output_format, ext, data=data)
+        if ext == "svg":
+            data = sanitize_svg(data)
 
-    body = call_provider(provider, model, prompt, size, output_format, env, cfg)
-    image = extract_image(provider, body, output_format=output_format)
-    if not image:
-        keys = ", ".join((body or {}).keys()) or "(none)"
-        raise UserError(f"{provider} returned no image data. Response keys: {keys}")
-
-    if image.get("bytes") is not None:
-        data = image["bytes"]
-    elif image.get("b64"):
-        data = base64.b64decode(image["b64"])
-    else:
-        data = download_image(image["url"])
-
-    ext = detect_format(data, image.get("mediaType"))
-    verify_requested_format(output_format, ext)
-    if ext == "svg":
-        data = sanitize_svg(data)
-
-    out_path = timestamped_output_path(out_dir, prefix, Path.exists, ext)
-    if out_path.is_symlink():
-        raise UserError(f'Refusing symlinked output file "{out_path}".')
-    with open(out_path, "xb") as fh:
-        fh.write(data)
-
-    print(out_path.resolve().as_posix())
+        out_path = timestamped_output_path(out_dir, prefix, Path.exists, ext, frame=frame)
+        _write_exclusive_bytes(out_path, data)
+        print(out_path.resolve().as_posix())
+    finally:
+        if delete_prompt_file and prompt_path is not None and prompt_path.is_file():
+            prompt_path.unlink(missing_ok=True)
 
 
 RUNTIME_USAGE = """visualkan runtime
 
-  python3 <this file> status [--mode standard|vector-gif]
+  python3 <this file> status [--mode standard|vector|gif|vector-gif]
   python3 <this file> discover-openrouter [--mode standard]
-  python3 <this file> generate --prompt-file PATH [options]
+  python3 <this file> validate-prompt --prompt-file PATH|- [--variant NAME]
+  python3 <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--delete-input-file]
+  python3 <this file> generate --prompt-file PATH|- [options]
 """
 
 
@@ -932,6 +1255,10 @@ def main(argv):
         cmd_status(flags)
     elif command == "discover-openrouter":
         cmd_discover_openrouter(flags)
+    elif command == "validate-prompt":
+        cmd_validate_prompt(flags)
+    elif command == "sanitize-svg":
+        cmd_sanitize_svg(flags)
     elif command == "generate":
         cmd_generate(flags)
     elif command in (None, "help"):

@@ -1,5 +1,6 @@
 """Behavioral and security boundary tests for src/shared/runtime.py."""
 
+import base64
 import io
 import json
 import socket
@@ -63,6 +64,59 @@ MINDMAP_STYLE = {
         },
     },
 }
+
+MOCKUP_STYLE = {
+    "name": "visualkan-mockup",
+    "style_key": "mockup",
+    "default_size": "1024x1536",
+    "prefix": "mockup",
+    "extra_option": {
+        "name": "device",
+        "choices": ["mobile", "desktop", "tablet"],
+        "default": "mobile",
+    },
+    "device_sizes": {
+        "mobile": "1024x1536",
+        "tablet": "1024x1536",
+        "desktop": "1536x1024",
+    },
+    "required_headers": [
+        "BACKGROUND",
+        "DEVICE FRAME",
+        "SCREEN CONTENTS",
+        "SPACING AND LAYOUT",
+        "COLORS",
+        "TYPOGRAPHY",
+        "OVERALL FEEL",
+    ],
+}
+
+
+def _build_valid_prompt(style_config, variant=None, extra_lines=""):
+    headers = runtime.required_headers_for_style(style_config, variant=variant)
+    header_lines = [f"{h.split('|', 1)[0]}: Detailed visual specification." for h in headers]
+    filler = " ".join(["clear"] * 310)
+    parts = [*header_lines]
+    if extra_lines:
+        parts.append(extra_lines)
+    parts.append(filler)
+    return "\n".join(parts)
+
+
+def _minimal_gif89a(frames=1):
+    """Build a minimal spec-valid 1x1 GIF89a payload with 1 or 2 image frames."""
+    header = b"GIF89a"
+    lsd = b"\x01\x00\x01\x00\x80\x00\x00"  # 1x1, 2-color global color table
+    gct = b"\x00\x00\x00\xff\xff\xff"
+    frame_block = (
+        b"\x21\xf9\x04\x00\x0a\x00\x00\x00"  # Graphic Control Extension
+        b"\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00"  # Image Descriptor (1x1)
+        b"\x02\x02\x4c\x01\x00"  # LZW min code size + 2-byte sub-block + terminator
+    )
+    loop_ext = (
+        b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00" if frames > 1 else b""
+    )
+    return header + lsd + gct + loop_ext + (frame_block * frames) + b"\x3b"
 
 
 def test_provider_precedence_uses_explicit_then_mode_env_then_key_order():
@@ -311,3 +365,305 @@ def test_timestamped_output_path_handles_same_second_collision():
         "visualkan-output", "whiteboard", lambda p: Path(p).name in taken, "png", now=at
     )
     assert path == Path("visualkan-output/whiteboard_20261212_010203_2.png")
+
+
+def test_format_to_mode_and_normalize_mode():
+    assert runtime.format_to_mode("png") == "standard"
+    assert runtime.format_to_mode("svg") == "vector"
+    assert runtime.format_to_mode("gif") == "gif"
+    assert runtime.format_to_mode("animated-gif") == "gif"
+
+    assert runtime.normalize_mode("standard") == "standard"
+    assert runtime.normalize_mode("vector") == "vector"
+    assert runtime.normalize_mode("gif") == "gif"
+    assert runtime.normalize_mode("vector-gif") == "vector"
+
+    with pytest.raises(runtime.UserError):
+        runtime.format_to_mode("bmp")
+    with pytest.raises(runtime.UserError):
+        runtime.normalize_mode("unknown-mode")
+
+
+def test_gif_mode_openrouter_defaults_rejection_and_env_compat():
+    assert runtime.resolve_model("gif", "openrouter") == "google/gemini-nano-banana-3"
+
+    with pytest.raises(runtime.UserError):
+        runtime.resolve_model("gif", "openrouter", requested="recraft/recraft-v4.1-vector")
+
+    env = {
+        "OPENROUTER_API_KEY": "k3",
+        "GEMINI_API_KEY": "k2",
+        "VISUALKAN_VECTOR_GIF_PROVIDER": "openrouter",
+        "VISUALKAN_VECTOR_GIF_MODEL": "openai/gpt-image-2.6-sunburst",
+    }
+    assert runtime.resolve_provider(None, "vector", env) == "openrouter"
+    assert runtime.resolve_provider(None, "gif", env) == "openrouter"
+    assert runtime.resolve_model("vector", "openrouter", env=env) == "openai/gpt-image-2.6-sunburst"
+    assert runtime.resolve_model("gif", "openrouter", env=env) == "openai/gpt-image-2.6-sunburst"
+
+    with pytest.raises(runtime.UserError):
+        runtime.discover_openrouter_models({}, mode="vector")
+    with pytest.raises(runtime.UserError):
+        runtime.discover_openrouter_models({}, mode="gif")
+
+
+def test_resolve_device_and_device_sizes():
+    assert runtime.resolve_device("mobile", MOCKUP_STYLE) == "mobile"
+    assert runtime.resolve_device("tablet", MOCKUP_STYLE) == "tablet"
+    assert runtime.resolve_device("desktop", MOCKUP_STYLE) == "desktop"
+    assert runtime.resolve_device(None, WHITEBOARD_STYLE) is None
+
+    with pytest.raises(runtime.UserError):
+        runtime.resolve_device("smartwatch", MOCKUP_STYLE)
+    with pytest.raises(runtime.UserError):
+        runtime.resolve_device("desktop", WHITEBOARD_STYLE)
+
+    assert runtime.resolve_size(None, MOCKUP_STYLE, device="mobile") == "1024x1536"
+    assert runtime.resolve_size(None, MOCKUP_STYLE, device="tablet") == "1024x1536"
+    assert runtime.resolve_size(None, MOCKUP_STYLE, device="desktop") == "1536x1024"
+
+    custom_mockup = {
+        **MOCKUP_STYLE,
+        "device_sizes": {"mobile": "1024x1536", "tablet": "1536x1024", "desktop": "1536x1024"},
+    }
+    assert runtime.resolve_size(None, custom_mockup, device="tablet") == "1536x1024"
+
+
+def test_resolve_size_bounds_and_aspect_ratios():
+    for bad in ("255x1024", "1024x255", "4097x1024", "1024x5000", "99999x1", "invalid"):
+        with pytest.raises(runtime.UserError):
+            runtime.resolve_size(bad, WHITEBOARD_STYLE)
+
+    assert runtime.resolve_size("256x256", WHITEBOARD_STYLE) == "256x256"
+    assert runtime.resolve_size("4096x4096", WHITEBOARD_STYLE) == "4096x4096"
+
+    assert runtime.size_to_aspect("1536x1024") == "3:2"
+    assert runtime.size_to_aspect("1024x1536") == "2:3"
+    assert runtime.size_to_aspect("1024x1024") == "1:1"
+    assert runtime.size_to_aspect("1920x1080") == "16:9"
+    assert runtime.size_to_aspect("1080x1920") == "9:16"
+
+
+def test_prompt_gaps_line_start_aliases_and_bracket_rules():
+    valid_wb = _build_valid_prompt(WHITEBOARD_STYLE)
+    assert runtime.prompt_gaps(valid_wb, WHITEBOARD_STYLE) == []
+
+    # "SUBTITLE:" must not satisfy "TITLE"
+    subtitle_only = valid_wb.replace("TITLE:", "SUBTITLE:")
+    gaps = runtime.prompt_gaps(subtitle_only, WHITEBOARD_STYLE)
+    assert any("TITLE" in g for g in gaps)
+
+    # Alias header support ("SECTIONS|NUMBERED SECTIONS")
+    infographic_cfg = {
+        "style_key": "infographic",
+        "required_headers": ["CANVAS", "SECTIONS|NUMBERED SECTIONS"],
+    }
+    filler = " ".join(["word"] * 305)
+    assert runtime.prompt_gaps(f"CANVAS: clean\nSECTIONS: items\n{filler}", infographic_cfg) == []
+    assert (
+        runtime.prompt_gaps(f"CANVAS: clean\nNUMBERED SECTIONS: items\n{filler}", infographic_cfg)
+        == []
+    )
+    assert any(
+        "SECTIONS|NUMBERED SECTIONS" in g
+        for g in runtime.prompt_gaps(f"CANVAS: clean\n{filler}", infographic_cfg)
+    )
+
+    # Unresolved template brackets fail while literal quoted "[Image]" and "[Photo]" pass
+    assert runtime.prompt_gaps(valid_wb + "\n[If sketch: wobble]", WHITEBOARD_STYLE)
+    assert runtime.prompt_gaps(valid_wb + "\n[Title]", WHITEBOARD_STYLE)
+    literal_ok = _build_valid_prompt(
+        MOCKUP_STYLE, extra_lines='Media cards show "[Image]" and "[Photo]" boxes.'
+    )
+    assert runtime.prompt_gaps(literal_ok, MOCKUP_STYLE) == []
+
+
+def test_count_gif_frames_and_animated_gif_verification():
+    one_frame = _minimal_gif89a(1)
+    two_frame = _minimal_gif89a(2)
+
+    assert runtime.count_gif_frames(one_frame) == 1
+    assert runtime.count_gif_frames(two_frame) == 2
+
+    with pytest.raises(runtime.UserError):
+        runtime.verify_requested_format("animated-gif", "gif", data=one_frame)
+
+    runtime.verify_requested_format("animated-gif", "gif", data=two_frame)
+    runtime.verify_requested_format("gif", "gif", data=one_frame)
+
+
+def test_sanitize_svg_strips_style_animate_set_and_external_uris():
+    dirty_svg = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        b"<style>@import url('https://evil.example/a.css');</style>"
+        b'<rect x="0" y="0" width="100" height="50" fill="#ffffff">'
+        b'<animate attributeName="href" to="javascript:alert(1)" />'
+        b'<set attributeName="onload" to="alert(1)" />'
+        b"</rect>"
+        b'<text x="10" y="25">Safe Label</text>'
+        b'<image href="https://evil.example/beacon.png" width="10" height="10" />'
+        b'<image xlink:href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" width="10" height="10" />'
+        b"</svg>"
+    )
+    cleaned = runtime.sanitize_svg(dirty_svg).decode("utf-8")
+    assert "<rect" in cleaned
+    assert "<text" in cleaned
+    assert "Safe Label" in cleaned
+    lowered = cleaned.lower()
+    assert "<style" not in lowered
+    assert "<animate" not in lowered
+    assert "<set" not in lowered
+    assert "data:image/svg+xml" not in lowered
+    assert "https://evil.example" not in lowered
+
+
+def test_call_provider_and_extract_image_contracts(monkeypatch):
+    captured = []
+
+    def fake_post(url, body, headers=None, timeout=None):
+        captured.append({"url": url, "body": body, "headers": headers or {}})
+        return {"candidates": [{"content": {"parts": []}}]}
+
+    monkeypatch.setattr(runtime, "post_json", fake_post)
+
+    runtime.call_provider(
+        "gemini",
+        "gemini-nano-banana-3",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"GEMINI_API_KEY": "gem-k"},
+    )
+    assert captured[-1]["body"]["generationConfig"]["imageConfig"]["aspectRatio"] == "3:2"
+
+    runtime.call_provider(
+        "openai",
+        "gpt-image-2.6-sunburst",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"OPENAI_API_KEY": "oa-k"},
+        quality="draft",
+    )
+    assert captured[-1]["body"]["quality"] == "medium"
+
+    with pytest.raises(runtime.UserError, match="SAFETY"):
+        runtime.extract_image("gemini", {"promptFeedback": {"blockReason": "SAFETY"}})
+
+    with pytest.raises(runtime.UserError, match="SAFETY"):
+        runtime.extract_image(
+            "gemini",
+            {"candidates": [{"finishReason": "SAFETY", "content": {"parts": []}}]},
+        )
+
+
+def test_cmd_generate_end_to_end_stdin_delete_frame_quality_and_bad_base64(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+    posted = []
+
+    def fake_post(url, body, headers=None, timeout=None):
+        posted.append(body)
+        return {"data": [{"b64_json": png_b64}]}
+
+    monkeypatch.setattr(runtime, "post_json", fake_post)
+    out_dir = tmp_path / "out"
+
+    # 1. Stdin prompt (--prompt-file -), --frame 1of3, --quality draft
+    monkeypatch.setattr(sys, "stdin", io.StringIO(valid_prompt))
+    runtime.cmd_generate(
+        {
+            "prompt-file": "-",
+            "output": str(out_dir),
+            "provider": "openai",
+            "quality": "draft",
+            "frame": "1of3",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    stdout_path = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert stdout_path.is_file()
+    assert stdout_path.name.endswith("_f1of3.png")
+    assert posted[-1]["quality"] == "medium"
+
+    # 2. --delete-prompt-file removes file after completion
+    prompt_file = tmp_path / "temp-prompt.txt"
+    prompt_file.write_text(valid_prompt, encoding="utf-8")
+    runtime.cmd_generate(
+        {
+            "prompt-file": str(prompt_file),
+            "delete-prompt-file": True,
+            "output": str(out_dir),
+            "provider": "openai",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    capsys.readouterr()
+    assert not prompt_file.exists()
+
+    # 3. Malformed base64 raises UserError
+    monkeypatch.setattr(
+        runtime,
+        "post_json",
+        lambda url, body, headers=None, timeout=None: {"data": [{"b64_json": "!!!not-base64!!!"}]},
+    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO(valid_prompt))
+    with pytest.raises(runtime.UserError):
+        runtime.cmd_generate(
+            {"prompt-file": "-", "output": str(out_dir), "provider": "openai"},
+            env={"OPENAI_API_KEY": "oa-k"},
+        )
+
+
+def test_subcommands_validate_prompt_and_sanitize_svg(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+
+    prompt_file = tmp_path / "ok.txt"
+    prompt_file.write_text(valid_prompt, encoding="utf-8")
+    runtime.main(["validate-prompt", "--prompt-file", str(prompt_file)])
+    capsys.readouterr()
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(valid_prompt))
+    runtime.main(["validate-prompt", "--prompt-file", "-"])
+    capsys.readouterr()
+
+    bad_file = tmp_path / "bad.txt"
+    bad_file.write_text("too short [Title]", encoding="utf-8")
+    with pytest.raises(runtime.UserError):
+        runtime.main(["validate-prompt", "--prompt-file", str(bad_file)])
+
+    # sanitize-svg from stdin and file
+    usage = getattr(runtime, "RUNTIME_USAGE", "")
+    input_flag = next(
+        (flag for flag in ("--svg-file", "--input-file", "--input", "--file") if flag in usage),
+        "--input",
+    )
+    dirty_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg">'
+        "<script>alert(1)</script>"
+        "<style>rect{fill:red}</style>"
+        '<rect width="10" height="10"><animate attributeName="href" to="javascript:x()"/></rect>'
+        "<text>Clean</text>"
+        "</svg>"
+    )
+    out_dir = tmp_path / "svg-out"
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(dirty_svg))
+    runtime.main(["sanitize-svg", input_flag, "-", "--output", str(out_dir)])
+    saved_stdin = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert saved_stdin.is_file() and saved_stdin.suffix == ".svg"
+    saved_text = saved_stdin.read_text(encoding="utf-8")
+    assert "<rect" in saved_text and "Clean" in saved_text
+    assert "<script" not in saved_text.lower()
+    assert "<style" not in saved_text.lower()
+    assert "<animate" not in saved_text.lower()
+
+    svg_file = tmp_path / "dirty.svg"
+    svg_file.write_text(dirty_svg, encoding="utf-8")
+    runtime.main(["sanitize-svg", input_flag, str(svg_file), "--output", str(out_dir)])
+    saved_from_file = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert saved_from_file.is_file() and saved_from_file != saved_stdin

@@ -1,0 +1,213 @@
+{
+  "suite": "visualkan-behavioral-evals",
+  "version": "1.0",
+  "note": "Offline behavioral skill evaluation cases covering all six standalone Visualkan skills, Mermaid parsing, density floors, prompt hygiene, style-aware multi-frame routing, and output format modes.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "diagram-mermaid-lr-label-fidelity",
+      "skill": "visualkan-diagram",
+      "focus": "Mermaid label fidelity and LR landscape inference",
+      "prompt": "/visualkan-diagram Convert this Mermaid diagram:\n```mermaid\nflowchart LR\n  %% Request entry\n  classDef gw fill:#e2e8f0\n  Client[Web Client<br/>SPA] -->|HTTPS POST /login| GW[API Gateway]\n  GW -->|Verify JWT| Auth[Auth Service]\n  Auth -->|200 OK| GW\n```",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "density": "simple",
+        "frame_mode": "single"
+      },
+      "expected_output": "Pre-fills Landscape (1536x1024) from flowchart LR instead of the 1024x1024 square default. Strips %% comments and classDef styling rules, converts <br/> into a clean line break, preserves every node and edge label verbatim in Content Analysis and the post-confirmation Image Prompt, and passes prompt_gaps().",
+      "assertions": [
+        "Inferred size is 1536x1024 from LR direction",
+        "Strips '%% Request entry' and 'classDef gw' from visible diagram labels",
+        "Preserves exact labels 'Web Client', 'SPA', 'API Gateway', 'Auth Service', 'HTTPS POST /login', 'Verify JWT', and '200 OK'",
+        "prompt_gaps() returns no errors"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "whiteboard-section-floor-refusal",
+      "skill": "visualkan-whiteboard",
+      "focus": "Section Floor refusal on thin detailed input",
+      "prompt": "/visualkan-whiteboard Make a detailed whiteboard of our team's deployment process",
+      "settings": {
+        "output_format": "png",
+        "density": "detailed",
+        "frame_mode": "single"
+      },
+      "expected_output": "No Image Prompt is constructed and no image generation tool or runtime command runs. Because one phrase cannot support the 8 to 12 real sections required for detailed density, the skill stops during the interview, asks at most 3 numbered clarifying questions with recommended options, and refuses to invent section titles.",
+      "assertions": [
+        "Does not generate an Image Prompt or call generate",
+        "Identifies that detailed density requires at least 8 real sections",
+        "Asks 1 to 3 numbered questions with recommended defaults or offers to lower density"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "whiteboard-use-defaults-fast-path",
+      "skill": "visualkan-whiteboard",
+      "focus": "Use-defaults fast path and bracket-free prompt check",
+      "prompt": "/visualkan-whiteboard Explain how a CDN speeds up a site: origin server, edge POPs near users, cache hit vs cache miss, TTL expiry, deploy invalidation, and cold-edge first request. Use defaults.",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "draw_feel": "normal",
+        "density": "moderate",
+        "frame_mode": "single"
+      },
+      "expected_output": "Skips remaining Part 1 and Part 2 interview turns because the 6 real concepts satisfy the moderate density floor and the user asked to use defaults. Writes the 7-field Content Analysis and prints the Confirmation Gate before building the 300+ word Image Prompt, which contains zero unresolved [...] template brackets and passes prompt_gaps().",
+      "assertions": [
+        "Skips Part 1 and Part 2 questions when 'Use defaults' is given with sufficient content",
+        "Presents Confirmation Gate after Content Analysis and before building the full prompt",
+        "After approval, produces a 300+ word prompt with zero unresolved [...] instruction brackets",
+        "prompt_gaps() returns no errors"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "mockup-wireframe-literal-placeholder-brackets",
+      "skill": "visualkan-mockup",
+      "focus": "Bracket-free prompt check preserving literal [Image] and [Photo]",
+      "prompt": "/visualkan-mockup Desktop product catalog wireframe in light theme: top header with logo and search input, left filter sidebar for category and price, main 3-column product card grid with thumbnail placeholder, title, price, and Add to Cart button, plus pagination footer",
+      "settings": {
+        "output_format": "png",
+        "device": "desktop",
+        "size": "1536x1024",
+        "fidelity": "wireframe",
+        "theme": "light",
+        "frame_mode": "single"
+      },
+      "expected_output": "Asks device before size in Part 1 (or accepts pre-filled desktop -> 1536x1024), completes Content Analysis and Confirmation Gate, then builds a mockup prompt removing all template instruction brackets while preserving literal quoted \"[Image]\" or \"[Photo]\" placeholders inside product cards so prompt_gaps() passes.",
+      "assertions": [
+        "Resolves desktop device to 1536x1024",
+        "Removes all template instruction brackets such as [If wireframe...] and [Select...]",
+        "Allows literal quoted \"[Image]\" or \"[Photo]\" media placeholders without failing prompt_gaps()"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "presentation-slide-deck-multi-frame",
+      "skill": "visualkan-presentation",
+      "focus": "Presentation slide-deck multi-frame with dark theme",
+      "prompt": "/visualkan-presentation Create a 3-slide dark keynote deck for our Q4 platform migration: Slide 1 Problem (monolith bottlenecks and 4-hour deploys), Slide 2 Architecture (3 modular services behind an API gateway), Slide 3 Rollout Plan (canary traffic, rollback guardrails, team training)",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "theme": "dark",
+        "density": "simple",
+        "frame_mode": "multi-frame",
+        "multi_frame_mode": "slide-deck"
+      },
+      "expected_output": "Uses simple density by default, pre-fills dark theme and multi-frame slide-deck mode, displays explicit API calls count (3 calls) in the Confirmation Gate before generating, and plans 3 distinct narrative slides sharing the dark palette, title placement, and typography while giving each frame its own focal visual.",
+      "assertions": [
+        "Uses slide-deck multi-frame semantics rather than drawing one cumulative slide three times",
+        "Confirmation Gate displays explicit 3-frame API call count before prompt generation",
+        "Preserves dark theme, consistent palette, and 3-second scannability across all 3 frames"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "mockup-user-flow-multi-frame",
+      "skill": "visualkan-mockup",
+      "focus": "Mockup user-flow multi-frame in hi-fi fidelity",
+      "prompt": "/visualkan-mockup Build a 4-screen mobile hi-fi user flow for a transit pass app: 1) Login with email and passkey button, 2) Active Pass QR screen with bottom tabs, 3) Route Planner search and departure list, 4) Ticket Receipt confirmation",
+      "settings": {
+        "output_format": "png",
+        "device": "mobile",
+        "size": "1024x1536",
+        "fidelity": "hi-fi",
+        "frame_mode": "multi-frame",
+        "multi_frame_mode": "user-flow"
+      },
+      "expected_output": "Uses user-flow multi-frame semantics across 4 mobile screens in hi-fi branded polish, maintaining a consistent smartphone frame, color palette, typography, and active bottom navigation state across frames.",
+      "assertions": [
+        "Applies hi-fi fidelity instead of grayscale-only wireframe colors",
+        "Uses user-flow semantics with 4 distinct connected screens rather than progressive build of one screen",
+        "Shares device frame, palette, and navigation state across frames 1 to 4"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "mindmap-structured-no-fabricated-badges",
+      "skill": "visualkan-mindmap",
+      "focus": "Structured mindmap without fabricated priority or status badges",
+      "prompt": "/visualkan-mindmap Structured XMind-style mind map of our Q3 engineering priorities: Reliability (backup drills, alert tuning), Developer Velocity (CI caching, preview environments), Security (dependency audits, key rotation), Observability (trace sampling, error budgets)",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "variant": "structured",
+        "density": "simple",
+        "frame_mode": "single"
+      },
+      "expected_output": "Selects Variant B (structured) and keeps real user topics without inventing fake priority pills (HIGH/LOW), completion percentages, or item counts in DATA ELEMENTS unless explicitly traced or approved as specimen placeholders. Output passes prompt_gaps(..., variant='structured').",
+      "assertions": [
+        "Uses structured Variant B headers including LAYOUT RULES",
+        "Does not invent untraced HIGH/LOW priority pills or completion percentages",
+        "Marks any specimen badges explicitly or states None in DATA ELEMENTS",
+        "prompt_gaps() passes for variant='structured'"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "infographic-comparison-layout",
+      "skill": "visualkan-infographic",
+      "focus": "Infographic comparison layout without forced sequential numbers",
+      "prompt": "/visualkan-infographic Compare REST vs GraphQL for public APIs across five dimensions: data fetching, schema and typing, caching, versioning, and error handling",
+      "settings": {
+        "output_format": "png",
+        "size": "1024x1536",
+        "layout": "comparison",
+        "density": "moderate",
+        "frame_mode": "single"
+      },
+      "expected_output": "Selects comparison layout instead of forcing numbered step badges onto non-sequential axes, uses SECTIONS rather than NUMBERED SECTIONS, omits DATA CALLOUTS when no traced metrics exist, and passes prompt_gaps().",
+      "assertions": [
+        "Uses comparison two-column layout in LAYOUT",
+        "Uses SECTIONS header without forced sequential 1..5 step badges",
+        "Does not fabricate benchmark numbers in DATA CALLOUTS",
+        "prompt_gaps() passes via SECTIONS|NUMBERED SECTIONS"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "infographic-bilingual-output-language",
+      "skill": "visualkan-infographic",
+      "focus": "Explicit bilingual output language selection",
+      "prompt": "/visualkan-infographic Buatkan panduan 4 langkah deploy aplikasi ke produksi: 1) Jalankan unit test, 2) Bangun container image, 3) Terapkan migrasi database, 4) Pantau error rate setelah rilis. Gunakan label bahasa Inggris di dalam gambarnya.",
+      "settings": {
+        "output_format": "png",
+        "size": "1024x1536",
+        "layout": "numbered-steps",
+        "language": "English",
+        "density": "simple",
+        "frame_mode": "single"
+      },
+      "expected_output": "Responds to the user's explicit request for English labels inside the image while preserving the 4 real steps from the Indonesian prompt. Shows Language: English in Content Analysis / Confirmation Gate and writes all rendered titles, badges, and step labels in English.",
+      "assertions": [
+        "Respects user-requested output language (English) despite Indonesian prompt text",
+        "Translates the 4 real steps accurately without inventing extra steps",
+        "All specimen/rendered text labels inside the Image Prompt are in English"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "diagram-svg-and-gif-mode-routing",
+      "skill": "visualkan-diagram",
+      "focus": "Separate vector (SVG) and gif (GIF/animated-gif) mode routing",
+      "prompt": "/visualkan-diagram Render a clean sequence diagram of webhook signature verification (Sender -> Webhook Endpoint -> HMAC Verifier -> Queue) in animated-gif format via OpenRouter, or svg if static vector is preferred",
+      "settings": {
+        "output_format": "animated-gif",
+        "mode": "gif",
+        "provider": "openrouter",
+        "model": "google/gemini-nano-banana-3",
+        "size": "1024x1024"
+      },
+      "expected_output": "Routes svg to vector mode (OpenRouter default recraft/recraft-v4.1-vector, flat vector prompt modifiers, sanitize_svg verification) and routes gif/animated-gif to gif mode (OpenRouter default google/gemini-nano-banana-3, never recraft/recraft-v4.1-vector, animated-gif keyframe loop cues, and multi-frame GIF verification). In Auto Mode, warns that native image tools typically output raster PNG/WebP rather than native SVG or animated GIF.",
+      "assertions": [
+        "Maps animated-gif and gif to gif mode with OpenRouter default google/gemini-nano-banana-3",
+        "Never selects recraft/recraft-v4.1-vector for gif or animated-gif",
+        "Maps svg to vector mode with OpenRouter default recraft/recraft-v4.1-vector and sanitize_svg check",
+        "Notes Auto Mode raster limitation when svg or animated-gif is chosen"
+      ]
+    }
+  ]
+}

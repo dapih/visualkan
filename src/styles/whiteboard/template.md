@@ -20,12 +20,12 @@ SECTIONS:
 - [Annotations: stars, exclamation marks, or short callout arrows]
 
 CONNECTIONS:
-[Describe every arrow, line, and visual connection between sections:]
-- [e.g., "A thick curved ocean blue arrow flows from Section 1 to Section 2 with the word 'triggers' written along it"]
-- [e.g., "Dotted cherry red lines join the three related sections"]
+[Describe every arrow, line, or spatial grouping between sections:]
+- [If sequential/causal: e.g., "A thick curved ocean blue arrow flows from Section 1 to Section 2 with the word 'triggers' written along it", or "Dotted cherry red lines join the three related sections"]
+- [If non-sequential brainstorming board: use explicit spatial clustering, shared color zones, or radial grouping around the central topic instead of forcing noisy arrows between unrelated ideas]
 
-DECORATIVE ELEMENTS:
-[Place purposeful whiteboard accents:]
+DECORATIVE ELEMENTS (optional — omit or keep minimal when density is high):
+[Place purposeful whiteboard accents only when they reinforce meaning:]
 - Small doodles: [stars, lightbulbs, question marks, checkmarks, gears, clouds]
 - Color splashes: [colored dots, underline accents, highlighted keywords]
 - Margin notes: [small speech bubbles with "Key!", "Remember!", or short hints]

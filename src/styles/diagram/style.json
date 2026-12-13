@@ -4,7 +4,16 @@
   "title": "Visualkan Diagram",
   "description": "Turn architectures, Mermaid flows, and technical specifications into accurate technical diagrams via an interactive interview.",
   "default_size": "1024x1024",
+  "default_density": "moderate",
+  "multi_frame_mode": "progressive-build",
   "prefix": "diagram",
+  "extra_options": [
+    {
+      "name": "theme",
+      "choices": ["light", "dark"],
+      "default": "light"
+    }
+  ],
   "required_headers": [
     "CANVAS",
     "TITLE",

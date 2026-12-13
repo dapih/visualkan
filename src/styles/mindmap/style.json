@@ -4,6 +4,8 @@
   "title": "Visualkan Mindmap",
   "description": "Turn hierarchical topics, concepts, and taxonomies into colorful organic or structured XMind-style mind maps via an interactive interview.",
   "default_size": "1536x1024",
+  "default_density": "moderate",
+  "multi_frame_mode": "progressive-build",
   "prefix": "mindmap",
   "default_variant": "colorful",
   "extra_option": {
@@ -11,12 +13,20 @@
     "choices": ["colorful", "structured"],
     "default": "colorful"
   },
+  "extra_options": [
+    {
+      "name": "variant",
+      "choices": ["colorful", "structured"],
+      "default": "colorful"
+    }
+  ],
   "variants": {
     "colorful": {
       "required_headers": [
         "CANVAS",
         "CENTER NODE",
         "MAIN BRANCHES",
+        "SUB-BRANCHES",
         "COLORS",
         "TYPOGRAPHY",
         "OVERALL FEEL"
@@ -27,6 +37,7 @@
         "CANVAS",
         "CENTER NODE",
         "MAIN BRANCHES",
+        "SUB-BRANCHES",
         "COLORS",
         "LAYOUT RULES",
         "TYPOGRAPHY",

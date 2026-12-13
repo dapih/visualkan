@@ -9,7 +9,7 @@ Maintainers edit shared conventions once under `src/shared/` and style definitio
 ```mermaid
 flowchart LR
   subgraph src["src/ (single source of truth)"]
-    shared["shared/runtime.py, models.json, *.md"]
+    shared["shared/runtime.py, models.json, api_models.md, *.md"]
     styles["styles/<style>/style.json, intro.md, template.md"]
   end
   build["scripts/build_skills.py"]
@@ -26,10 +26,11 @@ flowchart LR
   build --> out
 ```
 
-Each generated skill directory contains three parts:
-1. `SKILL.md`: complete standalone instructions with frontmatter, style defaults, two-part interview flow, content analysis rules, model tables, and security rules.
+Each generated skill directory contains four parts:
+1. `SKILL.md`: standalone instructions with frontmatter, generated style defaults, reordered interview and content analysis rules, inline external HTTPS endpoints, OpenRouter intermediary notice, and security boundary rules.
 2. `references/style-template.md`: the prompt template for that style.
-3. `scripts/visualkan_runtime.py`: stdlib-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` baked in directly.
+3. `references/api-models.md`: curated API Mode model tables (`standard`, `vector`, and `gif` modes) and OS environment variable snippets, loaded progressively only when API Mode runs.
+4. `scripts/visualkan_runtime.py`: stdlib-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` baked in directly.
 
 Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, baking shared rules and configs into each skill guarantees zero cross-skill dependencies whether a user installs one skill or all six. `python scripts/build_skills.py --check` fails in CI if generated files drift from `src/`.
 
@@ -37,22 +38,39 @@ Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, bak
 
 ```mermaid
 flowchart TD
-  start("Invoke /visualkan-<style>") --> s0("Step 0: Read input and parse Mermaid")
-  s0 --> s1("Step 1: Part 1 deterministic options")
+  start("Invoke /visualkan-<style>") --> s0("Step 0: Read input, pre-fill options, parse Mermaid")
+  s0 --> s1("Step 1: Part 1 options + mode routing (or 'use defaults')")
   s1 --> s2("Step 2: Part 2 adaptive brainstorming")
-  s2 --> s3("Step 3: 7-field Content Analysis")
-  s3 --> s4("Step 4: Read style-template.md and build prompt")
-  s4 --> s5{"Step 5: User confirms plan?"}
-  s5 -->|No| s1
-  s5 -->|Yes| route{"Auto Mode or API Mode?"}
+  s2 --> s3("Step 3: Read style-template.md + 7-field Content Analysis")
+  s3 --> s4{"Step 4: User confirms plan?"}
+  s4 -->|No| s1
+  s4 -->|Yes| s5("Step 5: Build 300+ word prompt + validate-prompt")
+  s5 --> route{"Auto Mode, API Mode, or LLM SVG?"}
   route -->|Auto Mode| native("Platform native image tool")
-  route -->|API Mode| gate{"Prompt >= 300 words and required headers?"}
+  route -->|API Mode| gate{"Word floor, headers, zero brackets?"}
+  route -->|LLM SVG| svg_guard("sanitize-svg XML guard")
   gate -->|Fail| fix("UserError before network call")
-  gate -->|Pass| api["Hardcoded HTTPS endpoint"]
-  native --> save["visualkan-output/<prefix>_<timestamp>.<ext>"]
+  gate -->|Pass| api["Hardcoded HTTPS endpoint (120s timeout)"]
+  native --> save["visualkan-output/<prefix>_<timestamp>[_fXofY].<ext>"]
   api --> save
+  svg_guard --> save
+  save --> s7("Step 7 + 7b: Summary and visual check / delta retry")
 ```
+
+### Runtime subcommands and contracts
+
+`scripts/visualkan_runtime.py` exposes five subcommands:
+
+- `status [--mode standard|vector|gif]`: Prints non-secret key availability, active environment overrides, and curated models. Legacy `--mode vector-gif` normalizes to `vector`.
+- `discover-openrouter [--mode standard]`: Fetches and sanitizes live OpenRouter image models for `standard` (`png`) runs only; disabled for `vector` and `gif`.
+- `validate-prompt --prompt-file PATH|- [--variant NAME]`: Checks the 300-word floor, line-start required headers (including `|` aliases like `SECTIONS|NUMBERED SECTIONS`), and unresolved `[...]` template brackets (while allowing literal quoted `"[Image]"` and `"[Photo]"`).
+- `generate --prompt-file PATH|- [options]`: Validates prompt, provider, model, `--device` (via `device_sizes` in `style.json`, rejected on non-mockup skills), `--size` (`256`–`4096` bounds mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), and `--quality` (`draft` maps to OpenAI `"medium"`, `high` to `"high"`). Supports `--delete-prompt-file` and `--frame XofY` (`_fXofY` filename tag). Inspects magic bytes and GIF frame counts (`count_gif_frames` requires >= 2 frames for `animated-gif`) before exclusive `"xb"` file creation.
+- `sanitize-svg`: Reads LLM-authored SVG from stdin or file, applies `sanitize_svg()` (blocking `DOCTYPE`/`ENTITY`, `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `on*`, `javascript:`/`vbscript:`/`data:text/html`, `data:image/svg+xml`, and external `<image>`/`<use>` `https://` URLs), and writes exclusively to the validated output directory.
 
 ## Configuration
 
-User defaults are configured manually as read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, `VISUALKAN_VECTOR_GIF_MODEL`). Visualkan writes no persistent config files in the user's home directory, and API keys stay in environment variables (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`).
+User defaults are configured manually as read-only environment variables:
+- `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` apply to `standard` (`png`).
+- `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` apply to both `vector` (`svg`) and `gif` (`gif`, `animated-gif`).
+
+Visualkan writes no persistent config files in the user's home directory, and API keys stay in environment variables (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`).
