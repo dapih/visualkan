@@ -8,16 +8,18 @@ How to version, verify, and publish releases to `https://github.com/dapih/visual
 
 1. `CHANGELOG.md` (summary table row plus `### v<version>` section).
 2. `VERSION`.
-3. Generated skill directories and `.claude-plugin/plugin.json` via `python scripts/build_skills.py`.
+3. Pinned tag examples in `docs/installation.md` (`#v<version>`).
+4. Generated skill directories and `.claude-plugin/plugin.json` via `python scripts/build_skills.py`.
 
 ## Release steps
 
 1. Run `python scripts/build_skills.py`.
 2. Run `python scripts/build_skills.py --check`.
 3. Run `python -m pytest -v`.
-4. Validate release readiness locally:
+4. Validate release readiness and dry-run API contracts locally:
    ```bash
    python scripts/release_notes.py guard v0.1.0
+   python scripts/live_smoke.py --dry-run
    ```
 5. Commit, tag, and push:
    ```bash

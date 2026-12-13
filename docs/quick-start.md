@@ -69,10 +69,11 @@ Reply `Accept recommendations` or adjust the scope in plain English.
 Your assistant reads `references/style-template.md`, writes a 7-field Content Analysis, and shows a confirmation block **before** constructing the 300+ word image prompt or spending any API credits:
 
 ```text
-Style: visualkan-whiteboard   Format: png
-Size: 1536x1024               Draw feel: normal
-Density: moderate             Frames: 1
-Output dir: visualkan-output/
+Style: visualkan-whiteboard     Options: none
+Format: png                     Language: English
+Size: 1536x1024                 Draw feel: normal
+Density: moderate               Frames: 1
+API calls: 0 (Auto Mode)        Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: How a browser translates a domain name into an IP address through four DNS servers.
 Sections: 1. Browser & OS Cache, 2. Recursive Resolver, 3. Root Nameserver, 4. TLD Nameserver, 5. Authoritative Nameserver, 6. IP Returned

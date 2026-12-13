@@ -9,7 +9,7 @@ Maintainers edit shared conventions once under `src/shared/` and style definitio
 ```mermaid
 flowchart LR
   subgraph src["src/ (single source of truth)"]
-    shared["shared/runtime.py, models.json, api_models.md, *.md"]
+    shared["shared/runtime.py, models.json, *.md"]
     styles["styles/<style>/style.json, intro.md, template.md"]
   end
   build["scripts/build_skills.py"]
@@ -29,7 +29,7 @@ flowchart LR
 Each generated skill directory contains four parts:
 1. `SKILL.md`: standalone instructions with frontmatter, generated style defaults, reordered interview and content analysis rules, inline external HTTPS endpoints, OpenRouter intermediary notice, and security boundary rules.
 2. `references/style-template.md`: the prompt template for that style.
-3. `references/api-models.md`: curated API Mode model tables (`standard`, `vector`, and `gif` modes) and OS environment variable snippets, loaded progressively only when API Mode runs.
+3. `references/api-models.md`: curated API Mode model tables (`standard`, `vector`, and `gif` modes) and OS environment variable snippets, generated from `src/shared/models.json` and loaded progressively only when API Mode runs.
 4. `scripts/visualkan_runtime.py`: stdlib-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` baked in directly.
 
 Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, baking shared rules and configs into each skill guarantees zero cross-skill dependencies whether a user installs one skill or all six. `python scripts/build_skills.py --check` fails in CI if generated files drift from `src/`.
@@ -65,7 +65,7 @@ flowchart TD
 - `discover-openrouter [--mode standard]`: Fetches and sanitizes live OpenRouter image models for `standard` (`png`) runs only; disabled for `vector` and `gif`.
 - `validate-prompt --prompt-file PATH|- [--variant NAME]`: Checks the 300-word floor, line-start required headers (including `|` aliases like `SECTIONS|NUMBERED SECTIONS`), and unresolved `[...]` template brackets (while allowing literal quoted `"[Image]"` and `"[Photo]"`).
 - `generate --prompt-file PATH|- [options]`: Validates prompt, provider, model, `--device` (via `device_sizes` in `style.json`, rejected on non-mockup skills), `--size` (`256`–`4096` bounds mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), and `--quality` (`draft` maps to OpenAI `"medium"`, `high` to `"high"`). Supports `--delete-prompt-file` and `--frame XofY` (`_fXofY` filename tag). Inspects magic bytes and GIF frame counts (`count_gif_frames` requires >= 2 frames for `animated-gif`) before exclusive `"xb"` file creation.
-- `sanitize-svg`: Reads LLM-authored SVG from stdin or file, applies `sanitize_svg()` (blocking `DOCTYPE`/`ENTITY`, `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `on*`, `javascript:`/`vbscript:`/`data:text/html`, `data:image/svg+xml`, and external `<image>`/`<use>` `https://` URLs), and writes exclusively to the validated output directory.
+- `sanitize-svg`: Reads LLM-authored SVG from stdin or file, applies `sanitize_svg()` (blocking `DOCTYPE`/`ENTITY`, `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`, `on*`, `javascript:`/`vbscript:`/`data:text/html`, `data:image/svg+xml`, and external `<image>`/`<use>` `https://` URLs), and writes exclusively to the validated output directory.
 
 ## Configuration
 

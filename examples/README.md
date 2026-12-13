@@ -6,7 +6,7 @@ Real outputs generated across all six standalone Visualkan skills using Auto Mod
 
 1. **Initial prompt**
 2. **Interview summary** (Part 1 options and Part 2 brainstorming)
-3. **Mid-work brief** (7-field Content Analysis, Step 5 Confirmation Gate, and full validated image prompt)
+3. **Mid-work brief** (7-field Content Analysis, Step 4 Confirmation Gate, and full validated image prompt)
 4. **Generated output image**
 5. **Delivery summary**
 

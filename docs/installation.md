@@ -159,7 +159,7 @@ You can still switch to **API Mode** during the interview if you want a specific
    ```bash
    python3 --version
    ```
-   On Windows PowerShell, you can also run `python --version`.
+   On Windows PowerShell, you can also run `python --version` (or `py -3 --version`).
 2. If the printed version is `3.10` or higher, continue to Step 2.
 3. If the command fails, prints an older version, or opens the Microsoft Store on Windows:
    1. Download the installer from [python.org/downloads](https://www.python.org/downloads/).
@@ -261,7 +261,7 @@ Visualkan never writes config files or edits shell profiles. You manage all four
 | `VISUALKAN_STANDARD_PROVIDER` | `png` | Default API provider | `openai`, `gemini`, `openrouter` |
 | `VISUALKAN_STANDARD_MODEL` | `png` | Default model for that provider | Any curated `png` model, or any OpenRouter `provider/model` slug |
 | `VISUALKAN_VECTOR_GIF_PROVIDER` | `svg`, `gif`, `animated-gif` | Default API provider | `openai`, `gemini`, `openrouter` |
-| `VISUALKAN_VECTOR_GIF_MODEL` | `svg`, `gif`, `animated-gif` | Default model for that provider | Curated vector/GIF model matching the chosen provider |
+| `VISUALKAN_VECTOR_GIF_MODEL` | `svg`, `gif`, `animated-gif` | Default model for that provider | Curated model valid for the chosen mode (`recraft/recraft-v4.1-vector` is `svg`-only and rejected in `gif` mode; `google/gemini-nano-banana-3` and `openai/gpt-image-2.6-sunburst` work across both `vector` and `gif` on OpenRouter) |
 
 > [!TIP]
 > Always set the matching provider variable together with a model variable. For example, if `OPENAI_API_KEY` is set alongside `OPENROUTER_API_KEY`, setting `VISUALKAN_STANDARD_MODEL` to an OpenRouter slug without setting `VISUALKAN_STANDARD_PROVIDER="openrouter"` causes OpenAI to reject the OpenRouter model name.
@@ -306,13 +306,15 @@ $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
    ```
 2. Reopen your AI assistant if it is already running.
 
-##### Example B: Vector and GIF (`svg`, `gif`, `animated-gif`) defaults (OpenRouter + Recraft V4.1 Vector)
+##### Example B: Vector and GIF (`svg`, `gif`, `animated-gif`) defaults (OpenRouter + Nano Banana 3)
+
+Leaving `VISUALKAN_VECTOR_GIF_MODEL` unset lets Visualkan pick `recraft/recraft-v4.1-vector` automatically for `svg` and `google/gemini-nano-banana-3` for `gif` and `animated-gif` on OpenRouter. Set both variables below only if you want one model across both modes (do not set `recraft/recraft-v4.1-vector` if you run `gif` or `animated-gif`):
 
 **Windows PowerShell (current window only):**
 
 ```powershell
 $env:VISUALKAN_VECTOR_GIF_PROVIDER = "openrouter"
-$env:VISUALKAN_VECTOR_GIF_MODEL = "recraft/recraft-v4.1-vector"
+$env:VISUALKAN_VECTOR_GIF_MODEL = "google/gemini-nano-banana-3"
 ```
 
 **Windows (permanent across restarts):**
@@ -322,7 +324,7 @@ $env:VISUALKAN_VECTOR_GIF_MODEL = "recraft/recraft-v4.1-vector"
 3. Under **User variables**, click **New**.
 4. Set **Variable name** to `VISUALKAN_VECTOR_GIF_PROVIDER` and **Variable value** to `openrouter`, then click **OK**.
 5. Click **New** again under **User variables**.
-6. Set **Variable name** to `VISUALKAN_VECTOR_GIF_MODEL` and **Variable value** to `recraft/recraft-v4.1-vector`, then click **OK**.
+6. Set **Variable name** to `VISUALKAN_VECTOR_GIF_MODEL` and **Variable value** to `google/gemini-nano-banana-3`, then click **OK**.
 7. Click **OK** to close the **Environment Variables** window.
 8. Close and reopen your terminal and AI assistant.
 
@@ -330,7 +332,7 @@ $env:VISUALKAN_VECTOR_GIF_MODEL = "recraft/recraft-v4.1-vector"
 
 ```bash
 echo 'export VISUALKAN_VECTOR_GIF_PROVIDER="openrouter"' >> ~/.zshrc
-echo 'export VISUALKAN_VECTOR_GIF_MODEL="recraft/recraft-v4.1-vector"' >> ~/.zshrc
+echo 'export VISUALKAN_VECTOR_GIF_MODEL="google/gemini-nano-banana-3"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
@@ -338,6 +340,6 @@ source ~/.zshrc
 
 ```bash
 echo 'export VISUALKAN_VECTOR_GIF_PROVIDER="openrouter"' >> ~/.bashrc
-echo 'export VISUALKAN_VECTOR_GIF_MODEL="recraft/recraft-v4.1-vector"' >> ~/.bashrc
+echo 'export VISUALKAN_VECTOR_GIF_MODEL="google/gemini-nano-banana-3"' >> ~/.bashrc
 source ~/.bashrc
 ```

@@ -121,7 +121,7 @@ All six skills also accept an output text `language` in plain English (defaultin
 1. **Share what you want to visualize.** Type a topic, paste notes or a Mermaid diagram, or ask your assistant to read a file into chat before calling a skill. Mermaid `LR`/`RL` flows auto-select landscape (`1536x1024`) and tall `TD`/`TB` flows auto-select portrait (`1024x1536`).
 2. **Choose deterministic settings (Part 1).** Pick style-specific options (`device`, `variant`, `theme`, `fidelity`, `layout`, `language`), output format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, and `single` or `multi-frame` output. Reply `"use defaults"` to jump straight to Content Analysis when your input already meets the section floor.
 3. **Refine the idea together (Part 2).** Answer 1 to 3 targeted clarifying questions, each paired with a recommended option. When your topic is too dense for one legible image, the skill recommends a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
-4. **Confirm the plan before prompt construction (Step 4).** Review the 7-field Content Analysis, extracted sections, `Variant`/`Device` settings, output directory, route, and API call count before any 300+ word prompt is written or credits are spent.
+4. **Confirm the plan before prompt construction (Step 4).** Review the 7-field Content Analysis, extracted sections, `Options` (`variant`, `device`, `theme`, `fidelity`, `layout`), `Language`, output directory, route, and `API calls` count before any 300+ word prompt is written or credits are spent.
 5. **Generate and visually inspect (Steps 5 to 7b).** After approval, the skill builds the prompt, validates headers and brackets, saves the image to `visualkan-output/` (or your approved folder when no workspace is open), and on vision-capable assistants checks the saved image for garbled labels so you can fix a single detail or frame without starting over.
 
 ## Usage examples
@@ -144,10 +144,11 @@ Read docs/checkout-flow.mmd, then /visualkan-diagram convert it into a polished 
 Before any image is generated, Visualkan prints a confirmation plan and waits for your approval:
 
 ```text
-Style: visualkan-diagram   Format: png
-Size: 1024x1024            Draw feel: polished
-Density: moderate          Frames: 1
-Output dir: visualkan-output/
+Style: visualkan-diagram        Options: theme=light
+Format: png                     Language: English
+Size: 1024x1024                 Draw feel: polished
+Density: moderate               Frames: 1
+API calls: 0 (Auto Mode)        Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Checkout request flow from cart validation through payment confirmation.
 Sections: 1. Cart Validation, 2. Inventory Hold, 3. Payment Gateway, 4. Order Confirmation, 5. Receipt Event
@@ -361,7 +362,7 @@ Set these read-only environment variables manually if you want a custom default 
 | `VISUALKAN_STANDARD_PROVIDER` | `standard` (`png`) | Preferred API provider | `openrouter` |
 | `VISUALKAN_STANDARD_MODEL` | `standard` (`png`) | Default model for that provider | `black-forest-labs/flux-3-1-image` |
 | `VISUALKAN_VECTOR_GIF_PROVIDER` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Preferred API provider | `openrouter` |
-| `VISUALKAN_VECTOR_GIF_MODEL` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Default model for that provider | `recraft/recraft-v4.1-vector` |
+| `VISUALKAN_VECTOR_GIF_MODEL` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Default model for that provider | `google/gemini-nano-banana-3` |
 
 See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for step-by-step Windows, macOS, and Linux setup.
 

@@ -56,7 +56,7 @@ Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview:
 ## Where are saved images and model preferences stored?
 
 - **Images**: Saved in `<workspace>/visualkan-output/` when a workspace is open, or in the output folder you approve during confirmation when no workspace is open, named `<prefix>_<yyyymmdd>_<hhmmss>.<ext>` (or `<prefix>_<yyyymmdd>_<hhmmss>_fXofY.<ext>` for `--frame` series runs and single-frame retries).
-- **Default model preferences**: Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, and `VISUALKAN_VECTOR_GIF_MODEL`) that you manage yourself outside Visualkan. `VISUALKAN_VECTOR_GIF_*` applies to both `vector` and `gif` modes.
+- **Default model preferences**: Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, and `VISUALKAN_VECTOR_GIF_MODEL`) that you manage yourself outside Visualkan. `VISUALKAN_VECTOR_GIF_*` applies to both `vector` and `gif` modes; avoid setting `VISUALKAN_VECTOR_GIF_MODEL` to `recraft/recraft-v4.1-vector` if you also generate `gif` or `animated-gif` on OpenRouter.
 
 ## How do I update or uninstall Visualkan?
 
