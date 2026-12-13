@@ -109,7 +109,7 @@ Target a specific agent harness or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.3
+npx skills add dapih/visualkan#v0.1.4
 ```
 
 Update an existing installation later:

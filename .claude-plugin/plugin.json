@@ -1,7 +1,7 @@
 {
   "name": "visualkan",
   "description": "Six standalone visual explanation skills for whiteboards, infographics, presentations, technical diagrams, mind maps, and UI mockups.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "author": {
     "name": "Davi Muammar"
   }

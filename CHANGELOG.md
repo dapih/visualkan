@@ -2,10 +2,20 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.4 | 2026-12-13 | Concurrent multi-frame batch-generate, parallel Auto Mode multi-frame, partial-batch recovery, and optional read-only Step 7b vision QA |
 | 0.1.3 | 2026-12-13 | Opt-in companion Markdown briefs, slim api-models guide, Auto-to-API switching, manual failure recovery, parameters reference, and terminology cleanup |
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.4
+
+Concurrent multi-frame image generation in API Mode and Auto Mode, partial-batch failure preservation, and optional read-only Step 7b vision subagent checks.
+
+- **Concurrent `batch-generate` runtime subcommand**: Added `batch-generate` and shared `_fetch_and_prepare_image` in `src/shared/runtime.py` using Python stdlib `ThreadPoolExecutor` (`--max-workers` bounded to `1..5`). Validates the JSON payload (`1..10` frames, auto-assigned `1ofN..NofN` frame tags when omitted), rejects duplicate frame tags, checks `prompt_gaps()` on every frame before any API call, locks path selection and exclusive `"xb"` file writes under `threading.Lock()` with one shared `--timestamp`, and preserves succeeded frames on disk when a subset fails.
+- **Parallel Auto Mode `multi-frame` and partial-batch recovery**: Updated Step 6 in `src/shared/generation_and_models.md` so Auto Mode emits parallel native image calls for `multi-frame` runs when supported (with sequential fallback), API Mode routes `multi-frame` runs through `batch-generate --input-file -`, and partial `batch-generate` failures retry only the failed frame(s) under the shared `--timestamp`.
+- **Optional read-only Step 7b vision subagent QA**: Updated Step 7b so subagent-capable vision harnesses may delegate post-generation image inspection to a fresh read-only subagent given only saved image path(s) and the Step 3 checklist (with untrusted-data framing and automatic single-agent fallback), keeping `allowed-tools: Bash, Read, Write` and zero cross-skill dependencies intact.
+- **Documentation and behavioral tests**: Updated `README.md`, `docs/architecture.md`, `docs/security.md`, `docs/user-guide.md`, `docs/parameters.md`, `docs/troubleshooting.md`, `docs/faq.md`, and generated `references/api-models.md`; added 5 behavioral tests in `tests/test_runtime.py` and a `batch-generate` token check in `tests/test_build_integrity.py` (39 passing tests total).
 
 ### v0.1.3
 
