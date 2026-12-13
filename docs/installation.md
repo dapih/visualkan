@@ -109,7 +109,7 @@ Target a specific assistant or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.1
+npx skills add dapih/visualkan#v0.1.2
 ```
 
 Update an existing installation later:

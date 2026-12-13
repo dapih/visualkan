@@ -2,8 +2,19 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.2
+
+End-to-end runtime hardening, split vector and GIF routing, reordered workflow with progressive API docs, per-style craft upgrades, and expanded verification.
+
+- **Split `vector` and `gif` model modes**: Separated `vector` (`svg`, OpenRouter default `recraft/recraft-v4.1-vector`) from `gif` (`gif`, `animated-gif`, OpenRouter default `google/gemini-nano-banana-3`) in `models.json` while keeping `VISUALKAN_VECTOR_GIF_*` environment variable compatibility and legacy `--mode vector-gif` mapping. Added stdlib `count_gif_frames` validation so `animated-gif` rejects single-frame static GIF responses.
+- **Runtime CLI and security boundary hardening**: Added `--device` validation against `style.json` (`device_sizes`), `--size` bounds (`256` to `4096`) and nearest standard aspect-ratio mapping, line-start header matching with `|` aliases and unresolved template-bracket detection in `prompt_gaps`, hardened `sanitize_svg` (blocking `<style>`, `<animate>`, `<set>`, `data:image/svg+xml`, and external `<image>`/`<use>` URIs), 120s generation timeout, Gemini `imageConfig.aspectRatio` and safety block reporting, `--quality draft|standard|high` for OpenAI, `--frame XofY` output naming, `--prompt-file -` (stdin), `--delete-prompt-file`, `validate-prompt`, and `sanitize-svg` subcommands.
+- **Workflow reordering and progressive disclosure**: Moved Confirmation Gate before prompt construction, generated `## Style defaults` and `references/api-models.md` from `style.json` and `models.json` in `build_skills.py` (cutting `SKILL.md` size by ~16% per skill), added `"use defaults"` fast-path, output text language control, OS-aware Windows Python guidance, opt-in LLM-authored SVG via `sanitize-svg`, and Step 7b optional visual check.
+- **Per-style upgrades**: Added `theme` (`presentation`, `diagram`, `mockup`), `fidelity` (`wireframe`/`hi-fi`) and `user-flow` `multi-frame` (`mockup`), `simple` default density and `slide-deck` `multi-frame` (`presentation`), `layout` archetypes and `SECTIONS|NUMBERED SECTIONS` (`infographic`), Mermaid normalization (`%%`, `classDef`, `<br/>`), direction-based orientation pre-fill, and subtype cues (`diagram`), fixed `mindmap` hardcoded orientation and added `SUB-BRANCHES` required header check, and allowed spatial clustering in `whiteboard`.
+- **Tests, evals, and smoke checks**: Expanded unit and build-integrity coverage to 32 passing tests, added a 10-case behavioral suite in `evals/evals.json`, and added an opt-in `scripts/live_smoke.py` contract checker.
 
 ### v0.1.1
 
