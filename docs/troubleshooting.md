@@ -56,21 +56,21 @@ Fixes for common installation, environment, and image generation errors.
 
 Pick a permitted model for the chosen mode or switch output format to `png` to use any OpenRouter image model.
 
-## Prompt rejected by the quality gate (`validate-prompt` or `generate`)
+## Prompt rejected by the quality gate (`validate-prompt`, `generate`, or `batch-generate`)
 
 **Symptom:** `visualkan_runtime.py` rejects the prompt with `only X words`, `missing section: ...`, or unresolved template brackets.
 
-**Cause:** The prompt is shorter than 300 words, missed a line-start required ALL-CAPS header from `references/style-template.md`, or left `[...]` template instructions unexpanded (literal quoted `"[Image]"` and `"[Photo]"` wireframe placeholders are allowed).
+**Cause:** The prompt is shorter than 300 words, missed a line-start required ALL-CAPS header from `references/style-template.md`, or left `[...]` template instructions unexpanded (literal quoted `"[Image]"` and `"[Photo]"` wireframe placeholders are allowed). `batch-generate` validates every frame prompt up front before spending any API credits.
 
-**Fix:** Ask your agent harness to re-read `references/style-template.md` inside the installed skill folder, rebuild the prompt with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
+**Fix:** Ask your agent harness to re-read `references/style-template.md` inside the installed skill folder, rebuild the failing prompt(s) with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
 
-## Invalid `--device`, `--size`, or `--timestamp` error
+## Invalid `--device`, `--size`, `--timestamp`, or batch parameter error
 
-**Symptom:** `visualkan_runtime.py` rejects `--device`, `--size`, or `--timestamp` with a `UserError`.
+**Symptom:** `visualkan_runtime.py` rejects `--device`, `--size`, `--timestamp`, `--max-workers`, or a `batch-generate` JSON payload with a `UserError`.
 
-**Cause:** `--device` is accepted only for `visualkan-mockup` (`mobile`, `desktop`, `tablet`) and rejected on all other styles, `--size` requires `WxH` integers between `256` and `4096`, and `--timestamp` requires `YYYYMMDD_HHMMSS`.
+**Cause:** `--device` is accepted only for `visualkan-mockup` (`mobile`, `desktop`, `tablet`) and rejected on all other styles, `--size` requires `WxH` integers between `256` and `4096`, `--timestamp` requires `YYYYMMDD_HHMMSS`, `--max-workers` requires an integer from `1` to `5`, and `batch-generate` accepts `1` to `10` frames with unique `frame` tags.
 
-**Fix:** Omit `--device` on non-mockup styles, pick one of `mobile`, `tablet`, or `desktop` for mockups, keep both `--size` dimensions within `256` to `4096`, and pass `--timestamp` in `YYYYMMDD_HHMMSS` format.
+**Fix:** Omit `--device` on non-mockup styles, pick one of `mobile`, `tablet`, or `desktop` for mockups, keep both `--size` dimensions within `256` to `4096`, pass `--timestamp` in `YYYYMMDD_HHMMSS` format, keep `--max-workers` within `1` to `5`, and provide `1` to `10` unique frames in the `batch-generate` JSON payload.
 
 ## Gemini safety block or finishReason error
 
@@ -103,4 +103,4 @@ Pick a permitted model for the chosen mode or switch output format to `png` to u
 - **Auto Mode quota limit**: Confirm a manual switch to API Mode if Python 3.10+ and an API key are set. Visualkan keeps your approved Content Analysis and prompt(s) intact and retries only Step 6 after confirmation.
 - **401**: Your API key is invalid, revoked, or copied with extra whitespace. Regenerate it and update your environment variable.
 - **402 / billing error**: Your OpenAI, Gemini, or OpenRouter account needs billing credits or an active payment method, or confirm a manual switch to another configured provider (or Auto Mode).
-- **429**: Wait a moment and retry, or confirm a manual switch to another configured provider (or Auto Mode). Visualkan never silently auto-switches routes and keeps your approved Content Analysis and prompt intact so you do not have to restart from Step 0.
+- **429**: Wait a moment and retry, or confirm a manual switch to another configured provider (or Auto Mode). Visualkan never silently auto-switches routes and keeps your approved Content Analysis and prompt intact so you do not have to restart from Step 0. On partial `batch-generate` failures, completed frames remain saved on disk and only the failed frame(s) need retrying with the reported `--timestamp`.

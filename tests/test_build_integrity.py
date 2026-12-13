@@ -275,6 +275,7 @@ def test_models_json_matches_docs_and_generated_api_models():
         assert "| Provider | API Key Env | Model ID |" not in api_models_text
         for required_token in (
             "status --mode",
+            "batch-generate",
             "write-brief",
             "--timestamp",
             "<openai|gemini|openrouter>",

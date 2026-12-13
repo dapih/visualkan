@@ -5,6 +5,7 @@ import io
 import json
 import socket
 import sys
+import threading
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -812,3 +813,251 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
                 str(out_dir / ".." / "escape"),
             ]
         )
+
+
+def test_batch_generate_concurrent_happy_path_and_shared_timestamp(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+
+    barrier = threading.Barrier(2, timeout=2.0)
+    call_lock = threading.Lock()
+    call_count = 0
+
+    def fake_post(url, body, headers=None, timeout=None):
+        nonlocal call_count
+        with call_lock:
+            call_count += 1
+            seq = call_count
+        if seq <= 2:
+            barrier.wait()
+        return {"data": [{"b64_json": png_b64}]}
+
+    monkeypatch.setattr(runtime, "post_json", fake_post)
+    out_dir = tmp_path / "batch-out"
+    payload = {
+        "frames": [
+            {"frame": "1of3", "prompt": valid_prompt},
+            {"frame": "2of3", "prompt": valid_prompt},
+            {"frame": "3of3", "prompt": valid_prompt},
+        ]
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    runtime.cmd_batch_generate(
+        {
+            "input-file": "-",
+            "output": str(out_dir),
+            "provider": "openai",
+            "timestamp": "20261213_161823",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    out_lines = capsys.readouterr().out.strip().splitlines()
+    assert len(out_lines) == 3
+    names = [Path(line).name for line in out_lines]
+    assert names == [
+        "whiteboard_20261213_161823_f1of3.png",
+        "whiteboard_20261213_161823_f2of3.png",
+        "whiteboard_20261213_161823_f3of3.png",
+    ]
+    for line in out_lines:
+        assert Path(line).is_file()
+
+
+def test_batch_generate_auto_frame_tags_and_delete_input_file(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+    monkeypatch.setattr(
+        runtime,
+        "post_json",
+        lambda url, body, headers=None, timeout=None: {"data": [{"b64_json": png_b64}]},
+    )
+
+    batch_file = tmp_path / "batch.json"
+    batch_file.write_text(
+        json.dumps({"frames": [{"prompt": valid_prompt}, {"prompt": valid_prompt}]}),
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "auto-out"
+    runtime.cmd_batch_generate(
+        {
+            "input-file": str(batch_file),
+            "delete-input-file": True,
+            "output": str(out_dir),
+            "provider": "openai",
+            "timestamp": "20261213_170000",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    assert not batch_file.exists()
+    out_lines = capsys.readouterr().out.strip().splitlines()
+    assert [Path(p).name for p in out_lines] == [
+        "whiteboard_20261213_170000_f1of2.png",
+        "whiteboard_20261213_170000_f2of2.png",
+    ]
+
+
+def test_batch_generate_preflight_gate_makes_zero_api_calls(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    api_calls = 0
+
+    def fail_if_called(*args, **kwargs):
+        nonlocal api_calls
+        api_calls += 1
+        raise AssertionError("API should not be called when preflight validation fails")
+
+    monkeypatch.setattr(runtime, "post_json", fail_if_called)
+    out_dir = tmp_path / "preflight-out"
+    env = {"OPENAI_API_KEY": "oa-k"}
+
+    # Invalid prompt on frame 2
+    monkeypatch.setattr(
+        sys,
+        "stdin",
+        io.StringIO(
+            json.dumps(
+                {
+                    "frames": [
+                        {"frame": "1of2", "prompt": valid_prompt},
+                        {"frame": "2of2", "prompt": "too short"},
+                    ]
+                }
+            )
+        ),
+    )
+    with pytest.raises(runtime.UserError, match="2of2"):
+        runtime.cmd_batch_generate({"input-file": "-", "output": str(out_dir)}, env=env)
+
+    # Duplicate frame tags
+    monkeypatch.setattr(
+        sys,
+        "stdin",
+        io.StringIO(
+            json.dumps(
+                {
+                    "frames": [
+                        {"frame": "1of2", "prompt": valid_prompt},
+                        {"frame": "1of2", "prompt": valid_prompt},
+                    ]
+                }
+            )
+        ),
+    )
+    with pytest.raises(runtime.UserError, match="Duplicate frame tag"):
+        runtime.cmd_batch_generate({"input-file": "-", "output": str(out_dir)}, env=env)
+
+    # Empty frames and > MAX_BATCH_FRAMES
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"frames": []})))
+    with pytest.raises(runtime.UserError, match="non-empty"):
+        runtime.cmd_batch_generate({"input-file": "-", "output": str(out_dir)}, env=env)
+
+    too_many = [{"prompt": valid_prompt} for _ in range(runtime.MAX_BATCH_FRAMES + 1)]
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"frames": too_many})))
+    with pytest.raises(runtime.UserError, match="exceeds maximum"):
+        runtime.cmd_batch_generate({"input-file": "-", "output": str(out_dir)}, env=env)
+
+    # Invalid --max-workers values
+    for bad_workers in ("0", "6", "abc", True):
+        monkeypatch.setattr(
+            sys,
+            "stdin",
+            io.StringIO(json.dumps({"frames": [{"prompt": valid_prompt}]})),
+        )
+        with pytest.raises(runtime.UserError, match="--max-workers"):
+            runtime.cmd_batch_generate(
+                {"input-file": "-", "output": str(out_dir), "max-workers": bad_workers},
+                env=env,
+            )
+
+    # Malformed JSON
+    monkeypatch.setattr(sys, "stdin", io.StringIO("{bad-json"))
+    with pytest.raises(runtime.UserError, match="not valid JSON"):
+        runtime.cmd_batch_generate({"input-file": "-", "output": str(out_dir)}, env=env)
+
+    # Unknown flags
+    with pytest.raises(runtime.UserError, match="Unknown flags: --bogus"):
+        runtime.cmd_batch_generate({"input-file": "-", "bogus": "1"}, env=env)
+
+    assert api_calls == 0
+
+
+def test_batch_generate_preserves_succeeded_frames_on_partial_failure(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+
+    def fake_post(url, body, headers=None, timeout=None):
+        if "FRAME_2_MARKER" in body["prompt"]:
+            raise runtime.UserError("HTTP 429")
+        return {"data": [{"b64_json": png_b64}]}
+
+    monkeypatch.setattr(runtime, "post_json", fake_post)
+    out_dir = tmp_path / "partial-out"
+    payload = {
+        "frames": [
+            {"frame": "1of3", "prompt": valid_prompt},
+            {"frame": "2of3", "prompt": valid_prompt + "\nFRAME_2_MARKER"},
+            {"frame": "3of3", "prompt": valid_prompt},
+        ]
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    with pytest.raises(runtime.UserError) as exc:
+        runtime.cmd_batch_generate(
+            {
+                "input-file": "-",
+                "output": str(out_dir),
+                "provider": "openai",
+                "timestamp": "20261213_180000",
+            },
+            env={"OPENAI_API_KEY": "oa-k"},
+        )
+    msg = str(exc.value)
+    assert "2of3" in msg
+    assert "HTTP 429" in msg
+    assert "20261213_180000" in msg
+
+    out_lines = capsys.readouterr().out.strip().splitlines()
+    assert [Path(p).name for p in out_lines] == [
+        "whiteboard_20261213_180000_f1of3.png",
+        "whiteboard_20261213_180000_f3of3.png",
+    ]
+    assert (out_dir / "whiteboard_20261213_180000_f1of3.png").is_file()
+    assert not (out_dir / "whiteboard_20261213_180000_f2of3.png").exists()
+    assert (out_dir / "whiteboard_20261213_180000_f3of3.png").is_file()
+
+
+def test_main_dispatches_batch_generate_cli(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    monkeypatch.setenv("OPENAI_API_KEY", "oa-k")
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+    monkeypatch.setattr(
+        runtime,
+        "post_json",
+        lambda url, body, headers=None, timeout=None: {"data": [{"b64_json": png_b64}]},
+    )
+
+    out_dir = tmp_path / "cli-out"
+    payload = {"frames": [{"frame": "1of1", "prompt": valid_prompt}]}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    runtime.main(
+        [
+            "batch-generate",
+            "--input-file",
+            "-",
+            "--output",
+            str(out_dir),
+            "--provider",
+            "openai",
+            "--timestamp",
+            "20261213_190000",
+            "--max-workers",
+            "2",
+        ]
+    )
+    out_lines = capsys.readouterr().out.strip().splitlines()
+    assert [Path(p).name for p in out_lines] == ["whiteboard_20261213_190000_f1of1.png"]

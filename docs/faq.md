@@ -46,7 +46,7 @@ Yes. All six skills include an output text language step during the interview (n
 ## How much does generating an image cost?
 
 - **Auto Mode**: Included in your Antigravity, Gemini, or ChatGPT/Codex plan.
-- **API Mode**: Billed per image by OpenAI, Google, or OpenRouter at their current rates. Running `multi-frame` mode makes 3 to 5 separate calls per run, always shown in the Confirmation Gate before any prompt is constructed. On OpenAI, you can iterate at lower cost using `--quality draft` (`medium`) before rendering a final `--quality high` image. OpenRouter live discovery displays per-model pricing before you choose.
+- **API Mode**: Billed per image by OpenAI, Google, or OpenRouter at their current rates. Running `multi-frame` mode validates every prompt before spending credits and runs 3 to 5 calls concurrently (`batch-generate` in API Mode, or parallel native calls in Auto Mode when supported), always shown in the Confirmation Gate before any prompt is constructed. On OpenAI, you can iterate at lower cost using `--quality draft` (`medium`) before rendering a final `--quality high` image. OpenRouter live discovery displays per-model pricing before you choose.
 
 ## What data leaves my machine when I use API Mode?
 
@@ -66,7 +66,7 @@ Yes. Ensure Python 3.10+ and your target provider's API key (`OPENAI_API_KEY`, `
 
 ## What happens if my subscription quota or API credits run out mid-run?
 
-Visualkan never silently auto-switches providers or billing accounts, because that would bypass Step 4 billing and data-transfer consent. Instead, it prints the error verbatim, keeps your approved Content Analysis and prompt intact, checks available alternatives (`visualkan_runtime.py status` or Auto Mode), and asks you to confirm a manual switch before retrying only the failed generation step.
+Visualkan never silently auto-switches providers or billing accounts, because that would bypass Step 4 billing and data-transfer consent. Instead, it prints the error verbatim, keeps your approved Content Analysis and prompt intact, checks available alternatives (`visualkan_runtime.py status` or Auto Mode), and asks you to confirm a manual switch before retrying only the failed generation step. On partial `batch-generate` failures, already-saved frames remain on disk so only the failed frame(s) need retrying with the same `--timestamp`.
 
 ## Where are saved images and model preferences stored?
 

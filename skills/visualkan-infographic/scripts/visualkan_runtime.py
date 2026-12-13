@@ -14,10 +14,12 @@ import os
 import re
 import socket
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,6 +38,9 @@ MAX_IMAGE_BYTES = 50 * 1024 * 1024
 MAX_IMAGE_REDIRECTS = 3
 MIN_DIMENSION = 256
 MAX_DIMENSION = 4096
+MAX_BATCH_FRAMES = 10
+MAX_BATCH_WORKERS = 5
+DEFAULT_BATCH_WORKERS = 5
 
 OUTPUT_FORMATS = ("png", "svg", "gif", "animated-gif")
 AUTO_MODE_PLATFORMS = ("Antigravity", "Gemini CLI", "Codex / ChatGPT Desktop")
@@ -1313,6 +1318,113 @@ def cmd_write_brief(flags, stdin=None):
             input_path.unlink(missing_ok=True)
 
 
+def _fetch_and_prepare_image(
+    provider, model, prompt, size, output_format, env, cfg, quality="high"
+):
+    """Call provider, extract and decode/download bytes, verify format, and sanitize SVG."""
+    body = call_provider(
+        provider, model, prompt, size, output_format, env, cfg, quality=quality
+    )
+    image = extract_image(provider, body, output_format=output_format)
+    if not image:
+        keys = ", ".join((body or {}).keys()) or "(none)"
+        raise UserError(f"{provider} returned no image data. Response keys: {keys}")
+
+    if image.get("bytes") is not None:
+        data = image["bytes"]
+    elif image.get("b64"):
+        raw_b64 = image["b64"]
+        if not isinstance(raw_b64, str):
+            raise UserError("Provider returned invalid base64 image data.")
+        try:
+            data = base64.b64decode(re.sub(r"\s+", "", raw_b64), validate=True)
+        except (binascii.Error, ValueError) as err:
+            raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+    else:
+        data = download_image(image["url"])
+
+    ext = detect_format(data, image.get("mediaType"))
+    verify_requested_format(output_format, ext, data=data)
+    if ext == "svg":
+        data = sanitize_svg(data)
+    return data, ext
+
+
+def _parse_batch_frames(raw_text, style_config, variant=None):
+    """Parse and pre-flight validate a batch-generate JSON payload before any API call."""
+    try:
+        payload = json.loads(raw_text)
+    except json.JSONDecodeError as err:
+        raise UserError(f"Batch input is not valid JSON: {err}") from None
+
+    if not isinstance(payload, dict):
+        raise UserError("Batch input must be a JSON object with a \"frames\" array.")
+
+    raw_frames = payload.get("frames")
+    if not isinstance(raw_frames, list) or not raw_frames:
+        raise UserError("Batch input must include a non-empty \"frames\" array.")
+    if len(raw_frames) > MAX_BATCH_FRAMES:
+        raise UserError(
+            f"Batch input exceeds maximum of {MAX_BATCH_FRAMES} frames (got {len(raw_frames)})."
+        )
+
+    total = len(raw_frames)
+    frames = []
+    seen_frames = set()
+    for idx, item in enumerate(raw_frames, start=1):
+        if not isinstance(item, dict):
+            raise UserError(f"Batch frame #{idx} must be a JSON object.")
+        raw_prompt = item.get("prompt")
+        if not isinstance(raw_prompt, str) or not raw_prompt.strip():
+            raise UserError(f"Batch frame #{idx} must include a non-empty \"prompt\" string.")
+        prompt_text = raw_prompt.strip()
+
+        raw_frame = item.get("frame")
+        frame_tag = (
+            validate_frame(f"{idx}of{total}")
+            if raw_frame is None
+            else validate_frame(raw_frame)
+        )
+        if frame_tag in seen_frames:
+            raise UserError(f'Duplicate frame tag "{frame_tag}" in batch.')
+        seen_frames.add(frame_tag)
+        frames.append({"frame": frame_tag, "prompt": prompt_text})
+
+    failures = []
+    for entry in frames:
+        gaps = prompt_gaps(entry["prompt"], style_config, variant=variant)
+        if gaps:
+            failures.append(f'  - Frame {entry["frame"]}: {"; ".join(gaps)}')
+    if failures:
+        listed = "\n".join(failures)
+        raise UserError(
+            f"Prompt does not meet style requirements for {style_config['name']}:\n"
+            f"{listed}\nRead references/style-template.md and rebuild the failing prompt(s)."
+        )
+    return frames
+
+
+def _resolve_max_workers(raw_value, frame_count):
+    """Validate optional --max-workers (1..MAX_BATCH_WORKERS) and clamp to frame_count."""
+    if raw_value is None:
+        return min(DEFAULT_BATCH_WORKERS, frame_count)
+    if (
+        isinstance(raw_value, bool)
+        or not isinstance(raw_value, str)
+        or not raw_value.isascii()
+        or not raw_value.isdigit()
+    ):
+        raise UserError(
+            f'--max-workers must be an integer between 1 and {MAX_BATCH_WORKERS}, got "{raw_value}".'
+        )
+    parsed = int(raw_value)
+    if not (1 <= parsed <= MAX_BATCH_WORKERS):
+        raise UserError(
+            f'--max-workers must be between 1 and {MAX_BATCH_WORKERS}, got "{raw_value}".'
+        )
+    return min(parsed, frame_count)
+
+
 def cmd_generate(flags, env=None, stdin=None):
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
@@ -1382,31 +1494,9 @@ def cmd_generate(flags, env=None, stdin=None):
             file=sys.stderr,
         )
 
-        body = call_provider(
+        data, ext = _fetch_and_prepare_image(
             provider, model, prompt, size, output_format, env, cfg, quality=quality
         )
-        image = extract_image(provider, body, output_format=output_format)
-        if not image:
-            keys = ", ".join((body or {}).keys()) or "(none)"
-            raise UserError(f"{provider} returned no image data. Response keys: {keys}")
-
-        if image.get("bytes") is not None:
-            data = image["bytes"]
-        elif image.get("b64"):
-            raw_b64 = image["b64"]
-            if not isinstance(raw_b64, str):
-                raise UserError("Provider returned invalid base64 image data.")
-            try:
-                data = base64.b64decode(re.sub(r"\s+", "", raw_b64), validate=True)
-            except (binascii.Error, ValueError) as err:
-                raise UserError(f"Provider returned invalid base64 image data: {err}") from None
-        else:
-            data = download_image(image["url"])
-
-        ext = detect_format(data, image.get("mediaType"))
-        verify_requested_format(output_format, ext, data=data)
-        if ext == "svg":
-            data = sanitize_svg(data)
 
         out_path = timestamped_output_path(
             out_dir, prefix, Path.exists, ext, frame=frame, timestamp=timestamp
@@ -1418,6 +1508,120 @@ def cmd_generate(flags, env=None, stdin=None):
             prompt_path.unlink(missing_ok=True)
 
 
+def cmd_batch_generate(flags, env=None, stdin=None):
+    """Validate a multi-frame JSON batch up front and generate frames concurrently."""
+    if STYLE_CONFIG is None:
+        raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
+    env = env if env is not None else os.environ
+
+    allowed_flags = {
+        "input-file",
+        "output-format",
+        "provider",
+        "model",
+        "variant",
+        "device",
+        "size",
+        "output",
+        "prefix",
+        "timestamp",
+        "quality",
+        "max-workers",
+        "delete-input-file",
+    }
+    _validate_allowed_flags(flags, allowed_flags)
+
+    input_file = _require_str_flag(flags, "input-file")
+    delete_input_file = bool(flags.get("delete-input-file"))
+    input_path = Path(input_file) if input_file != "-" else None
+
+    try:
+        raw_text = _read_prompt_input(input_file, stdin=stdin)
+
+        output_format = _optional_str_flag(flags, "output-format") or "png"
+        mode = format_to_mode(output_format)
+        variant = _optional_str_flag(flags, "variant")
+        frames = _parse_batch_frames(raw_text, STYLE_CONFIG, variant=variant)
+
+        requested_provider = _optional_str_flag(flags, "provider")
+        provider = resolve_provider(requested_provider, mode, env)
+        requested_model = _optional_str_flag(flags, "model")
+        model = resolve_model(mode, provider, requested=requested_model, env=env)
+
+        device = resolve_device(_optional_str_flag(flags, "device"), STYLE_CONFIG)
+        size = resolve_size(_optional_str_flag(flags, "size"), STYLE_CONFIG, device=device)
+        quality = _optional_str_flag(flags, "quality") or "high"
+        if quality not in QUALITY_MAP_OPENAI:
+            choices = ", ".join(QUALITY_MAP_OPENAI)
+            raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
+
+        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp")) or datetime.now().strftime(
+            TIMESTAMP_FORMAT
+        )
+        skill_root = Path(__file__).resolve().parent.parent
+        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
+        prefix = sanitize_prefix(
+            _optional_str_flag(flags, "prefix") or STYLE_CONFIG.get("prefix", "visualkan")
+        )
+        max_workers = _resolve_max_workers(flags.get("max-workers"), len(frames))
+
+        sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
+        cfg = get_models_config()
+        print(
+            f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, "
+            f"{sizing}, batch {len(frames)} frames, {max_workers} workers)",
+            file=sys.stderr,
+        )
+
+        write_lock = threading.Lock()
+
+        def _run_one(item):
+            try:
+                data, ext = _fetch_and_prepare_image(
+                    provider, model, item["prompt"], size, output_format, env, cfg, quality=quality
+                )
+                with write_lock:
+                    out_path = timestamped_output_path(
+                        out_dir, prefix, Path.exists, ext, frame=item["frame"], timestamp=timestamp
+                    )
+                    _write_exclusive_bytes(out_path, data)
+                return {
+                    "frame": item["frame"],
+                    "status": "ok",
+                    "path": out_path.resolve().as_posix(),
+                }
+            except UserError as err:
+                return {
+                    "frame": item["frame"],
+                    "status": "error",
+                    "error": str(err),
+                }
+
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item) for item in frames]
+            results = [future.result() for future in futures]
+
+        for res in results:
+            if res["status"] == "ok":
+                print(res["path"])
+
+        errors = [res for res in results if res["status"] == "error"]
+        if errors:
+            ok_count = len(results) - len(errors)
+            failed_lines = "\n".join(
+                f"  - Frame {res['frame']}: {res['error']}" for res in errors
+            )
+            raise UserError(
+                f"Batch generation had failures ({ok_count}/{len(results)} succeeded; "
+                f"--timestamp {timestamp}):\n{failed_lines}\n"
+                f"Saved frames remain on disk; retry only the failed frame(s) with --timestamp {timestamp}."
+            )
+    finally:
+        if delete_input_file and input_path is not None and input_path.is_file():
+            input_path.unlink(missing_ok=True)
+
+
 RUNTIME_USAGE = """visualkan runtime
 
   python3 <this file> status [--mode standard|vector|gif|vector-gif]
@@ -1426,6 +1630,7 @@ RUNTIME_USAGE = """visualkan runtime
   python3 <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file]
   python3 <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file]
   python3 <this file> generate --prompt-file PATH|- [--timestamp YYYYMMDD_HHMMSS] [options]
+  python3 <this file> batch-generate --input-file PATH|- [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
 """
 
 
@@ -1444,6 +1649,8 @@ def main(argv):
         cmd_write_brief(flags)
     elif command == "generate":
         cmd_generate(flags)
+    elif command == "batch-generate":
+        cmd_batch_generate(flags)
     elif command in (None, "help"):
         print(RUNTIME_USAGE)
     else:

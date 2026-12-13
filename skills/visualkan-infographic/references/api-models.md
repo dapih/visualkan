@@ -75,5 +75,6 @@ export VISUALKAN_VECTOR_GIF_MODEL="<model-id>"
 - `--prompt-file -` to read the prompt from stdin
 - `--delete-prompt-file` to delete a temporary prompt file automatically after reading
 - `validate-prompt` subcommand (for example `validate-prompt --prompt-file -`) to verify word count, required headers, and bracket leaks before generating
+- `batch-generate` subcommand (for example `batch-generate --input-file - --output "<output-dir>" --timestamp "<YYYYMMDD_HHMMSS>"`) with JSON `{"frames": [...]}` and optional `--max-workers N`, `--timestamp YYYYMMDD_HHMMSS`, and `--delete-input-file` to pre-validate and run `multi-frame` API calls concurrently
 - `sanitize-svg` subcommand (for example `sanitize-svg --input-file - --output "<output-dir>" --prefix "<prefix>"`) to sanitize and write standalone SVG XML safely with exclusive-create guards
 - `write-brief` subcommand (for example `write-brief --input-file - --output "<output-dir>" --prefix "<prefix>" --timestamp "<YYYYMMDD_HHMMSS>"`) to write an opt-in companion Markdown brief safely with basename-only file sanitization and exclusive-create guards
