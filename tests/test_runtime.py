@@ -667,3 +667,148 @@ def test_subcommands_validate_prompt_and_sanitize_svg(tmp_path, monkeypatch, cap
     runtime.main(["sanitize-svg", input_flag, str(svg_file), "--output", str(out_dir)])
     saved_from_file = Path(capsys.readouterr().out.strip().splitlines()[-1])
     assert saved_from_file.is_file() and saved_from_file != saved_stdin
+
+
+def test_validate_timestamp_and_shared_run_timestamp_across_frames(tmp_path, monkeypatch, capsys):
+    assert runtime.validate_timestamp(None) is None
+    assert runtime.validate_timestamp("20261213_161823") == "20261213_161823"
+    for bad in ("", "2026-12-13", "20261213_16182", "../evil", "20261213_161823_extra"):
+        with pytest.raises(runtime.UserError, match="Invalid --timestamp"):
+            runtime.validate_timestamp(bad)
+
+    fixed_path = runtime.timestamped_output_path(
+        tmp_path, "whiteboard", lambda p: False, "png", frame="2of3", timestamp="20261213_161823"
+    )
+    assert fixed_path == tmp_path / "whiteboard_20261213_161823_f2of3.png"
+
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+    monkeypatch.setattr(
+        runtime,
+        "post_json",
+        lambda url, body, headers=None, timeout=None: {"data": [{"b64_json": png_b64}]},
+    )
+
+    out_dir = tmp_path / "frames"
+    for frame_tag in ("1of3", "2of3"):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(valid_prompt))
+        runtime.cmd_generate(
+            {
+                "prompt-file": "-",
+                "output": str(out_dir),
+                "provider": "openai",
+                "frame": frame_tag,
+                "timestamp": "20261213_161823",
+            },
+            env={"OPENAI_API_KEY": "oa-k"},
+        )
+        saved = Path(capsys.readouterr().out.strip().splitlines()[-1])
+        assert saved.name == f"whiteboard_20261213_161823_f{frame_tag}.png"
+
+
+def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    out_dir = tmp_path / "out"
+
+    # 1. Stdin multi-frame brief with path stripping and unknown fallback defaults
+    payload = {
+        "created_at": "2026-12-13T16:18:23+07:00",
+        "route": "Auto Mode",
+        "provider": "none",
+        "outputs": [
+            str(out_dir / "whiteboard_20261213_161823_f1of2.png"),
+            "C:\\secret\\dir\\whiteboard_20261213_161823_f2of2.png",
+        ],
+        "context": {
+            "user_prompt": "/visualkan-whiteboard Explain DNS",
+            "files": [
+                "/home/user/repo/docs/api-spec.md",
+                "C:\\Users\\demo\\project\\src\\auth.py",
+                "docs/api-spec.md",
+            ],
+        },
+        "parameters": {"format": "png", "frames": "2 progressive-build"},
+        "spec": "Core concept: DNS lookup steps.",
+        "final_prompts": ["Frame 1 prompt body.", "Frame 2 prompt body."],
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    runtime.main(
+        [
+            "write-brief",
+            "--input-file",
+            "-",
+            "--output",
+            str(out_dir),
+            "--timestamp",
+            "20261213_161823",
+        ]
+    )
+    brief_path = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert brief_path.name == "whiteboard_20261213_161823.md"
+    brief_text = brief_path.read_text(encoding="utf-8")
+    assert "| Agent harness | unknown |" in brief_text
+    assert "| LLM model | `unknown` |" in brief_text
+    assert "| Image model | `unknown` |" in brief_text
+    assert "- [`whiteboard_20261213_161823_f1of2.png`](whiteboard_20261213_161823_f1of2.png)" in brief_text
+    assert "- [`whiteboard_20261213_161823_f2of2.png`](whiteboard_20261213_161823_f2of2.png)" in brief_text
+    assert "- `api-spec.md`" in brief_text
+    assert "- `auth.py`" in brief_text
+    assert "/home/user/repo" not in brief_text
+    assert "C:\\Users\\demo" not in brief_text
+    assert "### Frame 1 of 2" in brief_text
+    assert "### Frame 2 of 2" in brief_text
+
+    # 2. Same timestamp suffixes _2.md rather than overwriting, and --delete-input-file cleans up
+    brief_json = tmp_path / "brief.json"
+    single_payload = {
+        "agent_harness": "Antigravity",
+        "llm_model": "Gemini",
+        "route": "API Mode",
+        "provider": "openai",
+        "image_model": "gpt-image-2.6-sunburst",
+        "outputs": ["whiteboard_20261213_161823.png"],
+        "context": {"user_prompt": "Explain DNS", "files": []},
+        "parameters": {"format": "png"},
+        "spec": "Core concept: DNS.",
+        "final_prompt": "Single frame prompt body.",
+    }
+    brief_json.write_text(json.dumps(single_payload), encoding="utf-8")
+    runtime.main(
+        [
+            "write-brief",
+            "--input-file",
+            str(brief_json),
+            "--output",
+            str(out_dir),
+            "--timestamp",
+            "20261213_161823",
+            "--delete-input-file",
+        ]
+    )
+    second_brief = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert second_brief.name == "whiteboard_20261213_161823_2.md"
+    assert not brief_json.exists()
+    second_text = second_brief.read_text(encoding="utf-8")
+    assert "| Agent harness | Antigravity |" in second_text
+    assert "## Final image prompt" in second_text
+
+    # 3. Invalid JSON and traversal rejected
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(runtime.UserError, match="not valid JSON"):
+        runtime.main(["write-brief", "--input-file", str(bad_json), "--output", str(out_dir)])
+    good_json = tmp_path / "good.json"
+    good_json.write_text(json.dumps(single_payload), encoding="utf-8")
+    with pytest.raises(runtime.UserError, match="traversal"):
+        runtime.main(
+            [
+                "write-brief",
+                "--input-file",
+                str(good_json),
+                "--output",
+                str(out_dir / ".." / "escape"),
+            ]
+        )

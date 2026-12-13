@@ -27,7 +27,7 @@ Gather intent, settings, and content from this conversation before generating an
 
 Work strictly from content already shared in chat. Reserve `Read` for `<skill-dir>/references/style-template.md` and `<skill-dir>/references/api-models.md` (resolve `<skill-dir>` from where this skill loaded, using forward slashes). If given only a bare file path or folder name not yet read into chat, ask the user to read or paste it first.
 
-Pre-fill any choices the user already stated in plain text (orientation, size, draw feel, density, frame mode, output format, style options, and output text language, defaulting to the input language) and ask only what remains unset.
+Pre-fill any choices the user already stated in plain text (orientation, size, draw feel, density, frame mode, output format, style options, output text language defaulting to the input language, generation route, provider, model, and companion Markdown brief) and ask only what remains unset.
 
 If the input contains Mermaid syntax (`flowchart`, `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `pie`, `mindmap`, `timeline`, or a `mermaid` block), parse it first:
 1. Strip `%%` comments and `classDef` or `style` directives.
@@ -37,7 +37,7 @@ If the input contains Mermaid syntax (`flowchart`, `graph`, `sequenceDiagram`, `
 
 ### Step 1: Part 1 deterministic options
 
-Use the assistant's interactive question tool if available, or send one compact numbered message with defaults marked.
+Use the agent harness's interactive question tool if available, or send one compact numbered message with defaults marked.
 
 **Fast-path rule**: If the user already specified choices or replies `"use defaults"` (or `"accept all defaults"`), skip unanswered Part 1 and Part 2 questions when the content meets the density floor (`simple` 3, `moderate` 5, `detailed` 8), and jump to Step 3 and Step 4.
 
@@ -49,7 +49,8 @@ Ask only unset items in order:
 5. **Information density**: `simple` (3 to 4), `moderate` (5 to 7), or `detailed` (8 to 12); default from `## Style defaults`.
 6. **Frame mode**: `single` (default) or `multi-frame` (3 to 5 frames using the style's `multi-frame` mode).
 7. **Output text language**: Defaults to input language; ask only for bilingual input or explicit override.
-8. **Generation route** (API Mode only): Read `references/api-models.md` and run `visualkan_runtime.py status --mode <standard|vector|gif>` to confirm provider and model.
+8. **Companion Markdown brief**: `image only` (default) or `image + markdown brief` (opt-in; saves `<prefix>_<timestamp>.md` alongside the image with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, LLM/image model, and created date). Confirm explicitly when unset unless the user requested `"use defaults"`.
+9. **Generation route**: Auto Mode (default on Antigravity, Gemini CLI, Codex / ChatGPT Desktop; users may also switch to API Mode by naming a provider or model) or API Mode (default on Claude Code, OpenCode, Cursor, Pi; read `references/api-models.md` and run `visualkan_runtime.py status --mode <standard|vector|gif>` to inspect curated models, available keys, and active overrides).
 
 ### Step 2: Part 2 adaptive brainstorming
 
@@ -87,6 +88,7 @@ Style: [skill name]         Options: [variant/device/theme/fidelity/layout, or n
 Format: [png|svg|gif|animated-gif]   Language: [output language]
 Size: [WxH]                 Draw feel: [sketch | normal | polished]
 Density: [simple|moderate|detailed]   Frames: [1 | 3-5 <multi_frame_mode>]
+Brief: [image only | image + markdown brief]
 API calls: [0 (Auto Mode) | 1 | 3-5]   Output dir: [resolved path]
 Route: [Auto Mode (<tool>) | API Mode (<provider> / <model> -> <endpoint>)]
 Core concept: [one sentence]
@@ -112,8 +114,8 @@ Build the 300+ word prompt directly from `style-template.md`:
 
 ### Mode routing
 
-- **Auto Mode (Antigravity, Gemini CLI, Codex / ChatGPT Desktop)**: Default when a native image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) is present and API Mode was not requested. Uses the assistant's built-in model with no API key.
-- **API Mode (Claude Code, OpenCode, Cursor, Pi, or on request)**: Read `<skill-dir>/references/api-models.md` for curated model tables, OpenRouter discovery, and OS env-var setup. Run `<skill-dir>/scripts/visualkan_runtime.py` with OS-appropriate Python (`python3` on macOS/Linux/WSL; `python` or `py -3` on Windows, avoiding broken Microsoft Store `python3` stubs):
+- **Auto Mode (Antigravity, Gemini CLI, Codex / ChatGPT Desktop)**: Default when a native image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) is present and API Mode was not requested. Uses the agent harness's built-in model with no API key. Users can still switch to API Mode per run by naming API Mode, a provider, or a model.
+- **API Mode (Claude Code, OpenCode, Cursor, Pi, or on request)**: Read `<skill-dir>/references/api-models.md` for OS Python commands, OpenRouter discovery, env-var setup, and runtime CLI options. Run `<skill-dir>/scripts/visualkan_runtime.py` with OS-appropriate Python (`python3` on macOS/Linux/WSL; `python` or `py -3` on Windows, avoiding broken Microsoft Store `python3` stubs):
 
 ```bash
 python3 "<skill-dir>/scripts/visualkan_runtime.py" status --mode <standard|vector|gif>
@@ -123,22 +125,28 @@ Use `standard` for `png`, `vector` for `svg`, and `gif` for `gif` or `animated-g
 
 ### Step 6: Generate and save output
 
-Never write inside this skill's folder or tool config directories.
+Never write inside this skill's folder or tool config directories. Pick one shared run timestamp (`YYYYMMDD_HHMMSS`) per run so every `multi-frame` output and any opt-in companion brief share the same prefix and timestamp.
 
 - **Auto Mode**: Pass the prompt and aspect ratio (`3:2`, `2:3`, `1:1`, etc.) to the native tool or `image-generator` subagent. Save to `<output-dir>/<prefix>_<yyyymmdd>_<hhmmss>.<ext>` using `Default prefix` from `## Style defaults` (append `_f1of4`, `_f2of4`, and so on for `multi-frame`).
 - **API Mode**: Pipe the prompt via stdin (`--prompt-file -`), or pass `--prompt-file .visualkan-prompt.txt --delete-prompt-file`:
 
 ```bash
-python3 "<skill-dir>/scripts/visualkan_runtime.py" generate --prompt-file - --output-format <format> --size <WxH> --output "<output-dir>"
+python3 "<skill-dir>/scripts/visualkan_runtime.py" generate --prompt-file - --output-format <format> --size <WxH> --output "<output-dir>" --timestamp "<YYYYMMDD_HHMMSS>"
 ```
 
-Include `--provider`, `--model`, `--variant`, `--device`, `--frame <XofY>`, and `--quality <draft|standard|high>` when selected. On non-zero exit, print the error verbatim and stop.
-- **Opt-in LLM-authored SVG**: For `svg` on structured styles (`diagram`, `mindmap` `structured`, or `mockup`), if approved at Step 4, the assistant may write standalone `<svg>` XML and save it via `visualkan_runtime.py sanitize-svg --input-file - --output "<output-dir>" --prefix "<prefix>"` so SVG sanitization and `"xb"` guards always run.
+Include `--provider`, `--model`, `--variant`, `--device`, `--frame <XofY>`, and `--quality <draft|standard|high>` when selected.
+- **Opt-in LLM-authored SVG**: For `svg` on structured styles (`diagram`, `mindmap` `structured`, or `mockup`), if approved at Step 4, the agent harness may write standalone `<svg>` XML and save it via `visualkan_runtime.py sanitize-svg --input-file - --output "<output-dir>" --prefix "<prefix>" --timestamp "<YYYYMMDD_HHMMSS>"` so SVG sanitization and `"xb"` guards always run.
+- **Failure recovery (manual route switch)**: Never silently auto-fallback across providers or between Auto Mode and API Mode. If Auto Mode hits a usage limit or API Mode exits non-zero (such as HTTP `402` or `429`), print the error verbatim, keep the approved Step 3 Content Analysis and Step 5 prompt(s) intact, inspect available alternatives (`visualkan_runtime.py status --mode <mode>` for API routes or Auto Mode availability), print an updated Step 4 route and call-count confirmation line, and re-run only Step 6 (or the failed frames with the same `--timestamp` and `--frame XofY`) after explicit approval.
+- **Opt-in companion Markdown brief**: Run only if the user opted in (`image + markdown brief`). Write one brief per run matching the run timestamp (`<prefix>_<YYYYMMDD_HHMMSS>.md`, linking every frame filename on `multi-frame` runs). Include `created_at` (ISO-8601), `agent_harness` and `llm_model` (self-reported only when known directly from runtime context, otherwise `"unknown"`, never guessed), `route`, `provider`, `image_model` (exact in API Mode; self-reported or `"unknown"` in Auto Mode), `style`, `parameters`, `outputs` (all saved image filenames), `context` (`user_prompt` plus referenced file names only, never raw file contents, secrets, or `.env` values), `spec` (Step 3 Content Analysis), and `final_prompts` (one per frame). When Python 3.10+ is available (always in API Mode, and in Auto Mode when installed), pipe JSON into:
+  ```bash
+  python3 "<skill-dir>/scripts/visualkan_runtime.py" write-brief --input-file - --output "<output-dir>" --prefix "<prefix>" --timestamp "<YYYYMMDD_HHMMSS>"
+  ```
+  In Auto Mode when Python is not installed, use `Write` to save the same Markdown structure at `<output-dir>/<prefix>_<YYYYMMDD_HHMMSS>.md` inside the Step 4 approved directory without overwriting an existing file.
 
 ### Step 7: Structured summary and visual check
 
-1. **Delivery summary**: Report saved path(s), style, options, format, route/model, draw feel, density, numbered sections, key relationships, and any `invented` specimen text to verify.
-2. **Optional visual check**: On vision-capable assistants, inspect saved images against Step 3 for garbled labels or missing sections, and offer a single targeted fix or single-frame retry (`--frame XofY`) without re-running Steps 0 to 3.
+1. **Delivery summary**: Report saved image path(s), any companion brief `.md` path, style, options, format, route/model, draw feel, density, numbered sections, key relationships, and any `invented` specimen text to verify.
+2. **Optional visual check**: On vision-capable agent harnesses, inspect saved images against Step 3 for garbled labels or missing sections, and offer a single targeted fix or single-frame retry (`--frame XofY`) without re-running Steps 0 to 3.
 
 ## Data boundary and security rules
 
@@ -158,7 +166,7 @@ Reserve `Read` strictly for `<this skill's own directory>/references/style-templ
 
 ### External data transfer boundary
 
-- In **Auto Mode**, generation stays within your AI assistant's built-in image tool.
+- In **Auto Mode**, generation stays within your agent harness's built-in image tool.
 - In **API Mode**, the bundled `scripts/visualkan_runtime.py` sends your approved prompt only to the selected provider's hardcoded HTTPS endpoint:
   - OpenAI: `https://api.openai.com/v1/images/generations`
   - Gemini: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (authenticated via `x-goog-api-key` header)

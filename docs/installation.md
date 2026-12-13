@@ -1,12 +1,12 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
 
 # Installation and configuration
 
-Install Visualkan into your AI assistant (such as Claude Code, Antigravity, Codex, ChatGPT Desktop, Gemini CLI, Cursor, OpenCode, or Pi) and set up image generation. You can install all six style skills together or install a single standalone skill.
+Install Visualkan into your agent harness (such as Claude Code, Antigravity, Codex, ChatGPT Desktop, Gemini CLI, Cursor, OpenCode, or Pi) and set up image generation. You can install all six style skills together or install a single standalone skill.
 
-## Supported AI assistants
+## Supported agent harnesses
 
-| Assistant | Terminal install slug (`-a`) | Project skills folder | Global skills folder |
+| Agent harness | Terminal install slug (`-a`) | Project skills folder | Global skills folder |
 |---|---|---|---|
 | Claude Code | `claude-code` | `.claude/skills/` | `~/.claude/skills/` |
 | Antigravity | `antigravity` | `.agents/skills/` | `~/.gemini/config/skills/` |
@@ -19,9 +19,9 @@ Install Visualkan into your AI assistant (such as Claude Code, Antigravity, Code
 | Windsurf | `windsurf` | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
 | GitHub Copilot (VS Code) | `github-copilot` | `.github/skills/` | `~/.copilot/skills/` |
 
-## Method 1: Install from inside your AI assistant
+## Method 1: Install from inside your agent harness
 
-Follow the numbered steps for your assistant below.
+Follow the numbered steps for your agent harness below.
 
 ### Claude Code
 
@@ -71,9 +71,9 @@ Follow the numbered steps for your assistant below.
    /skills list
    ```
 
-### Cursor, OpenCode, and other assistants with terminal access
+### Cursor, OpenCode, and other agent harnesses with terminal access
 
-1. Open chat in your assistant.
+1. Open chat in your agent harness.
 2. Ask it to run the installer for all six skills:
    ```text
    Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
@@ -105,7 +105,7 @@ Install globally for all projects:
 npx skills add dapih/visualkan -g
 ```
 
-Target a specific assistant or pin a release tag:
+Target a specific agent harness or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
@@ -123,7 +123,7 @@ npx skills update
 Every folder inside `skills/` is completely self-contained.
 
 1. Download or clone `https://github.com/dapih/visualkan`.
-2. Copy any `skills/visualkan-<style>/` folder into your assistant's project or global skills directory from the table above.
+2. Copy any `skills/visualkan-<style>/` folder into your agent harness's project or global skills directory from the table above.
 3. Keep `SKILL.md`, `references/`, and `scripts/` together inside that copied folder.
 
 ## Image generation setup
@@ -132,7 +132,7 @@ Visualkan supports two modes for creating images.
 
 ### Auto Mode (no API key or Python needed)
 
-**Antigravity**, **Gemini CLI**, and **Codex / ChatGPT Desktop** include built-in image generation. Visualkan uses **Auto Mode** in those AI assistants by default.
+**Antigravity**, **Gemini CLI**, and **Codex / ChatGPT Desktop** include built-in image generation. Visualkan uses **Auto Mode** in those agent harnesses by default.
 
 - No API key is needed.
 - No Python installation is needed.
@@ -142,7 +142,7 @@ You can still switch to **API Mode** during the interview if you want a specific
 
 ### API Mode (OpenAI, Gemini, or OpenRouter)
 
-**Claude Code**, **OpenCode**, **Cursor**, and other assistants without a built-in image tool use **API Mode** automatically.
+**Claude Code**, **OpenCode**, **Cursor**, and other agent harnesses without a built-in image tool use **API Mode** automatically.
 
 #### Do you need Python?
 
@@ -151,7 +151,7 @@ You can still switch to **API Mode** during the interview if you want a specific
 - You **do** need Python 3.10 or later in **API Mode**, because the bundled helper script (`scripts/visualkan_runtime.py`) runs with Python's standard library (zero `pip install` packages required).
 
 > [!NOTE]
-> AI assistants (such as Antigravity, Codex, and Claude Code) do **not** automatically install Python on your computer when you install the assistant. Most macOS and Linux computers already include Python 3, while Windows users running API Mode may need to install it once.
+> Agent harnesses (such as Antigravity, Codex, and Claude Code) do **not** automatically install Python on your computer when you install the harness. Most macOS and Linux computers already include Python 3, while Windows users running API Mode may need to install it once.
 
 #### Step 1: Check Python 3.10 or later
 
@@ -185,7 +185,7 @@ An API key is a private password that identifies your account to an image provid
 
 #### Step 3: Store your API key as an environment variable
 
-Set your key in an environment variable so your assistant reads it locally without you pasting secrets into chat. Replace `OPENAI_API_KEY` and `"sk-..."` with your chosen variable (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) and real key.
+Set your key in an environment variable so your agent harness reads it locally without you pasting secrets into chat. Replace `OPENAI_API_KEY` and `"sk-..."` with your chosen variable (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) and real key.
 
 ##### Windows (PowerShell, current terminal window only)
 
@@ -208,7 +208,7 @@ set OPENAI_API_KEY=sk-...
 5. Paste your key in **Variable value**.
 6. Click **OK** on the **New User Variable** dialog.
 7. Click **OK** on the **Environment Variables** window.
-8. Close and reopen your terminal and AI assistant so they load the new variable.
+8. Close and reopen your terminal and agent harness so they load the new variable.
 
 ##### macOS (current terminal window only)
 
@@ -228,7 +228,7 @@ Modern macOS uses zsh by default (`~/.zshrc`). If you use bash, edit `~/.bash_pr
    ```bash
    source ~/.zshrc
    ```
-3. Reopen your AI assistant if it is already running.
+3. Reopen your agent harness if it is already running.
 
 ##### Linux (current terminal window only)
 
@@ -248,7 +248,7 @@ Edit `~/.bashrc` (or `~/.zshrc` if you use zsh):
    ```bash
    source ~/.bashrc
    ```
-3. Reopen your AI assistant if it is already running.
+3. Reopen your agent harness if it is already running.
 
 #### Step 4: Configure default provider and model overrides (optional)
 
@@ -284,7 +284,7 @@ $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
 5. Click **New** again under **User variables**.
 6. Set **Variable name** to `VISUALKAN_STANDARD_MODEL` and **Variable value** to `black-forest-labs/flux-3-1-image`, then click **OK**.
 7. Click **OK** to close the **Environment Variables** window.
-8. Close and reopen your terminal and AI assistant.
+8. Close and reopen your terminal and agent harness.
 
 **macOS (`~/.zshrc`):**
 
@@ -294,7 +294,7 @@ $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
    echo 'export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"' >> ~/.zshrc
    source ~/.zshrc
    ```
-2. Reopen your AI assistant if it is already running.
+2. Reopen your agent harness if it is already running.
 
 **Linux (`~/.bashrc`):**
 
@@ -304,7 +304,7 @@ $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
    echo 'export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"' >> ~/.bashrc
    source ~/.bashrc
    ```
-2. Reopen your AI assistant if it is already running.
+2. Reopen your agent harness if it is already running.
 
 ##### Example B: Vector and GIF (`svg`, `gif`, `animated-gif`) defaults (OpenRouter + Nano Banana 3)
 
@@ -326,7 +326,7 @@ $env:VISUALKAN_VECTOR_GIF_MODEL = "google/gemini-nano-banana-3"
 5. Click **New** again under **User variables**.
 6. Set **Variable name** to `VISUALKAN_VECTOR_GIF_MODEL` and **Variable value** to `google/gemini-nano-banana-3`, then click **OK**.
 7. Click **OK** to close the **Environment Variables** window.
-8. Close and reopen your terminal and AI assistant.
+8. Close and reopen your terminal and agent harness.
 
 **macOS (`~/.zshrc`):**
 

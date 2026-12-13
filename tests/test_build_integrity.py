@@ -157,6 +157,7 @@ def test_public_docs_do_not_link_to_private_developer_files():
         ROOT / "docs" / "installation.md",
         ROOT / "docs" / "quick-start.md",
         ROOT / "docs" / "user-guide.md",
+        ROOT / "docs" / "parameters.md",
         ROOT / "docs" / "troubleshooting.md",
         ROOT / "docs" / "faq.md",
     ]
@@ -262,11 +263,24 @@ def test_models_json_matches_docs_and_generated_api_models():
         assert model_id in user_guide_text, f"docs/user-guide.md missing model ID {model_id}"
 
     for name in EXPECTED_SKILLS:
-        api_models_path = ROOT / "skills" / name / "references" / "api-models.md"
-        api_models_text = api_models_path.read_text(encoding="utf-8")
+        skill_dir = ROOT / "skills" / name
+        runtime_text = (skill_dir / "scripts" / "visualkan_runtime.py").read_text(encoding="utf-8")
         for model_id in sorted(all_model_ids):
-            assert model_id in api_models_text, (
-                f"{api_models_path.relative_to(ROOT)} missing model ID {model_id}"
+            assert model_id in runtime_text, (
+                f"skills/{name}/scripts/visualkan_runtime.py missing model ID {model_id}"
+            )
+
+        api_models_path = skill_dir / "references" / "api-models.md"
+        api_models_text = api_models_path.read_text(encoding="utf-8")
+        assert "| Provider | API Key Env | Model ID |" not in api_models_text
+        for required_token in (
+            "status --mode",
+            "write-brief",
+            "--timestamp",
+            "<openai|gemini|openrouter>",
+        ):
+            assert required_token in api_models_text, (
+                f"{api_models_path.relative_to(ROOT)} missing {required_token}"
             )
 
 

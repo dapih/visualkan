@@ -1,4 +1,4 @@
-[Home](../README.md) · **Quick Start** · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · **Quick Start** · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
 
 # Quick start
 
@@ -17,16 +17,16 @@ npx skills add dapih/visualkan -s visualkan-whiteboard
 ```
 Note: Download and install [`nodejs`](https://nodejs.org/en/download) if `npx` command was not found or not recognized on your operating system, then try again.
 
-If you prefer installing from inside your assistant (e.g., Claude Code, Codex, or Antigravity) or installing all six skills at once, see [Installation and configuration](installation.md).
+If you prefer installing from inside your agent harness (e.g., Claude Code, Codex, or Antigravity) or installing all six skills at once, see [Installation and configuration](installation.md).
 
 ## 2. Check your generation mode
 
-- If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, you are ready. Auto Mode uses your assistant's built-in image generator with no API key.
-- If you use **Claude Code**, **OpenCode**, **Cursor**, or another assistant, set one API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) as an environment variable before starting your assistant. See [Installation and configuration](installation.md#image-generation-setup).
+- If you use **Antigravity**, **Gemini CLI**, or **Codex / ChatGPT Desktop**, you are ready. Auto Mode uses your agent harness's built-in image generator with no API key.
+- If you use **Claude Code**, **OpenCode**, **Cursor**, or another agent harness, set one API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) as an environment variable before starting your agent harness. See [Installation and configuration](installation.md#image-generation-setup).
 
 ## 3. Start the skill
 
-In your AI assistant chat, type:
+In your agent harness chat, type:
 
 ```text
 /visualkan-whiteboard Explain how DNS resolution works
@@ -38,7 +38,7 @@ The skill runs a short interview before building the prompt or generating anythi
 
 ### Part 1: Deterministic options
 
-Your assistant asks you to confirm core settings, with defaults marked:
+Your agent harness asks you to confirm core settings, with defaults marked:
 
 ```text
 1. Output format: png (default), svg, gif, animated-gif
@@ -53,7 +53,7 @@ Reply `Use defaults` to jump straight to Content Analysis if your topic already 
 
 ### Part 2: Adaptive brainstorming
 
-Next, your assistant asks 1 to 3 targeted questions about your audience and content, each with a recommended option. For DNS resolution, it might ask:
+Next, your agent harness asks 1 to 3 targeted questions about your audience and content, each with a recommended option. For DNS resolution, it might ask:
 
 ```text
 1. Who is the main reader?
@@ -62,11 +62,11 @@ Next, your assistant asks 1 to 3 targeted questions about your audience and cont
    Recommended: Yes, 6 sequential steps.
 ```
 
-Reply `Accept recommendations` or adjust the scope in plain English.
+Reply `Accept recommendations` or adjust the scope in plain language.
 
 ## 5. Review and approve the confirmation plan (Step 4)
 
-Your assistant reads `references/style-template.md`, writes a 7-field Content Analysis, and shows a confirmation block **before** constructing the 300+ word image prompt or spending any API credits:
+Your agent harness reads `references/style-template.md`, writes a 7-field Content Analysis, and shows a confirmation block **before** constructing the 300+ word image prompt or spending any API credits:
 
 ```text
 Style: visualkan-whiteboard     Options: none
@@ -83,7 +83,7 @@ Reply `Confirm` (or ask to change a section title or model first).
 
 ## 6. Inspect your saved image and run visual check
 
-After you approve, your assistant builds and validates the prompt, saves the finished image inside your project folder, prints a structured summary, and (on vision-capable assistants) checks the rendered image for label accuracy so you can tweak one detail or frame if needed:
+After you approve, your agent harness builds and validates the prompt, saves the finished image inside your project folder, prints a structured summary, and (on vision-capable agent harnesses) checks the rendered image for label accuracy so you can tweak one detail or frame if needed:
 
 ```text
 visualkan-output/whiteboard_20261212_011530.png
@@ -93,5 +93,5 @@ Open that file to inspect your whiteboard illustration.
 
 ## Next steps
 
-- Try visualizing an existing Markdown document or codebase by asking your assistant to read the file first, then running `/visualkan-diagram` or `/visualkan-infographic`.
-- Read the [User guide](user-guide.md) to explore all six styles, `theme`/`fidelity`/`layout`/`language` options, SVG/GIF output, style-aware `multi-frame` modes, and OpenRouter model discovery.
+- Try visualizing an existing Markdown document or codebase by asking your agent harness to read the file first, then running `/visualkan-diagram` or `/visualkan-infographic`.
+- Read the [User guide](user-guide.md) and [Parameters reference](parameters.md) to explore all six styles, `theme`, `fidelity`, `layout`, and output language options, SVG/GIF output, style-aware `multi-frame` modes, and OpenRouter model discovery.

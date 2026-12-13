@@ -87,58 +87,18 @@ def build_style_defaults_markdown(style_config):
     return "\n".join(lines)
 
 
-def _format_mode_models_table(models_config, mode_entry):
-    """Render a markdown table of curated models for one output mode."""
-    lines = [
-        "| Provider | API Key Env | Model ID | Label | Default |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    providers = models_config["providers"]
-    for provider_key in models_config["providers_order"]:
-        provider_info = providers[provider_key]
-        provider_entry = mode_entry.get(provider_key)
-        if not provider_entry:
-            continue
-        default_id = provider_entry.get("default", "")
-        for item in provider_entry.get("models", []):
-            is_default = "yes" if item["id"] == default_id else ""
-            lines.append(
-                f"| {provider_info['label']} (`{provider_key}`) "
-                f"| `{provider_info['env']}` "
-                f"| `{item['id']}` "
-                f"| {item['label']} "
-                f"| {is_default} |"
-            )
-    return "\n".join(lines)
-
-
 def build_api_models_markdown(models_config):
-    """Build references/api-models.md from src/shared/models.json."""
-    modes = models_config["modes"]
-    standard_mode = modes["standard"]
-    vector_mode = modes.get("vector") or modes.get("vector-gif")
-    gif_mode = modes.get("gif") or modes.get("vector-gif")
+    """Build slim references/api-models.md setup and CLI guide from src/shared/models.json."""
+    providers_order = models_config["providers_order"]
+    provider_list = ", ".join(f"`{name}`" for name in providers_order)
+    provider_placeholder = f"<{'|'.join(providers_order)}>"
 
     lines = [
-        "# API Mode Models and Setup",
+        "# API Mode Setup and Runtime Guide",
         "",
-        "Curated providers, models, OpenRouter discovery, and read-only environment variable setup for API Mode.",
+        "Curated providers, models, and active defaults live directly inside `scripts/visualkan_runtime.py`. Run `status --mode <standard|vector|gif>` below to inspect available keys, active overrides, and permitted models for your chosen output format (`standard` for `png`, `vector` for `svg`, `gif` for `gif` and `animated-gif`).",
         "",
-        "## Standard (`png`) models",
-        "",
-        _format_mode_models_table(models_config, standard_mode),
-        "",
-        "## Static Vector (`svg`) models",
-        "",
-        _format_mode_models_table(models_config, vector_mode),
-        "",
-        "Static Vector (`svg`) uses the curated list above only; OpenRouter dynamic discovery is disabled for vector output.",
-        "",
-        "## GIF and Animated GIF (`gif`, `animated-gif`) models",
-        "",
-        _format_mode_models_table(models_config, gif_mode),
-        "",
-        "GIF and Animated GIF (`gif`, `animated-gif`) use the curated list above only; OpenRouter dynamic discovery is disabled for GIF output.",
+        "OpenRouter dynamic model discovery is enabled for `standard` (`png`) runs only and is disabled for `vector` and `gif` outputs.",
         "",
         "## OS-aware Python commands and status check",
         "",
@@ -162,17 +122,17 @@ def build_api_models_markdown(models_config):
         "",
         "## Read-only environment variable setup",
         "",
-        "User defaults are read-only environment variables configured manually outside the skill (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` for `png`; `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` for `svg`, `gif`, and `animated-gif`):",
+        f"User defaults are read-only environment variables configured manually outside the skill (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` for `png`; `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` for `svg`, `gif`, and `animated-gif`). Valid provider values are {provider_list}:",
         "",
         "### Windows PowerShell",
         "",
         "```powershell",
         "# Standard (png)",
-        "$env:VISUALKAN_STANDARD_PROVIDER = \"<provider>\"",
+        f"$env:VISUALKAN_STANDARD_PROVIDER = \"{provider_placeholder}\"",
         "$env:VISUALKAN_STANDARD_MODEL = \"<model-id>\"",
         "",
         "# Vector / GIF (svg, gif, animated-gif)",
-        "$env:VISUALKAN_VECTOR_GIF_PROVIDER = \"<provider>\"",
+        f"$env:VISUALKAN_VECTOR_GIF_PROVIDER = \"{provider_placeholder}\"",
         "$env:VISUALKAN_VECTOR_GIF_MODEL = \"<model-id>\"",
         "```",
         "",
@@ -182,11 +142,11 @@ def build_api_models_markdown(models_config):
         "",
         "```zsh",
         "# Standard (png)",
-        "export VISUALKAN_STANDARD_PROVIDER=\"<provider>\"",
+        f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
         "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
         "",
         "# Vector / GIF (svg, gif, animated-gif)",
-        "export VISUALKAN_VECTOR_GIF_PROVIDER=\"<provider>\"",
+        f"export VISUALKAN_VECTOR_GIF_PROVIDER=\"{provider_placeholder}\"",
         "export VISUALKAN_VECTOR_GIF_MODEL=\"<model-id>\"",
         "```",
         "",
@@ -194,11 +154,11 @@ def build_api_models_markdown(models_config):
         "",
         "```bash",
         "# Standard (png)",
-        "export VISUALKAN_STANDARD_PROVIDER=\"<provider>\"",
+        f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
         "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
         "",
         "# Vector / GIF (svg, gif, animated-gif)",
-        "export VISUALKAN_VECTOR_GIF_PROVIDER=\"<provider>\"",
+        f"export VISUALKAN_VECTOR_GIF_PROVIDER=\"{provider_placeholder}\"",
         "export VISUALKAN_VECTOR_GIF_MODEL=\"<model-id>\"",
         "```",
         "",
@@ -207,10 +167,12 @@ def build_api_models_markdown(models_config):
         "`scripts/visualkan_runtime.py` supports:",
         "- `--quality draft|standard|high` for OpenAI image generation",
         "- `--frame XofY` for `multi-frame` output filenames (for example `_f1of4`)",
+        "- `--timestamp YYYYMMDD_HHMMSS` to keep multi-frame images and an opt-in companion Markdown brief under one shared run timestamp",
         "- `--prompt-file -` to read the prompt from stdin",
         "- `--delete-prompt-file` to delete a temporary prompt file automatically after reading",
         "- `validate-prompt` subcommand (for example `validate-prompt --prompt-file -`) to verify word count, required headers, and bracket leaks before generating",
         "- `sanitize-svg` subcommand (for example `sanitize-svg --input-file - --output \"<output-dir>\" --prefix \"<prefix>\"`) to sanitize and write standalone SVG XML safely with exclusive-create guards",
+        "- `write-brief` subcommand (for example `write-brief --input-file - --output \"<output-dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) to write an opt-in companion Markdown brief safely with basename-only file sanitization and exclusive-create guards",
         "",
     ]
     return "\n".join(lines)

@@ -1,0 +1,155 @@
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · **Parameters** · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+
+# Parameters reference
+
+Every Visualkan skill shares a core set of parameters and adds style-specific options where the layout needs them.
+
+## How to set parameters
+
+You do not need to memorize any flags. Start with a plain topic, and the skill guides you through each unset option in Part 1 of the interview. To skip questions, include choices in plain language or `option=value` shorthand inside your initial prompt. Legacy CLI flags (`--style`, `--draw-level`, `--complexity`) were retired in `v0.1.0`.
+
+Plain language:
+
+```text
+/visualkan-mockup Hi-fi dark desktop admin dashboard in 3 frames
+```
+
+Shorthand:
+
+```text
+/visualkan-mockup device=desktop, fidelity=hi-fi, theme=dark, frames=3 Admin dashboard
+```
+
+## Shared parameters (all six skills)
+
+| Parameter | Values and default | What it controls | Prompt examples |
+|---|---|---|---|
+| Output format | `png` (default), `svg`, `gif`, `animated-gif` | Saved file type and generation mode (`standard`, `vector`, or `gif`) | `as svg` or `format=svg` |
+| Size and orientation | Style or device default, `landscape` (`1536x1024`), `portrait` (`1024x1536`), `square` (`1024x1024`), or custom `WxH` (`256` to `4096`) | Image aspect ratio and pixel dimensions | `portrait` or `size=1024x1536` |
+| Draw feel | `sketch`, `normal` (default), `polished` | Line character, finish level, and texture | `rough sketch` or `draw_feel=polished` |
+| Information density | `simple` (3 to 4 sections), `moderate` (5 to 7 sections; default except presentation), `detailed` (8 to 12 sections) | Number of content sections and detail depth | `detailed` or `density=simple` |
+| Frame mode | `single` (default), `multi-frame` (3 to 5 frames; mode depends on style) | Single image or a 3 to 5 frame visual series | `in 4 frames` or `frames=multi-frame` |
+| Output language | Any language (defaults to your input language) | Text language for labels inside the image (interview step, not a CLI flag) | `with English labels` or `language=Japanese` |
+| Companion Markdown brief | `image only` (default), `image + markdown brief` | Saves a sibling `<prefix>_<timestamp>.md` brief with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, and models | `save markdown brief` or `brief=yes` |
+| Generation route and quality | Auto Mode (default on supported agent harnesses; switchable per run) or API Mode (`openai`, `gemini`, or `openrouter` plus model ID); OpenAI adds `draft` or `high` quality | Which image backend runs and OpenAI iteration quality | `use API Mode with OpenAI gpt-image-2.6-sunburst` or `provider=openai, quality=draft` |
+
+## Style-specific parameters and examples
+
+### `visualkan-whiteboard`
+
+- **Defaults**: `1536x1024` (landscape), `moderate` density, `progressive-build` multi-frame mode.
+- **Style-specific parameters**: None. Whiteboard uses only the shared parameters above.
+
+Plain language:
+
+```text
+/visualkan-whiteboard Explain how DNS works as a sketch portrait whiteboard in 3 frames
+```
+
+Shorthand:
+
+```text
+/visualkan-whiteboard orientation=portrait, draw_feel=sketch, frames=3 Explain how DNS works
+```
+
+### `visualkan-infographic`
+
+- **Defaults**: `1024x1536` (portrait), `moderate` density, `progressive-build` multi-frame mode.
+
+| Parameter | Values | Default | What it controls |
+|---|---|---|---|
+| `layout` | `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `numbered-steps` | Overall editorial structure for sections and flow |
+
+Plain language:
+
+```text
+/visualkan-infographic Compare SQL and NoSQL side by side in polished detail
+```
+
+Shorthand:
+
+```text
+/visualkan-infographic layout=comparison, draw_feel=polished, density=moderate Compare SQL and NoSQL
+```
+
+### `visualkan-presentation`
+
+- **Defaults**: `1536x1024` (landscape), `simple` density (3 to 4 takeaways), `slide-deck` multi-frame mode.
+
+| Parameter | Values | Default | What it controls |
+|---|---|---|---|
+| `theme` | `auto`, `dark`, `light` | `auto` | Slide background tone and foreground contrast |
+
+Plain language:
+
+```text
+/visualkan-presentation Summarize our Q3 launch on a dark keynote slide with 3 takeaways
+```
+
+Shorthand:
+
+```text
+/visualkan-presentation theme=dark, density=simple, frames=slide-deck Q3 launch summary
+```
+
+### `visualkan-diagram`
+
+- **Defaults**: `1024x1024` (square; Mermaid `LR`, `RL`, or 4+ sequence actors auto-select `1536x1024`, and tall `TD` or `TB` flows auto-select `1024x1536`), `moderate` density, `progressive-build` multi-frame mode.
+
+| Parameter | Values | Default | What it controls |
+|---|---|---|---|
+| `theme` | `light`, `dark` | `light` | Diagram background and contrast palette |
+
+Plain language:
+
+```text
+/visualkan-diagram Draw a dark-mode polished OAuth2 login flow as an SVG
+```
+
+Shorthand:
+
+```text
+/visualkan-diagram theme=dark, draw_feel=polished, format=svg OAuth2 login flow
+```
+
+### `visualkan-mindmap`
+
+- **Defaults**: `1536x1024` (landscape), `moderate` density, `progressive-build` multi-frame mode.
+
+| Parameter | Values | Default | What it controls |
+|---|---|---|---|
+| `variant` | `colorful`, `structured` | `colorful` | Organic radial branches (`colorful`) or XMind-style orthogonal layout (`structured`) |
+
+Plain language:
+
+```text
+/visualkan-mindmap Create a structured XMind-style map of Python testing tools with detailed density
+```
+
+Shorthand:
+
+```text
+/visualkan-mindmap variant=structured, density=detailed Python testing tools
+```
+
+### `visualkan-mockup`
+
+- **Defaults**: `moderate` density, `user-flow` multi-frame mode. Size follows `device`: `mobile` (`1024x1536`), `tablet` (`1024x1536`), `desktop` (`1536x1024`).
+
+| Parameter | Values | Default | What it controls |
+|---|---|---|---|
+| `device` | `mobile`, `tablet`, `desktop` | `mobile` | Device frame chrome and default canvas dimensions |
+| `fidelity` | `wireframe`, `hi-fi` | `wireframe` | Low-fidelity grayscale wireframe or full-color high-fidelity UI |
+| `theme` | `light`, `dark` | `light` | Interface surface palette inside the device frame |
+
+Plain language:
+
+```text
+/visualkan-mockup Hi-fi dark-mode desktop admin dashboard with 4 metric cards and an orders table
+```
+
+Shorthand:
+
+```text
+/visualkan-mockup device=desktop, fidelity=hi-fi, theme=dark Admin dashboard with 4 metric cards and orders table
+```

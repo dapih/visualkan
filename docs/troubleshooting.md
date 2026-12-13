@@ -1,14 +1,14 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · **Troubleshooting** · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · **Troubleshooting** · [FAQ](faq.md)
 
 # Troubleshooting
 
 Fixes for common installation, environment, and image generation errors.
 
-## Installed skill does not appear in your assistant
+## Installed skill does not appear in your agent harness
 
 **Symptom:** You ran the installer, but `/visualkan-whiteboard` (or another style) is missing from your slash command list.
 
-**Fix by assistant:**
+**Fix by agent harness:**
 - **Codex CLI and ChatGPT Desktop**: Fully restart Codex after installation so it reloads `~/.codex/skills/`. Avoid installing the same skill into both `.codex/skills/` and `.agents/skills/`, because Codex lists duplicate entries.
 - **Gemini CLI**: Run `/skills reload` inside your active session. If you installed at project scope and the skill stays hidden, make sure you marked the workspace folder as trusted in Gemini CLI.
 - **Claude Code**: Global installs in `~/.claude/skills/` override project installs in `.claude/skills/`. Remove stale older copies from `~/.claude/skills/visualkan*` if an older version is shadowing a fresh project install.
@@ -26,14 +26,14 @@ Fixes for common installation, environment, and image generation errors.
 
 **Symptom:** API Mode exits with `No API image generation key found` even though you created a key.
 
-**Cause:** The environment variable is not set in the shell session that started your AI assistant.
+**Cause:** The environment variable is not set in the shell session that started your agent harness.
 
 **Fix:**
 1. Verify whether your shell sees the variable:
    - Windows PowerShell: `echo $env:OPENAI_API_KEY` (or `GEMINI_API_KEY`, `OPENROUTER_API_KEY`)
    - macOS or Linux: `echo "$OPENAI_API_KEY"`
 2. If empty, follow [Installation and configuration](installation.md#step-3-store-your-api-key-as-an-environment-variable).
-3. Close and reopen your terminal and AI assistant after saving a permanent variable.
+3. Close and reopen your terminal and agent harness after saving a permanent variable.
 
 ## Provider returned PNG or single-frame GIF instead of SVG or animated GIF
 
@@ -42,7 +42,7 @@ Fixes for common installation, environment, and image generation errors.
 **Cause:** The model returned a raster PNG payload or a static 1-frame GIF without animation frames, and Visualkan refuses to save a mislabeled or non-animated file.
 
 **Fix:**
-- For `svg` on OpenRouter, use the `vector` default `recraft/recraft-v4.1-vector`, or use the assistant's LLM-authored SVG + `sanitize-svg` flow for structured styles (`diagram`, `structured` mindmap, `mockup` wireframes).
+- For `svg` on OpenRouter, use the `vector` default `recraft/recraft-v4.1-vector`, or use the agent harness's LLM-authored SVG + `sanitize-svg` flow for structured styles (`diagram`, `structured` mindmap, `mockup` wireframes).
 - For `gif` or `animated-gif` on OpenRouter, use the `gif` default `google/gemini-nano-banana-3` or `openai/gpt-image-2.6-sunburst` (do not set `VISUALKAN_VECTOR_GIF_MODEL` to `recraft/recraft-v4.1-vector` when running `gif` mode).
 - If Auto Mode's native tool returns PNG/WebP, switch to API Mode or select `png`.
 
@@ -62,7 +62,7 @@ Pick a permitted model for the chosen mode or switch output format to `png` to u
 
 **Cause:** The prompt is shorter than 300 words, missed a line-start required ALL-CAPS header from `references/style-template.md`, or left `[...]` template instructions unexpanded (literal quoted `"[Image]"` and `"[Photo]"` wireframe placeholders are allowed).
 
-**Fix:** Ask your assistant to re-read `references/style-template.md` inside the installed skill folder, rebuild the prompt with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
+**Fix:** Ask your agent harness to re-read `references/style-template.md` inside the installed skill folder, rebuild the prompt with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
 
 ## Invalid `--device` or `--size` error
 
@@ -91,7 +91,7 @@ Pick a permitted model for the chosen mode or switch output format to `png` to u
 
 **Symptom:** Visualkan asks where to save images instead of saving automatically.
 
-**Cause:** Your AI assistant has no active project or workspace directory open, so Visualkan asks for your preference and permission before writing outside a workspace.
+**Cause:** Your agent harness has no active project or workspace directory open, so Visualkan asks for your preference and permission before writing outside a workspace.
 
 **Fix:** Open your project folder as the active workspace, or confirm `./visualkan-output/` or `~/visualkan-output/` when asked during the interview.
 
@@ -102,4 +102,4 @@ Pick a permitted model for the chosen mode or switch output format to `png` to u
 **Fix:**
 - **401**: Your API key is invalid, revoked, or copied with extra whitespace. Regenerate it and update your environment variable.
 - **402 / billing error**: Your OpenAI, Gemini, or OpenRouter account needs billing credits or an active payment method.
-- **429**: Wait a moment and retry, or switch to another configured provider.
+- **429**: Wait a moment and retry, or confirm a manual switch to another configured provider (or Auto Mode). Visualkan keeps your approved Content Analysis and prompt intact so you do not have to restart from Step 0.

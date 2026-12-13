@@ -6,7 +6,7 @@ Gather intent, settings, and content from this conversation before generating an
 
 Work strictly from content already shared in chat. Reserve `Read` for `<skill-dir>/references/style-template.md` and `<skill-dir>/references/api-models.md` (resolve `<skill-dir>` from where this skill loaded, using forward slashes). If given only a bare file path or folder name not yet read into chat, ask the user to read or paste it first.
 
-Pre-fill any choices the user already stated in plain text (orientation, size, draw feel, density, frame mode, output format, style options, and output text language, defaulting to the input language) and ask only what remains unset.
+Pre-fill any choices the user already stated in plain text (orientation, size, draw feel, density, frame mode, output format, style options, output text language defaulting to the input language, generation route, provider, model, and companion Markdown brief) and ask only what remains unset.
 
 If the input contains Mermaid syntax (`flowchart`, `graph`, `sequenceDiagram`, `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `pie`, `mindmap`, `timeline`, or a `mermaid` block), parse it first:
 1. Strip `%%` comments and `classDef` or `style` directives.
@@ -16,7 +16,7 @@ If the input contains Mermaid syntax (`flowchart`, `graph`, `sequenceDiagram`, `
 
 ### Step 1: Part 1 deterministic options
 
-Use the assistant's interactive question tool if available, or send one compact numbered message with defaults marked.
+Use the agent harness's interactive question tool if available, or send one compact numbered message with defaults marked.
 
 **Fast-path rule**: If the user already specified choices or replies `"use defaults"` (or `"accept all defaults"`), skip unanswered Part 1 and Part 2 questions when the content meets the density floor (`simple` 3, `moderate` 5, `detailed` 8), and jump to Step 3 and Step 4.
 
@@ -28,7 +28,8 @@ Ask only unset items in order:
 5. **Information density**: `simple` (3 to 4), `moderate` (5 to 7), or `detailed` (8 to 12); default from `## Style defaults`.
 6. **Frame mode**: `single` (default) or `multi-frame` (3 to 5 frames using the style's `multi-frame` mode).
 7. **Output text language**: Defaults to input language; ask only for bilingual input or explicit override.
-8. **Generation route** (API Mode only): Read `references/api-models.md` and run `visualkan_runtime.py status --mode <standard|vector|gif>` to confirm provider and model.
+8. **Companion Markdown brief**: `image only` (default) or `image + markdown brief` (opt-in; saves `<prefix>_<timestamp>.md` alongside the image with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, LLM/image model, and created date). Confirm explicitly when unset unless the user requested `"use defaults"`.
+9. **Generation route**: Auto Mode (default on Antigravity, Gemini CLI, Codex / ChatGPT Desktop; users may also switch to API Mode by naming a provider or model) or API Mode (default on Claude Code, OpenCode, Cursor, Pi; read `references/api-models.md` and run `visualkan_runtime.py status --mode <standard|vector|gif>` to inspect curated models, available keys, and active overrides).
 
 ### Step 2: Part 2 adaptive brainstorming
 

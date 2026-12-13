@@ -71,6 +71,7 @@ QUALITY_MAP_OPENAI = {
 MODEL_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+)?$")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 FRAME_RE = re.compile(r"\d+of\d+")
+TIMESTAMP_RE = re.compile(r"^\d{8}_\d{6}$")
 PRICING_NUM_RE = re.compile(r"^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$")
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
@@ -239,7 +240,7 @@ def resolve_provider(requested, mode, env, models_config=None):
     raise UserError(
         "No API image generation key found. Set one of:\n"
         f"{key_lines}\n"
-        f"In {auto_list}, Auto Mode uses the AI assistant's own image tool with no key required."
+        f"In {auto_list}, Auto Mode uses the agent harness's own image tool with no key required."
     )
 
 
@@ -418,11 +419,25 @@ def validate_frame(frame):
     return frame
 
 
-def timestamped_output_path(directory, prefix, exists, ext="png", now=None, frame=None):
+def validate_timestamp(timestamp):
+    """Validate an optional --timestamp identifier in YYYYMMDD_HHMMSS format."""
+    if timestamp is None:
+        return None
+    if not isinstance(timestamp, str) or not TIMESTAMP_RE.fullmatch(timestamp):
+        raise UserError(
+            f'Invalid --timestamp "{timestamp}". Expected format YYYYMMDD_HHMMSS.'
+        )
+    return timestamp
+
+
+def timestamped_output_path(
+    directory, prefix, exists, ext="png", now=None, frame=None, timestamp=None
+):
     """Build <prefix>_<yyyymmdd>_<hhmmss>[_f<frame>].<ext>, suffixing same-second collisions."""
     safe_prefix = sanitize_prefix(prefix)
     safe_frame = validate_frame(frame)
-    stamp = (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
+    safe_timestamp = validate_timestamp(timestamp)
+    stamp = safe_timestamp or (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
     out_dir = Path(directory)
     stem = f"{safe_prefix}_{stamp}_f{safe_frame}" if safe_frame else f"{safe_prefix}_{stamp}"
     candidate = out_dir / f"{stem}.{ext}"
@@ -867,7 +882,7 @@ def _format_pricing(pricing):
 
 
 def format_openrouter_models(items):
-    """Validate and sanitize OpenRouter model entries before displaying to agent context."""
+    """Validate and sanitize OpenRouter model entries before displaying to agent harness context."""
     rows = []
     for item in items or []:
         if not isinstance(item, dict):
@@ -1107,9 +1122,132 @@ def cmd_validate_prompt(flags, stdin=None):
     print("OK")
 
 
+def _sanitize_basename_list(items):
+    """Extract unique bare filenames from path strings while stripping directory segments."""
+    if not isinstance(items, list):
+        return []
+    cleaned = []
+    seen = set()
+    for raw in items:
+        if raw is None:
+            continue
+        text = ANSI_ESCAPE_RE.sub("", str(raw))
+        text = CTRL_CHARS_RE.sub("", text).strip()
+        if not text:
+            continue
+        name = re.split(r"[\\/]+", text.rstrip("\\/"))[-1].strip()
+        if not name or name in (".", "..") or name in seen:
+            continue
+        seen.add(name)
+        cleaned.append(name)
+    return cleaned
+
+
+def _clean_md_cell(value):
+    """Format a scalar value safely for single-line Markdown table cells."""
+    text = ANSI_ESCAPE_RE.sub("", str(value))
+    text = CTRL_CHARS_RE.sub(" ", text)
+    return text.replace("|", "/").strip()
+
+
+def format_brief_markdown(payload, style_config=None):
+    """Render a structured companion Markdown brief from a validated JSON payload."""
+    if not isinstance(payload, dict):
+        raise UserError("Brief payload must be a JSON object.")
+
+    style = _clean_md_cell(
+        payload.get("style") or (style_config or {}).get("name") or "visualkan"
+    ) or "visualkan"
+    created_at = _clean_md_cell(
+        payload.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
+    agent_harness = _clean_md_cell(payload.get("agent_harness") or "unknown") or "unknown"
+    llm_model = _clean_md_cell(payload.get("llm_model") or "unknown") or "unknown"
+    route = _clean_md_cell(payload.get("route") or "unknown") or "unknown"
+    provider = _clean_md_cell(payload.get("provider") or "none") or "none"
+    image_model = _clean_md_cell(payload.get("image_model") or "unknown") or "unknown"
+
+    outputs = _sanitize_basename_list(payload.get("outputs"))
+    context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    user_prompt = str(context.get("user_prompt") or payload.get("user_prompt") or "").strip()
+    context_notes = str(context.get("notes") or "").strip()
+    context_files = _sanitize_basename_list(
+        context.get("files") if "files" in context else payload.get("context_files")
+    )
+    parameters = payload.get("parameters") if isinstance(payload.get("parameters"), dict) else {}
+    spec = str(payload.get("spec") or "").strip()
+
+    raw_prompts = payload.get("final_prompts")
+    final_prompts = []
+    if isinstance(raw_prompts, list):
+        final_prompts = [str(p).strip() for p in raw_prompts if isinstance(p, str) and p.strip()]
+    elif isinstance(payload.get("final_prompt"), str) and payload["final_prompt"].strip():
+        final_prompts = [payload["final_prompt"].strip()]
+
+    if not (user_prompt or spec or final_prompts):
+        raise UserError("Brief payload must include user_prompt, spec, or final_prompts.")
+
+    lines = [
+        "# Visualkan run brief",
+        "",
+        "## Metadata",
+        "",
+        "| Field | Value |",
+        "| --- | --- |",
+        f"| Created | `{created_at}` |",
+        f"| Style | `{style}` |",
+        f"| Agent harness | {agent_harness} |",
+        f"| LLM model | `{llm_model}` |",
+        f"| Route | {route} |",
+        f"| Provider | `{provider}` |",
+        f"| Image model | `{image_model}` |",
+        "",
+        "## Outputs",
+        "",
+    ]
+    if outputs:
+        for name in outputs:
+            lines.append(f"- [`{name}`]({name})")
+    else:
+        lines.append("- None recorded")
+
+    lines.extend(["", "## Context input", ""])
+    lines.extend(["### User prompt", "", "```text", user_prompt or "(none)", "```"])
+    if context_notes:
+        lines.extend(["", "### Context notes", "", context_notes])
+    lines.extend(["", "### Referenced files (names only)", ""])
+    if context_files:
+        for fname in context_files:
+            lines.append(f"- `{fname}`")
+    else:
+        lines.append("- None")
+
+    lines.extend(["", "## Parameters", ""])
+    if parameters:
+        lines.extend(["| Parameter | Value |", "| --- | --- |"])
+        for key, val in parameters.items():
+            lines.append(f"| `{_clean_md_cell(key)}` | `{_clean_md_cell(val)}` |")
+    else:
+        lines.append("None recorded.")
+
+    lines.extend(["", "## Visual specification", "", spec or "None recorded."])
+
+    if len(final_prompts) > 1:
+        lines.extend(["", "## Final image prompts", ""])
+        total = len(final_prompts)
+        for idx, prompt_text in enumerate(final_prompts, start=1):
+            lines.extend([f"### Frame {idx} of {total}", "", "```text", prompt_text, "```", ""])
+    else:
+        lines.extend(["", "## Final image prompt", "", "```text"])
+        lines.append(final_prompts[0] if final_prompts else "(none)")
+        lines.extend(["```", ""])
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def cmd_sanitize_svg(flags, stdin=None):
     _validate_allowed_flags(
-        flags, {"input-file", "output", "prefix", "frame", "delete-input-file"}
+        flags, {"input-file", "output", "prefix", "frame", "timestamp", "delete-input-file"}
     )
     input_file = _require_str_flag(flags, "input-file")
     delete_input_file = bool(flags.get("delete-input-file"))
@@ -1128,9 +1266,47 @@ def cmd_sanitize_svg(flags, stdin=None):
         default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
         prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
         frame = validate_frame(_optional_str_flag(flags, "frame"))
+        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
 
-        out_path = timestamped_output_path(out_dir, prefix, Path.exists, "svg", frame=frame)
+        out_path = timestamped_output_path(
+            out_dir, prefix, Path.exists, "svg", frame=frame, timestamp=timestamp
+        )
         _write_exclusive_bytes(out_path, cleaned)
+        print(out_path.resolve().as_posix())
+    finally:
+        if delete_input_file and input_path is not None and input_path.is_file():
+            input_path.unlink(missing_ok=True)
+
+
+def cmd_write_brief(flags, stdin=None):
+    """Write a companion Markdown run brief safely with exclusive-create guards."""
+    _validate_allowed_flags(
+        flags, {"input-file", "output", "prefix", "timestamp", "delete-input-file"}
+    )
+    input_file = _require_str_flag(flags, "input-file")
+    delete_input_file = bool(flags.get("delete-input-file"))
+    input_path = Path(input_file) if input_file != "-" else None
+
+    try:
+        raw_text = _read_prompt_input(input_file, stdin=stdin)
+        try:
+            payload = json.loads(raw_text)
+        except json.JSONDecodeError as err:
+            raise UserError(f"Brief input is not valid JSON: {err}") from None
+
+        markdown_text = format_brief_markdown(payload, style_config=STYLE_CONFIG)
+
+        skill_root = Path(__file__).resolve().parent.parent
+        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
+        default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
+        prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
+        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
+
+        out_path = timestamped_output_path(
+            out_dir, prefix, Path.exists, "md", timestamp=timestamp
+        )
+        _write_exclusive_bytes(out_path, markdown_text.encode("utf-8"))
         print(out_path.resolve().as_posix())
     finally:
         if delete_input_file and input_path is not None and input_path.is_file():
@@ -1153,6 +1329,7 @@ def cmd_generate(flags, env=None, stdin=None):
         "output",
         "prefix",
         "frame",
+        "timestamp",
         "quality",
         "delete-prompt-file",
     }
@@ -1189,6 +1366,7 @@ def cmd_generate(flags, env=None, stdin=None):
             choices = ", ".join(QUALITY_MAP_OPENAI)
             raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
         frame = validate_frame(_optional_str_flag(flags, "frame"))
+        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
 
         skill_root = Path(__file__).resolve().parent.parent
         raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
@@ -1230,7 +1408,9 @@ def cmd_generate(flags, env=None, stdin=None):
         if ext == "svg":
             data = sanitize_svg(data)
 
-        out_path = timestamped_output_path(out_dir, prefix, Path.exists, ext, frame=frame)
+        out_path = timestamped_output_path(
+            out_dir, prefix, Path.exists, ext, frame=frame, timestamp=timestamp
+        )
         _write_exclusive_bytes(out_path, data)
         print(out_path.resolve().as_posix())
     finally:
@@ -1243,8 +1423,9 @@ RUNTIME_USAGE = """visualkan runtime
   python3 <this file> status [--mode standard|vector|gif|vector-gif]
   python3 <this file> discover-openrouter [--mode standard]
   python3 <this file> validate-prompt --prompt-file PATH|- [--variant NAME]
-  python3 <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--delete-input-file]
-  python3 <this file> generate --prompt-file PATH|- [options]
+  python3 <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file]
+  python3 <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file]
+  python3 <this file> generate --prompt-file PATH|- [--timestamp YYYYMMDD_HHMMSS] [options]
 """
 
 
@@ -1259,6 +1440,8 @@ def main(argv):
         cmd_validate_prompt(flags)
     elif command == "sanitize-svg":
         cmd_sanitize_svg(flags)
+    elif command == "write-brief":
+        cmd_write_brief(flags)
     elif command == "generate":
         cmd_generate(flags)
     elif command in (None, "help"):
