@@ -1,25 +1,17 @@
-<p align="center">
-  <img src="./assets/readme/hero-dark.svg#gh-dark-mode-only" width="100%" alt="Visualkan — AI agent skills that turn notes, prompts, and Mermaid diagrams into planned visual explanations" />
-  <img src="./assets/readme/hero-light.svg#gh-light-mode-only" width="100%" alt="Visualkan — AI agent skills that turn notes, prompts, and Mermaid diagrams into planned visual explanations" />
-</p>
-
 <div align="center">
 
-**Visualkan** turns your ideas, notes, and Mermaid diagrams into clear visual explanations directly inside your AI agent — with a confirmation plan before any image renders.
+# Visualkan
 
-[![CI](https://img.shields.io/github/actions/workflow/status/dapih/visualkan/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/dapih/visualkan/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/dapih/visualkan?style=flat-square)](https://github.com/dapih/visualkan/releases)
-[![License: MIT](https://img.shields.io/github/license/dapih/visualkan?style=flat-square)](https://github.com/dapih/visualkan/blob/main/LICENSE)
+Turn your ideas, concepts, topics, notes, and report or code summaries into clear visual explanations using AI agent skills.
 
-[Quick Start](#quick-start) · [Examples](examples/README.md) · [How It Works](#how-it-works) · [Styles](#pick-the-style-you-need) · [Install](#install-visualkan) · [Models](#supported-models) · [Docs](#documentation)
+[![CI](https://img.shields.io/github/actions/workflow/status/dapih/visualkan/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/dapih/visualkan/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/releases)
+[![License](https://img.shields.io/github/license/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/blob/main/LICENSE)
+
+[Quick Start](docs/quick-start.md) · [Install](docs/installation.md) · [Examples](examples/README.md) · [Styles](#pick-the-style-you-need) · [Models](#supported-models) · [User Guide](docs/user-guide.md) · [Parameters](docs/parameters.md)<br />
+[Architecture](docs/architecture.md) · [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md)
 
 </div>
-
----
-
-## Real outputs across six standalone styles
-
-Every example below links to its full prompt, interview choices, mid-work brief, and generated image:
 
 <div align="center">
 
@@ -27,79 +19,110 @@ Every example below links to its full prompt, interview choices, mid-work brief,
   <tr>
     <td align="center" width="33%">
       <a href="examples/whiteboard/01-how-dns-works/README.md">
-        <img src="examples/whiteboard/01-how-dns-works/output.jpg" width="270" alt="Whiteboard example: How DNS works" />
+        <img src="examples/whiteboard/01-how-dns-works/output.jpg" width="260" alt="Whiteboard example: How DNS works" />
       </a><br />
-      <a href="examples/whiteboard/01-how-dns-works/README.md"><strong>Whiteboard</strong></a><br />
-      <sub>Teaching boards &amp; sketches</sub>
+      <a href="examples/whiteboard/01-how-dns-works/README.md"><strong>Whiteboard</strong></a>
     </td>
     <td align="center" width="33%">
       <a href="examples/presentation/01-remote-work-playbook/README.md">
-        <img src="examples/presentation/01-remote-work-playbook/output.jpg" width="270" alt="Presentation example: Async-first remote work" />
+        <img src="examples/presentation/01-remote-work-playbook/output.jpg" width="260" alt="Presentation example: Async-first remote work" />
       </a><br />
-      <a href="examples/presentation/01-remote-work-playbook/README.md"><strong>Presentation</strong></a><br />
-      <sub>Keynote slides &amp; takeaways</sub>
+      <a href="examples/presentation/01-remote-work-playbook/README.md"><strong>Presentation</strong></a>
     </td>
     <td align="center" width="33%">
       <a href="examples/mindmap/01-learning-piano-colorful/README.md">
-        <img src="examples/mindmap/01-learning-piano-colorful/output.jpg" width="270" alt="Mindmap example: Learning the piano" />
+        <img src="examples/mindmap/01-learning-piano-colorful/output.jpg" width="260" alt="Mindmap example: Learning the piano" />
       </a><br />
-      <a href="examples/mindmap/01-learning-piano-colorful/README.md"><strong>Mindmap</strong></a><br />
-      <sub>Organic &amp; structured maps</sub>
+      <a href="examples/mindmap/01-learning-piano-colorful/README.md"><strong>Mindmap</strong></a>
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
       <a href="examples/diagram/01-oauth2-login-flow/README.md">
-        <img src="examples/diagram/01-oauth2-login-flow/output.jpg" height="230" alt="Diagram example: OAuth 2.0 login flow" />
+        <img src="examples/diagram/01-oauth2-login-flow/output.jpg" height="220" alt="Diagram example: OAuth 2.0 login flow" />
       </a><br />
-      <a href="examples/diagram/01-oauth2-login-flow/README.md"><strong>Diagram</strong></a><br />
-      <sub>Flows, sequences &amp; Mermaid</sub>
+      <a href="examples/diagram/01-oauth2-login-flow/README.md"><strong>Diagram</strong></a>
     </td>
     <td align="center" width="33%">
       <a href="examples/infographic/01-sql-vs-nosql/README.md">
-        <img src="examples/infographic/01-sql-vs-nosql/output.jpg" height="230" alt="Infographic example: SQL vs. NoSQL databases" />
+        <img src="examples/infographic/01-sql-vs-nosql/output.jpg" height="220" alt="Infographic example: SQL vs. NoSQL databases" />
       </a><br />
-      <a href="examples/infographic/01-sql-vs-nosql/README.md"><strong>Infographic</strong></a><br />
-      <sub>Comparisons &amp; timelines</sub>
+      <a href="examples/infographic/01-sql-vs-nosql/README.md"><strong>Infographic</strong></a>
     </td>
     <td align="center" width="33%">
       <a href="examples/mockup/01-mobile-habit-tracker/README.md">
-        <img src="examples/mockup/01-mobile-habit-tracker/output.jpg" height="230" alt="Mockup example: Mobile habit tracker" />
+        <img src="examples/mockup/01-mobile-habit-tracker/output.jpg" height="220" alt="Mockup example: Mobile habit tracker" />
       </a><br />
-      <a href="examples/mockup/01-mobile-habit-tracker/README.md"><strong>Mockup</strong></a><br />
-      <sub>Wireframes &amp; hi-fi UI</sub>
+      <a href="examples/mockup/01-mobile-habit-tracker/README.md"><strong>Mockup</strong></a>
     </td>
   </tr>
 </table>
 
-<p><a href="examples/README.md"><strong>Browse all 12 examples and full walkthroughs →</strong></a></p>
+<p><a href="examples/README.md">Browse all 12 examples and full walkthroughs</a></p>
 
 </div>
 
 ## Why Visualkan
 
-- **Plan before spending credits.** One-shot image prompts produce cluttered layouts and garbled labels. Visualkan runs a brief interview and prints a Step 4 confirmation plan with layout, density, route, and exact `API calls` count before any prompt or image runs.
-- **Stay in your chat workflow.** Share text, notes, or a Mermaid diagram right in your conversation and save finished visuals (plus optional Markdown briefs) directly to `visualkan-output/`.
-- **Install only what you need.** All six styles ship as standalone skills with zero cross-skill dependencies and zero `pip install` packages—working in Auto Mode (built-in agent image tools) or API Mode (Python 3.10+ stdlib).
+- **Stay in your workflow.** You do not need to open a separate web tool, fit your content into fixed templates, or copy notes between apps. Visualkan reads what you share in chat and saves finished files directly to your project folder.
+- **Review the plan before generation.** One-shot image prompts often produce cluttered layouts and unreadable labels. Visualkan runs a short interview and shows a confirmation plan with layout, density, and API call count before any image renders.
+- **Install only what you need.** Visualkan ships as six independent skills with no cross-skill dependencies. You can install one style or all six, and generate images with built-in AI agent tools or your own API key without a separate subscription.
 
-## How it works
+## Quick start
 
-<p align="center">
-  <img src="./assets/readme/workflow-dark.gif#gh-dark-mode-only" width="100%" alt="Four-stage Visualkan workflow: 01 Share Input, 02 Quick Interview, 03 Confirm Plan gate, and 04 Render and Check across six output styles" />
-  <img src="./assets/readme/workflow-light.gif#gh-light-mode-only" width="100%" alt="Four-stage Visualkan workflow: 01 Share Input, 02 Quick Interview, 03 Confirm Plan gate, and 04 Render and Check across six output styles" />
-</p>
+### 1. Install Visualkan skills
 
-<p align="center">
-  <sub>Static SVG sources: <a href="assets/readme/workflow-dark.svg">workflow-dark.svg</a> · <a href="assets/readme/workflow-light.svg">workflow-light.svg</a></sub>
-</p>
+Install all six skills at once:
+```bash
+npx skills add dapih/visualkan
+```
 
-1. **Share Input.** Type a topic, paste notes or a Mermaid diagram, or ask your agent to read a file into chat first. Mermaid `LR`/`RL` flows default to `1536x1024` landscape; tall `TD`/`TB` flows default to `1024x1536` portrait.
-2. **Quick Interview.** Pick style options (`device`, `variant`, `theme`, `fidelity`, `layout`), language, format (`png`, `svg`, `gif`, or `animated-gif`), draw feel (`sketch`, `normal`, `polished`), density, and `single` or `multi-frame` mode—or reply `"use defaults"` to jump straight to Content Analysis.
-3. **Confirm Plan (Step 4 Gate).** Inspect the 7-field Content Analysis, extracted sections, `Options`, `Language`, `Output`, output directory, route, and `API calls` count. Nothing renders until you approve.
-4. **Render & Check.** Single or concurrent `batch-generate` frames save to `visualkan-output/`. On vision-capable agents, Visualkan checks saved images for garbled labels so you can fix a single detail or retry only failed frames.
+Or install one skill at a time:
+```bash
+npx skills add dapih/visualkan -s visualkan-whiteboard
+```
+See [Pick the style you need](#pick-the-style-you-need) for all six skills.
 
-<details>
-<summary>See prompt examples &amp; a real Step 4 confirmation plan</summary>
+For Claude Code, Antigravity, Codex, Gemini CLI, or manual installation, see [Install Visualkan](#install-visualkan).
+
+### 2. Set an API key only if needed
+
+Antigravity, Gemini CLI, Codex CLI, and ChatGPT Desktop run in Auto Mode with no API key or Python setup. Claude Code, Cursor, and OpenCode run in API Mode, which requires Python 3.10 or later and an `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` environment variable. See [Option 2: API Mode](#option-2-api-mode-openai-gemini-or-openrouter) for setup steps.
+
+### 3. Run your first visual in chat
+
+```text
+/visualkan-whiteboard Explain how DNS works
+```
+Accept the interview defaults or reply `use defaults`, approve the Step 4 confirmation plan, and inspect the saved file:
+```text
+visualkan-output/whiteboard_20261212_011530.png
+```
+
+See the [Quick start guide](docs/quick-start.md) for the full five-minute walkthrough.
+
+## Pick the style you need
+
+| Skill | Best for | Default size | Style-specific options and defaults | Example prompt |
+|---|---|---|---|---|
+| `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (landscape) | `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
+| `visualkan-infographic` | Text-heavy content, numbered guides, timelines, comparisons | `1024x1536` (portrait) | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `/visualkan-infographic Compare SQL and NoSQL` |
+| `visualkan-presentation` | Keynote slides with one main graphic and 3 to 4 takeaways | `1536x1024` (landscape) | Default `simple` density; `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame | `/visualkan-presentation Summarize our Q3 launch` |
+| `visualkan-diagram` | Technical architecture, flowcharts, sequence and ER diagrams, Mermaid conversions | `1024x1024` (square; `1536x1024` for `LR` or `RL` flows) | `theme`: `light`, `dark`; `progressive-build` multi-frame | `/visualkan-diagram Draw the OAuth2 login flow` |
+| `visualkan-mindmap` | Radial knowledge maps (`colorful` organic or `structured` XMind-style) | `1536x1024` (landscape) | `variant`: `colorful` (default), `structured`; `progressive-build` multi-frame | `/visualkan-mindmap Map Python testing tools` |
+| `visualkan-mockup` | UI wireframes and hi-fi mockups in `mobile`, `tablet`, or `desktop` frames | `1024x1536` (`mobile` or `tablet`), `1536x1024` (`desktop`) | `device`: `mobile`, `tablet`, `desktop`; `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame | `/visualkan-mockup Desktop admin dashboard` |
+
+All six skills let you set the output language in plain text, defaulting to your conversation language. Each skill also supports its matching `multi-frame` mode: `progressive-build`, `slide-deck`, or `user-flow`. See the [Parameters reference](docs/parameters.md) for all shared and style-specific options.
+
+## How a run works
+
+1. **Share what you want to visualize.** Type a topic, paste notes or a Mermaid diagram, or ask your AI agent to read a file into chat before calling a skill. Mermaid `LR` and `RL` flows select `1536x1024` landscape by default, and tall `TD` and `TB` flows select `1024x1536` portrait.
+2. **Choose deterministic settings in Part 1.** Pick style-specific options such as `device`, `variant`, `theme`, `fidelity`, or `layout`. You can also set the output language, format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, `single` or `multi-frame` mode, and whether to save a companion Markdown brief alongside the image. Reply `"use defaults"` to skip ahead to Content Analysis when your input already has enough structure.
+3. **Refine the idea in Part 2.** Answer 1 to 3 targeted questions, each with a recommended default. If your topic is too dense for one legible image, the skill suggests a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
+4. **Confirm the plan in Step 4.** Review the 7-field Content Analysis, extracted sections, `Options`, `Language`, `Output`, output directory, route, and `API calls` count. No prompt is written and no API credits are spent until you approve.
+5. **Generate and inspect in Steps 5 to 7b.** After approval, the skill writes the prompt, validates required headers and placeholders, and generates the output. Multi-frame runs execute concurrently with `batch-generate` in API Mode, or with parallel native tool calls in Auto Mode when supported. Finished images and optional `.md` briefs save to `visualkan-output/`, or to an approved directory when no workspace is open. On vision-capable AI agents, Visualkan checks the saved image for garbled labels so you can fix a single detail or frame without starting over. If a batch or quota error interrupts a multi-frame run, completed frames stay on disk and Visualkan keeps your brief so you can retry or switch routes for only the failed frames.
+
+## Usage examples
 
 **Basic topic prompt:**
 ```text
@@ -111,12 +134,13 @@ Every example below links to its full prompt, interview choices, mid-work brief,
 /visualkan-whiteboard Make a rough sketch portrait whiteboard in 3 frames explaining OAuth2 login
 ```
 
-**Convert a Mermaid diagram or project file** (ask your AI agent to read it into chat first):
+**Visualize a Mermaid diagram or project file.** Ask your AI agent to read the file into chat first:
 ```text
 Read docs/checkout-flow.mmd, then /visualkan-diagram convert it into a polished diagram
 ```
 
-**Step 4 confirmation plan printed before rendering:**
+Before generating any image, Visualkan prints a confirmation plan and waits for your approval:
+
 ```text
 Style: visualkan-diagram        Options: theme=light
 Format: png                     Language: English
@@ -131,135 +155,169 @@ Sections: 1. Cart Validation, 2. Inventory Hold, 3. Payment Gateway, 4. Order Co
 
 Saved output example: `<your-root-project-directory>/visualkan-output/diagram_20261212_011530.png`
 
-</details>
-
-## Quick start
-
-### 1. Install skills
-
-Install all six skills at once, one style at a time, or globally:
-
-```bash
-npx skills add dapih/visualkan
-npx skills add dapih/visualkan -s visualkan-whiteboard
-npx skills add dapih/visualkan -g
-```
-
-### 2. Run your first visual in chat
-
-```text
-/visualkan-whiteboard Explain how DNS works
-```
-
-Accept the interview defaults (or reply `use defaults`), approve the Step 4 confirmation plan, and open your output in `visualkan-output/whiteboard_20261212_011530.png`. See the [five-minute Quick Start guide](docs/quick-start.md) for a full walkthrough.
-
-### 3. Choose Auto Mode or API Mode
-
-| Mode | Supported AI agents | Requirements |
-|---|---|---|
-| **Auto Mode** | Antigravity, Gemini CLI, Codex CLI, ChatGPT Desktop | None — uses built-in agent image tools (no API key or Python needed) |
-| **API Mode** | Claude Code, Cursor, OpenCode, and agents without built-in image tools | Python 3.10+ (stdlib only, no `pip install`) + `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` |
-
-> [!NOTE]
-> Even in Auto Mode, you can switch any run to API Mode if Python 3.10+ and an API key are set. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all 10 supported tools.
-
-## Pick the style you need
-
-| Skill | Best for | Default size | Style-specific options | Example prompt |
-|---|---|---|---|---|
-| `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (landscape) | `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
-| `visualkan-infographic` | Text-heavy content, numbered guides, timelines, comparisons | `1024x1536` (portrait) | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `/visualkan-infographic Compare SQL and NoSQL` |
-| `visualkan-presentation` | Keynote slides with one main graphic and 3–4 takeaways | `1536x1024` (landscape) | Default `simple` density; `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame | `/visualkan-presentation Summarize our Q3 launch` |
-| `visualkan-diagram` | Technical architecture, flowcharts, sequence & ER diagrams, Mermaid | `1024x1024` (`1536x1024` for `LR`/`RL` flows) | `theme`: `light`, `dark`; `progressive-build` multi-frame | `/visualkan-diagram Draw the OAuth2 login flow` |
-| `visualkan-mindmap` | Radial knowledge maps (`colorful` organic or `structured` XMind-style) | `1536x1024` (landscape) | `variant`: `colorful` (default), `structured`; `progressive-build` multi-frame | `/visualkan-mindmap Map Python testing tools` |
-| `visualkan-mockup` | UI wireframes and hi-fi mockups in `mobile`, `tablet`, or `desktop` frames | `1024x1536` (`mobile`/`tablet`), `1536x1024` (`desktop`) | `device`: `mobile`, `tablet`, `desktop`; `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame | `/visualkan-mockup Desktop admin dashboard` |
-
-All six skills default to your conversation language (or any language you specify in plain text) and support multi-frame output (`progressive-build`, `slide-deck`, or `user-flow`). See the [Parameters reference](docs/parameters.md) for all shared and per-skill flags.
-
 ## Install Visualkan
+
+See [supported AI agents](docs/installation.md#supported-ai-agents) for all 10 supported tools and their project and global skills directories.
+
+### Option A: Install from inside your AI agent
+
+Pick your AI agent below and run its steps.
 
 <details>
 <summary>Claude Code</summary>
 
-```text
-/plugin marketplace add dapih/visualkan
-/plugin install visualkan@visualkan
-```
+1. Open a Claude Code session.
+2. Run both commands in chat:
+   ```text
+   /plugin marketplace add dapih/visualkan
+   /plugin install visualkan@visualkan
+   ```
 
 </details>
 
 <details>
 <summary>Antigravity</summary>
 
-Type `/plugin` in chat to add `https://github.com/dapih/visualkan`, or install from your terminal:
-
-```bash
-agy plugin install https://github.com/dapih/visualkan
-```
+1. Open an Antigravity chat session.
+2. Type `/plugin` to open the plugin manager and add `https://github.com/dapih/visualkan`.
+3. Alternatively, install from your terminal:
+   ```bash
+   agy plugin install https://github.com/dapih/visualkan
+   ```
 
 </details>
 
 <details>
 <summary>Codex CLI and ChatGPT Desktop</summary>
 
-Invoke the built-in `$skill-installer` skill in chat, then restart Codex:
-
-```text
-$skill-installer Install skills from https://github.com/dapih/visualkan
-```
+1. Open Codex CLI or ChatGPT Desktop.
+2. Invoke the built-in `$skill-installer` skill in chat with this message:
+   ```text
+   $skill-installer Install skills from https://github.com/dapih/visualkan
+   ```
+3. Restart Codex after installation finishes so the new skills appear.
 
 </details>
 
 <details>
 <summary>Gemini CLI</summary>
 
-Install all skills or a single `--path`, then run `/skills reload` inside your session:
+1. Run Gemini CLI's skill installer in your terminal:
+   ```bash
+   gemini skills install https://github.com/dapih/visualkan.git
+   ```
+   To install only one style skill, add `--path`:
+   ```bash
+   gemini skills install https://github.com/dapih/visualkan.git --path skills/visualkan-whiteboard
+   ```
+2. Inside your active Gemini CLI session, run `/skills reload` to load the new skills.
+
+</details>
+
+<details>
+<summary>Cursor, OpenCode, and other AI agents</summary>
+
+1. Open chat inside your AI agent.
+2. Ask it to run the installer for all six skills, or add `-s visualkan-whiteboard` for one skill:
+   ```text
+   Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
+   ```
+
+</details>
+
+### Option B: Install from your terminal
+
+If you have Node.js installed, run `npx skills add` in your project folder:
 
 ```bash
-gemini skills install https://github.com/dapih/visualkan.git
-gemini skills install https://github.com/dapih/visualkan.git --path skills/visualkan-whiteboard
+npx skills add dapih/visualkan
 ```
 
-</details>
-
-<details>
-<summary>Cursor, OpenCode, and manual folder copy</summary>
-
-Ask your agent to run `npx skills add dapih/visualkan`, or clone this repository and copy any `skills/visualkan-<style>/` folder into your agent's skills directory. See [Installation and configuration](docs/installation.md) for exact per-tool paths.
-
-</details>
-
-<details>
-<summary>Verify installation &amp; set up API Mode keys (Windows, macOS, Linux)</summary>
-
-Type `/visualkan-` in chat to verify skills appear. For API Mode, check detected keys and defaults with:
+Install one standalone skill or install globally across all projects:
 
 ```bash
-# Linux, macOS, WSL
-python3 "<skill-dir>/scripts/visualkan_runtime.py" status
+npx skills add dapih/visualkan -s visualkan-whiteboard
+npx skills add dapih/visualkan -g
+```
 
-# Windows
+### Option C: Manual folder copy
+
+Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your AI agent's skills directory. See [Installation and configuration](docs/installation.md) for the skills folder path of each tool.
+
+**Verify your installation.** Type `/visualkan-` in chat to confirm the skills appear. In API Mode, you can also check available keys and default models from your terminal:
+
+<details>
+<summary>Linux, macOS, and WSL</summary>
+
+```bash
+python3 "<skill-dir>/scripts/visualkan_runtime.py" status
+```
+Replace `<skill-dir>` with the absolute path to the installed skill directory, such as `~/.agents/skills/visualkan-whiteboard` or `my-project/.agents/skills/visualkan-mindmap`.
+
+</details>
+
+<details>
+<summary>Windows (Command Prompt)</summary>
+
+```bash
 python "<skill-dir>/scripts/visualkan_runtime.py" status
 ```
-
-Get an API key from [OpenAI](https://platform.openai.com/api-keys) (`OPENAI_API_KEY`), [Google Gemini](https://aistudio.google.com/apikey) (`GEMINI_API_KEY`), or [OpenRouter](https://openrouter.ai/keys) (`OPENROUTER_API_KEY`), confirm Python 3.10+ (`python3 --version` / `python --version`), and export it:
-
-```powershell
-# Windows PowerShell (current session)
-$env:OPENAI_API_KEY = "sk-..."
-```
-
-```bash
-# macOS (~/.zshrc)
-echo 'export OPENAI_API_KEY="sk-..."' >> ~/.zshrc && source ~/.zshrc
-
-# Linux (~/.bashrc)
-echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc && source ~/.bashrc
-```
-
-For permanent Windows user variables (`Edit environment variables for your account`), see [Installation and configuration](docs/installation.md#image-generation-setup).
+Replace `<skill-dir>` with the absolute path to the installed skill directory, such as `C:\Users\<username>\.agents\skills\visualkan-whiteboard` or `C:\Users\<username>\my-project\.agents\skills\visualkan-mindmap`.
 
 </details>
+
+## Set up image generation
+
+Visualkan works in two modes depending on your AI agent.
+
+### Option 1: Auto Mode (no API key or Python needed)
+
+Antigravity, Gemini CLI, Codex CLI, and ChatGPT Desktop include built-in image generation. You do not need an API key, model list, or Python installation. If you install Python 3.10 or later and set a provider API key, you can still switch to API Mode for any run in your prompt, the Part 1 interview, or the Step 4 confirmation plan.
+
+### Option 2: API Mode (OpenAI, Gemini, or OpenRouter)
+
+Claude Code, OpenCode, Cursor, and other AI agents without a built-in image tool use API Mode. Each skill bundles `scripts/visualkan_runtime.py`, built from `src/shared/runtime.py`, which runs on Python 3.10 or later using only the Python standard library with no `pip install` packages.
+
+> [!NOTE]
+> Python is not needed to install Visualkan skills or to run Auto Mode. AI agents do not install Python automatically. Most macOS and Linux systems include Python 3, and Windows users running API Mode can install it from [python.org/downloads](https://www.python.org/downloads/).
+
+1. **Confirm Python 3.10 or later.** For API Mode only, run `python3 --version` on macOS or Linux, or `python --version` on Windows.
+2. **Create one API key.** Get a key from your chosen provider:
+   - OpenAI (`OPENAI_API_KEY`): [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+   - Google Gemini (`GEMINI_API_KEY`): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+   - OpenRouter (`OPENROUTER_API_KEY`): [openrouter.ai/keys](https://openrouter.ai/keys)
+3. **Store your API key as an environment variable.** Set it before starting your AI agent:
+
+   **Windows PowerShell (current window only):**
+   ```powershell
+   $env:OPENAI_API_KEY = "sk-..."
+   ```
+
+   <details>
+   <summary>Windows (permanent across restarts)</summary>
+
+   1. Press the **Windows** key and type `env`.
+   2. Open **Edit environment variables for your account**.
+   3. Under **User variables**, click **New**.
+   4. Enter `OPENAI_API_KEY` (or `GEMINI_API_KEY` or `OPENROUTER_API_KEY`) as **Variable name**.
+   5. Paste your key as **Variable value** and click **OK** on every dialog.
+   6. Close and reopen your terminal and AI agent.
+
+   </details>
+
+   **macOS (`~/.zshrc`):**
+   ```bash
+   echo 'export OPENAI_API_KEY="sk-..."' >> ~/.zshrc
+   source ~/.zshrc
+   ```
+
+   **Linux (`~/.bashrc`):**
+   ```bash
+   echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc
+   source ~/.bashrc
+   ```
+
+See [Installation and configuration](docs/installation.md#image-generation-setup) for full provider and operating system setup steps.
 
 ## Supported models
 
@@ -271,12 +329,9 @@ For permanent Windows user variables (`Edit environment variables for your accou
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `microsoft/mai-image-2.7`, `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `microsoft/mai-image-2.7` |
 
-For standard `png` images on OpenRouter, Visualkan can fetch the live OpenRouter image catalog with provider, release date, and pricing details.
+When you use OpenRouter for standard `png` images, Visualkan can fetch the live OpenRouter image catalog with provider, release date, and pricing details.
 
-<details>
-<summary>Static vector (<code>svg</code>) &amp; GIF (<code>gif</code>, <code>animated-gif</code>) models</summary>
-
-#### Static vector (`svg` in `vector` mode)
+### Static vector (`svg` in `vector` mode)
 
 | Provider | API key variable | Models | Default |
 |---|---|---|---|
@@ -286,7 +341,7 @@ For standard `png` images on OpenRouter, Visualkan can fetch the live OpenRouter
 
 For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes), your AI agent can also write deterministic SVG directly and validate it with the runtime's `sanitize-svg` guard.
 
-#### GIF and animated GIF (`gif` and `animated-gif` in `gif` mode)
+### GIF and animated GIF (`gif` and `animated-gif` in `gif` mode)
 
 | Provider | API key variable | Models | Default |
 |---|---|---|---|
@@ -297,12 +352,9 @@ For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes
 > [!NOTE]
 > Few image models generate native SVG or GIF files. As of December 12, 2026, OpenRouter offers limited native support for both formats, so Visualkan separates `vector` and `gif` modes and disables live model discovery for both. In OpenRouter, `vector` mode (`svg`) defaults to `recraft/recraft-v4.1-vector`, while `gif` mode (`gif` and `animated-gif`) defaults to `google/gemini-nano-banana-3` and excludes `recraft/recraft-v4.1-vector`. Native Auto Mode tools output raster PNG or WebP images rather than SVG or animated GIF.
 
-</details>
+### Optional default provider and model overrides
 
-<details>
-<summary>Optional default provider &amp; model environment overrides</summary>
-
-Set these read-only environment variables manually to override defaults outside Auto Mode. Visualkan never writes config files or edits shell profiles. Always pair `*_MODEL` with its matching `*_PROVIDER` variable when multiple API keys are set.
+Set these read-only environment variables manually if you want a custom default outside Auto Mode. Visualkan never writes config files or edits shell profiles. Always pair `*_MODEL` with its matching `*_PROVIDER` variable whenever multiple API keys are set so Visualkan does not send a model slug to the wrong provider.
 
 | Environment variable | Mode | Purpose | Valid values |
 |---|---|---|---|
@@ -311,35 +363,35 @@ Set these read-only environment variables manually to override defaults outside 
 | `VISUALKAN_VECTOR_GIF_PROVIDER` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
 | `VISUALKAN_VECTOR_GIF_MODEL` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Default model for that provider | Curated `vector` or `gif` model (for example, `google/gemini-nano-banana-3`) |
 
-See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for OS setup steps.
+See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for Windows, macOS, and Linux setup steps.
 
-</details>
+## Scope and limitations
 
-## Scope and boundaries
-
-- **Chat-only content boundary.** Visualkan reads only text you paste or files you explicitly ask your AI agent to read into chat—keeping skills from scanning your workspace or `.env` files. See [the FAQ](docs/faq.md#can-visualkan-read-my-project-files-codebase-or-urls).
-- **Predictable API billing.** In API Mode, each generated image is one provider call, and `multi-frame` runs execute 3–5 concurrent calls via `batch-generate` after validating all prompts. OpenAI supports `--quality draft` (`medium`) for cheaper iteration before `--quality high`. Interrupted batches keep completed frames and your brief so you retry only failed frames.
-- **Strict vector and GIF validation.** Requested `svg`, `gif`, and `animated-gif` outputs are inspected byte-for-byte (`count_gif_frames` and `sanitize_svg`), stopping rather than saving mislabeled or static files.
-- **No persistent config writes.** Visualkan reads environment variables you manage and never writes config files or modifies shell profiles.
+- **Share files, code, or URLs in chat first.** Visualkan reads only content already shared in your conversation, such as text you paste or files you ask your AI agent to read first. This boundary keeps skills from scanning your workspace or reading files like `.env`. If you pass only a file path, the skill pauses and asks you to share the content. See [the FAQ](docs/faq.md#can-visualkan-read-my-project-files-codebase-or-urls) for examples.
+- **Per-image billing in API Mode.** Your provider bills each generated image call, and `multi-frame` runs send 3 to 5 concurrent calls through `batch-generate` after validating every prompt. The Step 4 confirmation plan always displays the call count before prompt construction or generation begins. OpenAI supports `--quality draft`, which maps to `medium`, for cheaper iteration before `--quality high`. If a batch fails partway through, finished frames remain on disk so you only retry failed frames. On quota or credit errors, Visualkan keeps your brief intact and waits for you to switch providers manually rather than switching billing accounts automatically.
+- **Strict vector and GIF format checks.** When you request `svg`, `gif`, or `animated-gif`, the runtime inspects the returned bytes, counts GIF image descriptor frames for `animated-gif`, and sanitizes SVG XML with `sanitize_svg`. If the output does not match the requested format, the runtime stops rather than saving a mislabeled or static file. Live OpenRouter model discovery stays disabled for `vector` and `gif` runs.
+- **No persistent config writes.** Visualkan never writes config files in your home directory or edits shell profiles. It reads custom defaults only from environment variables that you manage.
 
 ## Documentation
 
 | Guide | What it covers |
 |---|---|
-| [Quick start](docs/quick-start.md) | Five-minute walkthrough from installation to your first saved whiteboard image |
-| [Installation and configuration](docs/installation.md) | All 10 supported agents, terminal install, Python guide, API keys, and overrides |
+| [Quick start](docs/quick-start.md) | Five-minute walkthrough covering installation through your first saved whiteboard image |
+| [Installation and configuration](docs/installation.md) | AI agent commands, terminal install, Python guide, API keys, and override variables |
 | [Examples gallery](examples/README.md) | Twelve full skill runs with prompts, mid-work briefs, and output images |
-| [User guide](docs/user-guide.md) | All six styles, interview flow, Mermaid and file workflows, models, and outputs |
-| [Parameters reference](docs/parameters.md) | Complete list of shared and per-skill parameters with plain-language examples |
+| [User guide](docs/user-guide.md) | All six styles, interview flow, Mermaid and file workflows, models, and output files |
+| [Parameters reference](docs/parameters.md) | Complete list of shared and per-skill parameters with plain-language and shorthand examples |
 | [Architecture](docs/architecture.md) | Build pipeline (`src/` to `skills/`), standalone skill layout, and runtime flow |
-| [Security](docs/security.md) | Threat model, external HTTPS endpoints, SSRF and SVG guards, and remediations |
+| [Security](docs/security.md) | Threat model, external HTTPS endpoints, SSRF and SVG guards, and audit remediations |
 | [Troubleshooting](docs/troubleshooting.md) | Fixes for hidden skills, Windows Python issues, key errors, and format mismatches |
-| [FAQ](docs/faq.md) | Answers on Python, API keys, vector/GIF models, pricing, and data privacy |
+| [FAQ](docs/faq.md) | Answers about Python, API keys, vector and GIF models, pricing, and data privacy |
 | [Changelog](CHANGELOG.md) | Release notes and version history |
 
-## Contributing, credits, and license
+## Contributing and support
 
-Open an issue in [GitHub Issues](https://github.com/dapih/visualkan/issues) for bugs or questions, and review [docs/security.md](docs/security.md) for security boundaries. For pull requests, edit sources under `src/` (never generated files inside `skills/`), rebuild, and verify before committing:
+- **Questions and bugs.** Open an issue in [GitHub Issues](https://github.com/dapih/visualkan/issues) or check [Troubleshooting](docs/troubleshooting.md) and [FAQ](docs/faq.md).
+- **Security and data boundaries.** Review [docs/security.md](docs/security.md) for external endpoints, SVG sanitization, and credential handling.
+- **Pull requests.** Edit source templates and runtime code under `src/`, never generated files inside `skills/`. Rebuild and run the test suite before opening a PR:
 
 ```bash
 python scripts/build_skills.py
@@ -347,6 +399,8 @@ python scripts/build_skills.py --check
 python -m pytest
 ```
 
-See [docs/architecture.md](docs/architecture.md) and [docs/releasing.md](docs/releasing.md) for repository conventions.
+See [docs/architecture.md](docs/architecture.md) and [docs/releasing.md](docs/releasing.md) for repository and release conventions.
 
-Visualkan began as a fork of Eric Blue's `visual-explainer` skill and was rebuilt into six standalone style skills. Licensed under [MIT](LICENSE).
+## Credits and license
+
+Visualkan began as a fork of Eric Blue's `visual-explainer` skill and was rebuilt into six standalone style skills. It is licensed under MIT; see [LICENSE](LICENSE).
