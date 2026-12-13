@@ -87,9 +87,13 @@ jobs:
       - name: Extract release notes
         run: python scripts/release_notes.py notes "${{ needs.guard_and_channels.outputs.version }}" > /tmp/release-notes.md
 
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ needs.guard_and_channels.outputs.tag }}"
-          gh release create "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md --draft=false
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md
+          fi
