@@ -1,15 +1,15 @@
 # Releasing
 
-How to version, verify, and publish releases to `https://github.com/dapih/visualkan`.
+Follow these steps to version, verify, and publish releases to `https://github.com/dapih/visualkan`.
 
 ## Versioning
 
-`VERSION` holds the single bare semver value (for example `0.1.0`). Every release updates:
+`VERSION` holds the single bare semver value, such as `0.1.0`. Every release updates:
 
 1. `CHANGELOG.md` (summary table row plus `### v<version>` section).
 2. `VERSION`.
 3. Pinned tag examples in `docs/installation.md` (`#v<version>`).
-4. Generated skill directories and `.claude-plugin/plugin.json` via `python scripts/build_skills.py`.
+4. Generated skill directories and `.claude-plugin/plugin.json` with `python scripts/build_skills.py`.
 
 ## Release steps
 
@@ -30,7 +30,7 @@ How to version, verify, and publish releases to `https://github.com/dapih/visual
    git push origin refs/tags/v0.1.0
    ```
 
-Pushing `v<version>` runs `.github/workflows/release.yml`, which executes the cross-OS verification matrix, validates the tag and changelog, smoke-tests `npx skills add` for both a single skill and the full suite, and publishes the GitHub Release.
+Pushing `v<version>` triggers `.github/workflows/release.yml`. That workflow runs the cross-OS verification matrix, validates the tag and changelog, smoke-tests `npx skills add` for one skill and all six skills, and publishes the GitHub Release.
 
 ## Initial migration of `dapih/visualkan`
 
@@ -42,4 +42,4 @@ git tag archive/v0.0.3 refs/remotes/origin/old-main
 git push origin refs/tags/archive/v0.0.3
 ```
 
-Then push the rebuilt `main` cleanly after operator review.
+Push the rebuilt `main` after operator review.
