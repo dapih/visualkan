@@ -1,0 +1,55 @@
+{
+  "width": 1200,
+  "fps": 24,
+  "duration": 5.5,
+  "colors": 255,
+  "dither": "none",
+  "transparent_color": "#ff00ff",
+  "clip_to_base_alpha": true,
+  "max_size_mb": 2.0,
+  "reveals": [
+    {
+      "id": "arrow-1",
+      "axis": "x",
+      "start": 0.60,
+      "end": 1.00,
+      "exit": {"start": 4.65, "end": 5.35}
+    },
+    {
+      "id": "arrow-2",
+      "axis": "x",
+      "start": 1.15,
+      "end": 1.55,
+      "exit": {"start": 4.65, "end": 5.35}
+    },
+    {
+      "id": "arrow-3",
+      "axis": "x",
+      "start": 1.70,
+      "end": 2.10,
+      "exit": {"start": 4.65, "end": 5.35}
+    }
+  ],
+  "layers": [
+    {
+      "id": "stage-1",
+      "enter": {"start": 0.15, "end": 0.85, "from": [-24, 0]},
+      "exit": {"start": 4.65, "end": 5.35, "to": [12, 0]}
+    },
+    {
+      "id": "stage-2",
+      "enter": {"start": 0.70, "end": 1.40, "from": [-24, 0]},
+      "exit": {"start": 4.65, "end": 5.35, "to": [12, 0]}
+    },
+    {
+      "id": "stage-3",
+      "enter": {"start": 1.25, "end": 1.95, "from": [-24, 0]},
+      "exit": {"start": 4.65, "end": 5.35, "to": [12, 0]}
+    },
+    {
+      "id": "stage-4",
+      "enter": {"start": 1.80, "end": 2.50, "from": [-24, 0]},
+      "exit": {"start": 4.65, "end": 5.35, "to": [12, 0]}
+    }
+  ]
+}

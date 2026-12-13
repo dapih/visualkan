@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="390" viewBox="0 0 1200 390"
+     role="img" aria-labelledby="wf-dark-title wf-dark-desc">
+  <title id="wf-dark-title">How a Visualkan run works</title>
+  <desc id="wf-dark-desc">Four-stage Visualkan workflow: 01 Share Input, 02 Quick Interview, 03 Confirm Plan gate, and 04 Render and Check across six standalone output styles.</desc>
+
+  <!-- Base static frame -->
+  <g id="base-frame">
+    <rect x="1" y="1" width="1198" height="388" rx="24" fill="#0D1117" stroke="#2B3444" stroke-width="1.5"/>
+    <!-- Corner artboard registration marks -->
+    <path d="M 22 36 L 22 22 L 36 22" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 1164 22 L 1178 22 L 1178 36" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 22 354 L 22 368 L 36 368" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 1164 368 L 1178 368 L 1178 354" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Header -->
+    <text x="52" y="56"
+          fill="#F4F2EC"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="28" font-weight="700">How a Visualkan run works</text>
+    <text x="1148" y="54" text-anchor="end"
+          fill="#9CA6B8"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="18" font-weight="400">Prompt to verified visual with zero surprise credits</text>
+
+    <!-- Subtle track slots (visible in frame 0 before cards arrive) -->
+    <rect x="52" y="92" width="244" height="196" rx="14" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <rect x="336" y="92" width="244" height="196" rx="14" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <rect x="620" y="92" width="244" height="196" rx="14" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <rect x="904" y="92" width="244" height="196" rx="14" fill="none" stroke="#2B3444" stroke-width="1.5" stroke-dasharray="6 6"/>
+
+    <!-- Footer 6-style strip -->
+    <g transform="translate(52, 318)">
+      <text x="0" y="24"
+            fill="#9CA6B8"
+            font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
+            font-size="18" font-weight="500">6 outputs:</text>
+
+      <g transform="translate(124, 0)">
+        <rect x="0" y="0" width="150" height="36" rx="8" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="5" fill="#60A5FA"/>
+        <text x="32" y="24" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500">Whiteboard</text>
+
+        <rect x="162" y="0" width="152" height="36" rx="8" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+        <circle cx="180" cy="18" r="5" fill="#F59E0B"/>
+        <text x="194" y="24" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500">Infographic</text>
+
+        <rect x="326" y="0" width="166" height="36" rx="8" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+        <circle cx="344" cy="18" r="5" fill="#A78BFA"/>
+        <text x="358" y="24" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500">Presentation</text>
+
+        <rect x="504" y="0" width="132" height="36" rx="8" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+        <circle cx="522" cy="18" r="5" fill="#34D399"/>
+        <text x="536" y="24" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500">Diagram</text>
+
+        <rect x="648" y="0" width="136" height="36" rx="8" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+        <circle cx="666" cy="18" r="5" fill="#FB7185"/>
+        <text x="680" y="24" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500">Mindmap</text>
+
+        <rect x="796" y="0" width="128" height="36" rx="8" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+        <circle cx="814" cy="18" r="5" fill="#38BDF8"/>
+        <text x="828" y="24" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500">Mockup</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Stage 1 -->
+  <g id="stage-1">
+    <rect x="52" y="92" width="244" height="196" rx="14" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+    <rect x="72" y="112" width="46" height="28" rx="8" fill="#1C2330" stroke="#58A6FF" stroke-width="1.5"/>
+    <text x="95" y="132" text-anchor="middle" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">01</text>
+
+    <text x="72" y="174" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">Share Input</text>
+    <text x="72" y="210" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Topic, notes, or</text>
+    <text x="72" y="236" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Mermaid diagram</text>
+    <text x="72" y="262" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">shared in chat</text>
+  </g>
+
+  <!-- Arrow 1 -->
+  <g id="arrow-1">
+    <line x1="302" y1="190" x2="326" y2="190" stroke="#58A6FF" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 320 183 L 330 190 L 320 197" fill="none" stroke="#58A6FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Stage 2 -->
+  <g id="stage-2">
+    <rect x="336" y="92" width="244" height="196" rx="14" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+    <rect x="356" y="112" width="46" height="28" rx="8" fill="#1C2330" stroke="#F0A44B" stroke-width="1.5"/>
+    <text x="379" y="132" text-anchor="middle" fill="#F0A44B" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">02</text>
+
+    <text x="356" y="174" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">Quick Interview</text>
+    <text x="356" y="210" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Pick style options,</text>
+    <text x="356" y="236" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">language, format</text>
+    <text x="356" y="262" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">&amp; frame count</text>
+  </g>
+
+  <!-- Arrow 2 -->
+  <g id="arrow-2">
+    <line x1="586" y1="190" x2="610" y2="190" stroke="#58A6FF" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 604 183 L 614 190 L 604 197" fill="none" stroke="#58A6FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Stage 3 (Gate) -->
+  <g id="stage-3">
+    <rect x="620" y="92" width="244" height="196" rx="14" fill="#161B24" stroke="#3FB950" stroke-width="2"/>
+    <rect x="640" y="112" width="104" height="28" rx="8" fill="#1C2330" stroke="#3FB950" stroke-width="1.5"/>
+    <text x="692" y="132" text-anchor="middle" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">03 · GATE</text>
+
+    <text x="640" y="174" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">Confirm Plan</text>
+    <text x="640" y="210" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Review 7-field brief</text>
+    <text x="640" y="236" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">&amp; exact API calls</text>
+    <text x="640" y="262" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">before rendering</text>
+  </g>
+
+  <!-- Arrow 3 -->
+  <g id="arrow-3">
+    <line x1="870" y1="190" x2="894" y2="190" stroke="#3FB950" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 888 183 L 898 190 L 888 197" fill="none" stroke="#3FB950" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Stage 4 -->
+  <g id="stage-4">
+    <rect x="904" y="92" width="244" height="196" rx="14" fill="#161B24" stroke="#2B3444" stroke-width="1.5"/>
+    <rect x="924" y="112" width="46" height="28" rx="8" fill="#1C2330" stroke="#A78BFA" stroke-width="1.5"/>
+    <text x="947" y="132" text-anchor="middle" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">04</text>
+
+    <text x="924" y="174" fill="#F4F2EC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">Render &amp; Check</text>
+    <text x="924" y="210" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Auto or API batch</text>
+    <text x="924" y="236" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">saved to folder</text>
+    <text x="924" y="262" fill="#9CA6B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">+ label check</text>
+  </g>
+</svg>
