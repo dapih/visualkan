@@ -8,7 +8,9 @@ visualkan-output/
 skills-lock.json
 temp/
 
-# Private developer and agent docs (kept locally, excluded from public repo)
+# Private developer and agent docs/tooling (kept locally, excluded from public repo)
+.agents/
+.claude/
 AGENTS.md
 CLAUDE.md
 docs/lessons.md

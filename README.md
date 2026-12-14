@@ -83,23 +83,34 @@ npx skills add dapih/visualkan -s visualkan-whiteboard
 ```
 See [Pick the style you need](#pick-the-style-you-need) for all six skills.
 
-For Claude Code, Antigravity, Codex, Gemini CLI, or manual installation, see [Install Visualkan](#install-visualkan).
+For AI agent specific or manual installation, see [Install Visualkan](#install-visualkan).
 
 ### 2. Set an API key only if needed
 
-Antigravity, Gemini CLI, Codex CLI, and ChatGPT Desktop run in Auto Mode with no API key or Python setup. Claude Code, Cursor, and OpenCode run in API Mode, which requires Python 3.10 or later and an `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` environment variable. See [Option 2: API Mode](#option-2-api-mode-openai-gemini-or-openrouter) for setup steps.
+Antigravity, Codex CLI, and ChatGPT Desktop run in Auto Mode with no API key or Python setup. Claude Code, Cursor, and OpenCode run in API Mode, which requires Python 3.10 or later and an `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` environment variable. See [Option 2: API Mode](#option-2-api-mode-openai-gemini-or-openrouter) for setup steps.
 
 ### 3. Run your first visual in chat
 
 ```text
 /visualkan-whiteboard Explain how DNS works
 ```
-Accept the interview defaults or reply `use defaults`, approve the Step 4 confirmation plan, and inspect the saved file:
+Accept the interview defaults or reply `use defaults`, approve the confirmation plan, and inspect the generated file:
 ```text
 visualkan-output/whiteboard_20261212_011530.png
 ```
 
 See the [Quick start guide](docs/quick-start.md) for the full five-minute walkthrough.
+
+### 4. Auto Mode vs. API Mode
+
+| Mode | Supported AI agents | Requirements |
+|---|---|---|
+| Auto Mode | Antigravity (all CLI, Desktop, and IDE apps), Codex CLI, ChatGPT Desktop app | Gemini and OpenAI have already shipped their AI agents with built-in image generation models (Nano Banana and GPT-Image), so no extra setup, no API key, and no Python is required |
+| API Mode | Claude Code, Cursor, OpenCode, and AI agents without built-in AI image models | Python 3.10 or newer, plus `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` |
+
+> [!NOTE]
+> Even in Auto Mode, you can switch any run to API Mode if you have Python 3.10+ installed and set an API key. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all supported AI agents.
+> You may need API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a paid subscription, considering you will only get very limited image generation on a Google AI or ChatGPT free plan. 
 
 ## Pick the style you need
 
@@ -116,11 +127,11 @@ All six skills let you set the output language in plain text, defaulting to your
 
 ## How a run works
 
-1. **Share what you want to visualize.** Type a topic, paste notes or a Mermaid diagram, or ask your AI agent to read a file into chat before calling a skill. Mermaid `LR` and `RL` flows select `1536x1024` landscape by default, and tall `TD` and `TB` flows select `1024x1536` portrait.
-2. **Choose deterministic settings in Part 1.** Pick style-specific options such as `device`, `variant`, `theme`, `fidelity`, or `layout`. You can also set the output language, format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, `single` or `multi-frame` mode, and whether to save a companion Markdown brief alongside the image. Reply `"use defaults"` to skip ahead to Content Analysis when your input already has enough structure.
-3. **Refine the idea in Part 2.** Answer 1 to 3 targeted questions, each with a recommended default. If your topic is too dense for one legible image, the skill suggests a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
-4. **Confirm the plan in Step 4.** Review the 7-field Content Analysis, extracted sections, `Options`, `Language`, `Output`, output directory, route, and `API calls` count. No prompt is written and no API credits are spent until you approve.
-5. **Generate and inspect in Steps 5 to 7b.** After approval, the skill writes the prompt, validates required headers and placeholders, and generates the output. Multi-frame runs execute concurrently with `batch-generate` in API Mode, or with parallel native tool calls in Auto Mode when supported. Finished images and optional `.md` briefs save to `visualkan-output/`, or to an approved directory when no workspace is open. On vision-capable AI agents, Visualkan checks the saved image for garbled labels so you can fix a single detail or frame without starting over. If a batch or quota error interrupts a multi-frame run, completed frames stay on disk and Visualkan keeps your brief so you can retry or switch routes for only the failed frames.
+1. **Share what you want to visualize.** Type a topic, paste notes, code, data, or a Mermaid diagram, or ask your AI agent to read a file into chat before calling a skill. Mermaid `LR` and `RL` flows select `1536x1024` landscape by default, and tall `TD` and `TB` flows select `1024x1536` portrait.
+2. **Quick Interview 1: Choose settings** Pick style-specific options such as `device`, `variant`, `theme`, `fidelity`, or `layout`. You can also set the output language, format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, `single` or `multi-frame` mode, and whether to save a companion brief alongside the image. Reply with `"use defaults"` to skip ahead to Content Analysis when your input already has enough structure.
+3. **Quick Interview 2: Refine the idea** Answer 1-3 more questions to refine the plan, each with a recommended default. If your topic is too dense for one legible image, the skill suggests a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
+4. **Confirm the plan.** Review the Content Analysis, extracted sections, `Options`, `Language`, `Output`, output directory, route, and `API calls` count. No prompt is written and no image is generated until you approve.
+5. **Generate and inspect.** After approval, the skill writes the prompt and generates the output. Finished images and optional `.md` briefs save to `visualkan-output/`, or to your preferred directory when no workspace is open. On vision-capable AI agents, Visualkan checks the saved image for garbled labels so you can fix a single detail or frame without starting over. If a batch or quota error interrupts a multi-frame run, completed frames stay on disk and Visualkan keeps your brief so you can retry or switch routes for only the failed frames.
 
 ## Usage examples
 
@@ -157,7 +168,7 @@ Saved output example: `<your-root-project-directory>/visualkan-output/diagram_20
 
 ## Install Visualkan
 
-See [supported AI agents](docs/installation.md#supported-ai-agents) for all 10 supported tools and their project and global skills directories.
+See [supported AI agents](docs/installation.md#supported-ai-agents) for all supported tools and their specific installation instructions.
 
 ### Option A: Install from inside your AI agent
 
@@ -188,6 +199,13 @@ Pick your AI agent below and run its steps.
 </details>
 
 <details>
+<summary>Gemini CLI</summary>
+
+As of June 18, 2026, Google has officially ended Gemini CLI and urges customers to switch to Antigravity CLI. Visualkan also supports Antigravity, which has replaced Gemini CLI. Please see skills installation instructions for Antigravity.
+
+</details>
+
+<details>
 <summary>Codex CLI and ChatGPT Desktop</summary>
 
 1. Open Codex CLI or ChatGPT Desktop.
@@ -196,21 +214,6 @@ Pick your AI agent below and run its steps.
    $skill-installer Install skills from https://github.com/dapih/visualkan
    ```
 3. Restart Codex after installation finishes so the new skills appear.
-
-</details>
-
-<details>
-<summary>Gemini CLI</summary>
-
-1. Run Gemini CLI's skill installer in your terminal:
-   ```bash
-   gemini skills install https://github.com/dapih/visualkan.git
-   ```
-   To install only one style skill, add `--path`:
-   ```bash
-   gemini skills install https://github.com/dapih/visualkan.git --path skills/visualkan-whiteboard
-   ```
-2. Inside your active Gemini CLI session, run `/skills reload` to load the new skills.
 
 </details>
 
@@ -225,26 +228,32 @@ Pick your AI agent below and run its steps.
 
 </details>
 
-### Option B: Install from your terminal
+### Option B: Install from your terminal (PowerShell, Windows Terminal, Command Prompt, Linux terminal, etc.)
 
-If you have Node.js installed, run `npx skills add` in your project folder:
-
+If you have Node.js installed, open a terminal and run `npx skills add` from your workspace or project root directory:
 ```bash
+cd <path-to-your-project-root-directory>
 npx skills add dapih/visualkan
 ```
 
-Install one standalone skill or install globally across all projects:
-
+Install one standalone skill:
 ```bash
 npx skills add dapih/visualkan -s visualkan-whiteboard
+```
+
+Install all skills globally on your system:
+```bash
 npx skills add dapih/visualkan -g
 ```
+If you prefer to install skills globally, you can run `npx` command from any directory.
 
 ### Option C: Manual folder copy
 
-Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your AI agent's skills directory. See [Installation and configuration](docs/installation.md) for the skills folder path of each tool.
+Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your AI agent's skills directory. Most AI agents like Codex, Claude Code, Antigravity, OpenCode and many others can recognize and execute any skill stored in `~/.agents/skills/` (Linux, WSL, and MacOS), `C:\Users\<your-windows-username>\.agents\skills\` (Windows), or `<your-project-root>/.agents/skills` (project specific) directory. See [Installation and configuration](docs/installation.md) for the skills folder path of each tool.
 
-**Verify your installation.** Type `/visualkan-` in chat to confirm the skills appear. In API Mode, you can also check available keys and default models from your terminal:
+### Verify your installation
+
+Type `/visualkan-` in chat to confirm the skills are recognized and appear. In certain cases, you may need to restart your AI agent after installation. In API Mode, you can also check available API keys, providers, and default models from your terminal.
 
 <details>
 <summary>Linux, macOS, and WSL</summary>
@@ -252,17 +261,19 @@ Clone or download this repository and copy any `skills/visualkan-<style>/` folde
 ```bash
 python3 "<skill-dir>/scripts/visualkan_runtime.py" status
 ```
-Replace `<skill-dir>` with the absolute path to the installed skill directory, such as `~/.agents/skills/visualkan-whiteboard` or `my-project/.agents/skills/visualkan-mindmap`.
+Replace `<skill-dir>` with the absolute path to installed skill directory, such as `~/.agents/skills/visualkan-whiteboard` or `my-project/.agents/skills/visualkan-infographic`.
 
 </details>
 
 <details>
-<summary>Windows (Command Prompt)</summary>
+<summary>Windows</summary>
 
-```bash
-python "<skill-dir>/scripts/visualkan_runtime.py" status
+```powershell
+python "<skill-dir>\scripts\visualkan_runtime.py" status
 ```
-Replace `<skill-dir>` with the absolute path to the installed skill directory, such as `C:\Users\<username>\.agents\skills\visualkan-whiteboard` or `C:\Users\<username>\my-project\.agents\skills\visualkan-mindmap`.
+Replace `<skill-dir>` with the absolute path to installed skill directory, such as `C:\Users\your-user-profile\.agents\skills\visualkan-whiteboard` or `C:\Works\my-project\.agents\skills\visualkan-infographic`.
+
+**Note:** *Windows uses backslash ("\") as the default directory separator, but if you are using Windows 11, you can type both backslash and forward slash ("/") in Windows PowerShell, Command Prompt, and Windows Terminal.*
 
 </details>
 
@@ -272,50 +283,62 @@ Visualkan works in two modes depending on your AI agent.
 
 ### Option 1: Auto Mode (no API key or Python needed)
 
-Antigravity, Gemini CLI, Codex CLI, and ChatGPT Desktop include built-in image generation. You do not need an API key, model list, or Python installation. If you install Python 3.10 or later and set a provider API key, you can still switch to API Mode for any run in your prompt, the Part 1 interview, or the Step 4 confirmation plan.
+Antigravity CLI, Antigravity Desktop, Antigravity IDE, Codex CLI, and ChatGPT Desktop include built-in image generation using Google's Nano Banana or OpenAI's GPT-Image models. You don't need an API key, model list, Python installation, or any extra setup. You can still switch to API Mode for any run in your prompt if you install Python 3.10 or newer and set a provider API key.
+Please note that you may need API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a paid subscription, considering you will only get very limited image generation on a Google AI or ChatGPT free plan. 
 
 ### Option 2: API Mode (OpenAI, Gemini, or OpenRouter)
 
-Claude Code, OpenCode, Cursor, and other AI agents without a built-in image tool use API Mode. Each skill bundles `scripts/visualkan_runtime.py`, built from `src/shared/runtime.py`, which runs on Python 3.10 or later using only the Python standard library with no `pip install` packages.
+Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in image tool use API Mode. Each skill bundles `scripts/visualkan_runtime.py`, built from `src/shared/runtime.py`, which runs on Python 3.10 or later using only the Python standard library without requiring external package installations.
 
 > [!NOTE]
-> Python is not needed to install Visualkan skills or to run Auto Mode. AI agents do not install Python automatically. Most macOS and Linux systems include Python 3, and Windows users running API Mode can install it from [python.org/downloads](https://www.python.org/downloads/).
+> Python is not needed to install Visualkan skills or to run Auto Mode. AI agents do not install Python automatically, but most macOS and Linux distributions already include Python 3.xx. Windows users who want to use API mode can install it from [python.org/downloads](https://www.python.org/downloads/).
 
-1. **Confirm Python 3.10 or later.** For API Mode only, run `python3 --version` on macOS or Linux, or `python --version` on Windows.
+1. **Confirm Python 3.10 or newer.** For API Mode only, run `python3 --version` on macOS or Linux, or `python --version` on Windows.
 2. **Create one API key.** Get a key from your chosen provider:
    - OpenAI (`OPENAI_API_KEY`): [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
    - Google Gemini (`GEMINI_API_KEY`): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
    - OpenRouter (`OPENROUTER_API_KEY`): [openrouter.ai/keys](https://openrouter.ai/keys)
 3. **Store your API key as an environment variable.** Set it before starting your AI agent:
 
-   **Windows PowerShell (current window only):**
+   <details>
+   <summary>Windows</summary>
+
+   **Method 1 (temporary/current window only):**
+
+   You must run this command in Windows PowerShell for each open window or every time you start new session in AI agents:
    ```powershell
    $env:OPENAI_API_KEY = "sk-..."
    ```
 
-   <details>
-   <summary>Windows (permanent across restarts)</summary>
+   **Method 2 (permanent across restarts):**
 
-   1. Press the **Windows** key and type `env`.
-   2. Open **Edit environment variables for your account**.
-   3. Under **User variables**, click **New**.
-   4. Enter `OPENAI_API_KEY` (or `GEMINI_API_KEY` or `OPENROUTER_API_KEY`) as **Variable name**.
-   5. Paste your key as **Variable value** and click **OK** on every dialog.
-   6. Close and reopen your terminal and AI agent.
+    1. Press the **Windows** key or click on the search box on the taskbar and type `env`.
+    2. Open **Edit environment variables for your account**.
+    3. Under **User variables**, click **New**.
+    4. Enter `OPENAI_API_KEY` (if you have an OpenAI paid subscription), `GEMINI_API_KEY` (if you have a Google AI paid subscription), or `OPENROUTER_API_KEY` (if you have signed up for OpenRouter service) as **Variable name**.
+    5. Paste your key as **Variable value** and click **OK** on every dialog.
+    6. Close and reopen your terminal and AI agent.
 
    </details>
 
-   **macOS (`~/.zshrc`):**
+   <details>
+   <summary>macOS (`~/.zshrc`):</summary>
+
    ```bash
    echo 'export OPENAI_API_KEY="sk-..."' >> ~/.zshrc
    source ~/.zshrc
    ```
 
-   **Linux (`~/.bashrc`):**
+   </details>
+   
+   <details>
+   <summary>Linux (`~/.bashrc`):</summary>
    ```bash
    echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc
    source ~/.bashrc
    ```
+
+   </details>
 
 See [Installation and configuration](docs/installation.md#image-generation-setup) for full provider and operating system setup steps.
 
@@ -363,7 +386,7 @@ Set these read-only environment variables manually if you want a custom default 
 | `VISUALKAN_VECTOR_GIF_PROVIDER` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
 | `VISUALKAN_VECTOR_GIF_MODEL` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Default model for that provider | Curated `vector` or `gif` model (for example, `google/gemini-nano-banana-3`) |
 
-See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for Windows, macOS, and Linux setup steps.
+See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for step-by-step instructions and examples on setting default providers and models for your AI agent on Windows, macOS, and Linux.
 
 ## Scope and limitations
 
