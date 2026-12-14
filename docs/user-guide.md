@@ -29,39 +29,39 @@ See the [Parameters reference](parameters.md) for the complete list of shared an
 
 ## Use API mode and specific image models
 
-**Note:** The agent will throw an error if you haven't set up *any* API key in the environment variables yet, or if your existing API key is *not* valid.
+Visualkan never switches silently between Auto Mode and API Mode, across providers, or to a fallback model.
 
-Example 1:
+Example 1 (Switch from Auto Mode to API Mode):
 
 ```text
-/visualkan-infographic Use API Mode to summarize latest stock market news in Indonesia for last 6 months. 
+/visualkan-infographic Use API Mode to summarize latest stock market news in Indonesia for last 6 months.
 ```
 
-Agent automatically runs the skill in API mode with default provider and default image model. Note that explicitly prompting "Use API Mode" is only neccessary if you are working with Antigravity, Codex CLI, or ChatGPT Desktop, to force them switch from auto mode to API mode. Any AI agent other than Google's and OpenAI's will automatically run in API mode since they don't have built-in image generation capabilities.
+The agent runs in API Mode using your configured default provider and model. Explicit `"Use API Mode"` phrasing is needed only in Auto Mode agents (Antigravity, Codex CLI, ChatGPT Desktop). Agents without a built-in image tool (Claude Code, Cursor, OpenCode, Pi) already run in API Mode by default. If no API key or Python 3.10+ is configured when you ask for API Mode, the agent pauses, prints the missing setup steps, and lets you either add a key or switch that run back to Auto Mode. Conversely, if you ask for `"Auto Mode"` in an API-only agent such as Claude Code, the agent explains that no native image tool is available and offers to run API Mode (or LLM-authored SVG where supported) instead of billing an API key silently.
 
-Example 2:
+Example 2 (Choose a provider):
 
 ```text
 /visualkan-whiteboard Explain GHG Protocol Standards using provider=openai
 ```
 
-Agent automatically runs the skill in API mode with OpenAI provider and OpenAI's default model. Note that explicitly prompting "use API mode" is not neccessary needed since you already mentioned "provider=openai". If you haven't set up your OpenAI API key in the environment variables, the agent will ask if you want to use default model or try available models from other providers.
+The agent runs in API Mode with OpenAI and its default model (`gpt-image-2.6-sunburst`) without needing `"use API mode"` in the prompt. If `OPENAI_API_KEY` is missing, the agent reports the missing key and lists your other configured API providers (or Auto Mode if supported) instead of switching silently.
 
-Example 3:
+Example 3 (Choose an OpenRouter model, prefix check, and typos):
 
 ```text
 /visualkan-diagram Show me the structure of US Federal Government with provider=openrouter and model=black-forest-labs/flux-3-1-image
 ```
 
-Agent automatically runs the skill in API mode using FLUX 3.1 model from OpenRouter. It will throw an error if you haven't set up your OpenRouter API key in the environment variables or if FLUX 3.1 is currently not supported or not available, and ask if you want to use default model or try current available models.
+The agent runs in API Mode using `black-forest-labs/flux-3-1-image` on OpenRouter. For OpenRouter, Visualkan expects `provider/model` slugs: if you write an unprefixed ID or friendly name like `model=gemini-nano-banana-3` or `"Google Nano Banana 3"`, the agent resolves it to `google/gemini-nano-banana-3` and confirms the exact slug at Step 4. If you type a misspelled ID (`gmni-nano-banan-3`) or an unavailable model (`gemini-nano-banana-5`), Visualkan rejects it before generating, checks `discover-openrouter` for `png` runs, and shows `"Did you mean"` suggestions or defaults instead of guessing silently.
 
-Example 4:
+Example 4 (Request an older or specific model while in Auto Mode):
 
 ```text
-/visualkan-mockup Use Nano Banana 2.1 to create a mobile app UI for a personal habit tracker with 3 main habit tracking screens. 
+/visualkan-mockup Use Nano Banana 2.1 to create a mobile app UI for a personal habit tracker with 3 main habit tracking screens.
 ```
 
-If you are in Antigravity (auto mode by default), mentioning `Nano Banana 2.1` will also trigger the agent to switch to API mode since it's such an older image model and Antigravity is determined to automatically use Gemini's latest image generation model only (which for now is `Nano Banana 3`). Agent will then try to find and use `Nano Banana 2.1` from Google Gemini API (if you have set up the API key), or switch to OpenRouter as last resort. If you only have OpenAI API key, the agent will prompt a notification and ask if you want to use OpenAI's default model or try other GPT-image models.
+Built-in Auto Mode tools always run the agent's latest built-in model (for example, `Nano Banana 3` in Antigravity) and cannot pin an older model. Requesting `Nano Banana 2.1` or `gemini-nano-banana-2.1` triggers API Mode resolution instead of silently falling back to Auto Mode. The agent checks `GEMINI_API_KEY` first, then checks OpenRouter (including live `discover-openrouter` for `png` runs) if `OPENROUTER_API_KEY` is set and asks for explicit approval if found there. If neither key is set or the model is unavailable, the agent explains why and lets you add a key, pick an available model from configured providers, or explicitly choose Auto Mode's latest model.
 
 ## How the interview and pre-filling work
 
@@ -87,8 +87,8 @@ Examples:
 
 ### Fast-path and confirmation gate
 
-1. **Part 1 (Deterministic options).** Pre-fill or confirm style-specific options (`device`, `variant`, `theme`, `fidelity`, `layout`), output language, output (`image only` or `image + markdown brief`), and generation route before size and orientation resolve. Reply `"use defaults"` to skip remaining Part 1 and Part 2 questions whenever your material already meets the density floor.
-2. **Part 2 (Adaptive brainstorming).** The skill asks 1 to 3 targeted questions with recommended answers and checks density floors without inventing filler claims: `simple` needs 3 sections, `moderate` needs 5, and `detailed` needs 8. When content is too dense for one legible image, such as a `detailed` single-frame infographic or a presentation with 6+ takeaways, it recommends `multi-frame` mode.
+1. **Part 1 (Wizard settings).** Pre-fill style options (`device`, `variant`, `theme`, `fidelity`, `layout`), output language, output (`image only` or `image + markdown brief`), and generation route from your prompt, then ask only unanswered items in 1 to 2 calm wizard turns (up to 3 tabbed questions per turn, or one question at a time in plain text) with defaults marked first. Reply `"use defaults"` at any turn to skip remaining Part 1 and Part 2 questions whenever your material already meets the density floor.
+2. **Part 2 (Adaptive brainstorming).** When needed, the skill asks 1 to 3 targeted questions with recommended answers (keeping the full interview within 1 to 3 turns) and checks density floors without inventing filler claims: `simple` needs 3 sections, `moderate` needs 5, and `detailed` needs 8. When content is too dense for one legible image, such as a `detailed` single-frame infographic or a presentation with 6+ takeaways, it recommends `multi-frame` mode.
 3. **Content Analysis and Step 4 Confirmation Gate.** The skill reads `references/style-template.md`, writes the 7-field Content Analysis separating traced claims, specimen text, and connective accents, and prints the confirmation summary. That summary lists `Variant` or `Device`, `Output`, and the exact `API calls` count (`3 to 5` calls for `multi-frame`) before any 300+ word prompt is built or any image tool runs.
 4. **Post-generation visual check (Step 7b).** On vision-capable AI agents, Visualkan inspects the saved image against your Content Analysis for garbled labels or missing sections. Where supported, it delegates that check to a read-only vision subagent so high-resolution image tokens stay out of your main chat, letting you fix a single detail or frame without starting from Step 0.
 
@@ -151,7 +151,7 @@ Every skill asks for your output format in Part 1:
 | --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `microsoft/mai-image-2.7`, `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `microsoft/mai-image-2.7` |
+| OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst`, `microsoft/mai-image-2.7` | `bytedance-seed/seedream-5-5` |
 
 ### OpenRouter live model discovery (`png` only)
 

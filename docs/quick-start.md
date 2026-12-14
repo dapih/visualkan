@@ -32,29 +32,32 @@ In your AI agent chat, type:
 /visualkan-whiteboard Explain how DNS resolution works
 ```
 
-## 4. Complete the two-part interview
+## 4. Complete the 1 to 3 turn interview wizard
 
-The skill runs a short interview before building the prompt or generating anything.
+The skill runs a short step-by-step wizard (never dumping every setting at once) before building the prompt or generating anything. Any option you already mentioned is skipped automatically, and defaults sit first on every question.
 
-### Part 1: Deterministic options
+### Part 1: Wizard settings (1 to 2 short turns)
 
-Your AI agent asks you to confirm core settings, with defaults marked:
+In AI agents with interactive tabs, your AI agent shows up to 3 unanswered questions per turn (or asks 1 focused question at a time in plain text). For example, Turn 1 covers Canvas and Format:
 
 ```text
-1. Output format: png (default), svg, gif, animated-gif
-2. Size and orientation: Landscape 1536x1024 (default), Portrait 1024x1536, Square 1024x1024
-3. Draw feel: sketch, normal (default), polished
-4. Information density: simple (3 to 4 sections), moderate (5 to 7, default), detailed (8 to 12)
-5. Frame mode: single (default), multi-frame (3 to 5 progressive frames)
-6. Output language: Matches your input language (default)
-7. Output: image only (default), image + markdown brief
+1. Output format: png (Recommended), svg, gif, animated-gif
+2. Size and orientation: Landscape 1536x1024 (Recommended), Portrait 1024x1536, Square 1024x1024
 ```
 
-Reply `Use defaults` to skip to Content Analysis if your topic already has enough detail, or name any changes you want, such as `Use sketch draw feel`.
+Turn 2 covers Feel, Scope, and Output:
 
-### Part 2: Adaptive brainstorming
+```text
+1. Draw feel: normal (Recommended), sketch, polished
+2. Information density: moderate (5 to 7, Recommended), simple (3 to 4), detailed (8 to 12)
+3. Frame mode: single (Recommended), multi-frame (3 to 5 progressive frames)
+```
 
-Next, your AI agent asks 1 to 3 targeted questions about your audience and content, each with a recommended option. For DNS resolution, it might ask:
+Reply `Use defaults` at any turn to skip ahead to Content Analysis if your topic already has enough detail, or adjust any setting in plain language such as `Use sketch draw feel`.
+
+### Part 2: Adaptive brainstorming (optional final turn)
+
+If the topic needs focus or is too dense for one image, your AI agent asks 1 to 3 targeted questions with recommended options. For DNS resolution, it might ask:
 
 ```text
 1. Who is the main reader?

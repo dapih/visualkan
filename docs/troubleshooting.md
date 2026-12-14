@@ -35,6 +35,22 @@ Use these fixes for common installation, environment, and image generation error
 2. If empty, follow [Installation and configuration](installation.md#step-3-store-your-api-key-as-an-environment-variable).
 3. Close and reopen your terminal and AI agent after saving a permanent variable.
 
+## Requested Auto Mode in Claude Code, Cursor, OpenCode, or Pi
+
+**Symptom.** You asked for Auto Mode, and Visualkan paused instead of generating an image.
+
+**Cause.** Those AI agents do not ship a built-in image generation tool. Auto Mode is available only in Antigravity, Codex CLI, and ChatGPT Desktop, and Visualkan refuses to fall back to paid API calls silently.
+
+**Fix.** Confirm running the job in API Mode with a configured key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`), or choose LLM-authored SVG via `sanitize-svg` on `diagram`, `structured` mindmap, or `mockup` runs.
+
+## Unrecognized model ID, typo, or missing OpenRouter prefix
+
+**Symptom.** `visualkan_runtime.py` rejects a requested model with `"must use provider/model format"`, `"not in the curated ... list"`, or a `"Did you mean: ...?"` hint.
+
+**Cause.** OpenRouter model IDs require a `provider/model` prefix (for example `google/gemini-nano-banana-3`, not `gemini-nano-banana-3`), or the model name contains a typo or does not exist.
+
+**Fix.** Confirm the suggested `provider/model` slug, run `status --mode <standard|vector|gif>` to view curated IDs, or run `discover-openrouter --mode standard` for unlisted OpenRouter `png` models.
+
 ## Provider returned PNG or single-frame GIF instead of SVG or animated GIF
 
 **Symptom.** You requested `svg`, `gif`, or `animated-gif`, and Visualkan stopped with `Requested SVG output, but the provider returned "png" data instead` or rejected a 1-frame GIF for `animated-gif`.

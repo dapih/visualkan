@@ -41,7 +41,7 @@ Yes. All six skills include an output language step during the interview rather 
 
 - **OpenAI.** Start with the default `gpt-image-2.6-sunburst`.
 - **Gemini.** Start with the default `gemini-nano-banana-3`. Google AI Studio often provides a free tier to try.
-- **OpenRouter.** Start with `microsoft/mai-image-2.7` for `png` (`standard` mode), `recraft/recraft-v4.1-vector` for `svg` (`vector` mode), or `google/gemini-nano-banana-3` for `gif` and `animated-gif` (`gif` mode). Use OpenRouter's live discovery during the interview for `png` if you want to compare prices and newer models.
+- **OpenRouter.** Start with `bytedance-seed/seedream-5-5` for `png` (`standard` mode), `recraft/recraft-v4.1-vector` for `svg` (`vector` mode), or `google/gemini-nano-banana-3` for `gif` and `animated-gif` (`gif` mode). Use OpenRouter's live discovery during the interview for `png` if you want to compare prices and newer models.
 
 ## How much does generating an image cost?
 
@@ -60,9 +60,10 @@ Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview:
 - **`gif` and `animated-gif` (`gif` mode).** Routes OpenRouter to `google/gemini-nano-banana-3` by default. `recraft/recraft-v4.1-vector` is excluded because it outputs SVG rather than GIF frames. For `animated-gif`, the runtime counts GIF image descriptor blocks with `count_gif_frames` and rejects single-frame static GIFs.
 - **Auto Mode note.** Built-in AI agent image tools usually output raster PNG or WebP images. If you pick `svg`, `gif`, or `animated-gif` in Auto Mode, Visualkan warns you and offers switching to API Mode or `png`.
 
-## Can I switch from Auto Mode to API Mode on Antigravity, Gemini CLI, or Codex?
+## Can I switch between Auto Mode and API Mode?
 
-Yes. Ensure Python 3.10 or later and your target provider's API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) are set in your environment. Then ask for API Mode and the provider or model in your prompt (such as `Switch to API Mode with OpenAI gpt-image-2.6-sunburst`), in Part 1 of the interview, or at the Step 4 Confirmation Gate.
+- **Auto Mode to API Mode (Antigravity, Codex CLI, ChatGPT Desktop).** Yes. Ensure Python 3.10 or later and your target provider's API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) are set in your environment, then ask for API Mode, a provider, or a specific model (such as `Use Nano Banana 2.1`). If no key is set, Visualkan pauses with setup instructions and asks whether to configure a key or stay in Auto Mode rather than switching silently.
+- **API-only agents to Auto Mode (Claude Code, OpenCode, Cursor, Pi).** These agents do not include a built-in image tool. If you ask for Auto Mode there, Visualkan informs you transparently instead of billing an API key silently, and offers API Mode or zero-cost LLM-authored SVG where supported.
 
 ## What happens if my subscription quota or API credits run out mid-run?
 

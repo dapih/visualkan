@@ -8,6 +8,7 @@ installed skill runs with zero external files or third-party packages.
 
 import base64
 import binascii
+import difflib
 import ipaddress
 import json
 import os
@@ -25,7 +26,7 @@ from pathlib import Path
 
 # BEGIN_BAKED_CONFIG
 STYLE_CONFIG = {'name': 'visualkan-infographic', 'style_key': 'infographic', 'title': 'Visualkan Infographic', 'description': 'Turn text-heavy content, processes, and comparisons into structured editorial infographics via an interactive interview.', 'default_size': '1024x1536', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'infographic', 'extra_options': [{'name': 'layout', 'choices': ['numbered-steps', 'comparison', 'timeline', 'summary-cards'], 'default': 'numbered-steps'}], 'required_headers': ['CANVAS', 'HEADER', 'COLOR PALETTE', 'LAYOUT', 'SECTIONS|NUMBERED SECTIONS', 'FLOW AND CONNECTIONS', 'TYPOGRAPHY', 'OVERALL FEEL']}
-MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'microsoft/mai-image-2.7', 'models': [{'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}, {'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro'}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'gif': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'google/gemini-nano-banana-3', 'models': [{'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
+MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': [{'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro'}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}]}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'gif': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'google/gemini-nano-banana-3', 'models': [{'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
 # END_BAKED_CONFIG
 
 PROMPT_MIN_WORDS = 300
@@ -162,6 +163,47 @@ def validate_model_slug(model):
     return model
 
 
+def suggest_models(mode, provider, requested, models_config=None, limit=3):
+    """Return up to `limit` curated model IDs matching an unprefixed, labeled, or misspelled query."""
+    if not isinstance(requested, str) or not requested.strip():
+        return []
+    cfg = models_config or get_models_config()
+    mode = normalize_mode(mode)
+    if provider not in cfg["providers"]:
+        return []
+    entries = cfg["modes"][mode][provider]["models"]
+    needle = requested.strip().lower()
+
+    exact = []
+    for item in entries:
+        model_id = item["id"]
+        suffix = model_id.split("/", 1)[-1].lower()
+        label = item.get("label", "").lower()
+        if needle in (model_id.lower(), suffix, label) and model_id not in exact:
+            exact.append(model_id)
+            if len(exact) >= limit:
+                return exact
+    if exact:
+        return exact
+
+    candidates = {}
+    for item in entries:
+        model_id = item["id"]
+        for key in (model_id.lower(), model_id.split("/", 1)[-1].lower(), item.get("label", "").lower()):
+            if key and key not in candidates:
+                candidates[key] = model_id
+
+    matches = difflib.get_close_matches(needle, list(candidates.keys()), n=limit * 2, cutoff=0.6)
+    fuzzy = []
+    for match in matches:
+        canonical = candidates[match]
+        if canonical not in fuzzy:
+            fuzzy.append(canonical)
+            if len(fuzzy) >= limit:
+                break
+    return fuzzy
+
+
 def validate_model_for_mode(mode, provider, model, models_config=None):
     """Validate that a model is permitted for the given mode and provider."""
     cfg = models_config or get_models_config()
@@ -178,24 +220,30 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
     if provider in ("openai", "gemini"):
         if model not in curated_ids:
             allowed = ", ".join(sorted(curated_ids))
+            suggestions = suggest_models(mode, provider, model, cfg)
+            hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
             raise UserError(
                 f'Model "{model}" is not in the curated {cfg["providers"][provider]["label"]} '
-                f"list for {mode} mode. Choose one of: {allowed}."
+                f"list for {mode} mode.{hint} Choose one of: {allowed}."
             )
         return model
 
     if not mode_cfg.get("allow_openrouter_discovery", False):
         if model not in curated_ids:
             allowed = ", ".join(item["id"] for item in mode_entry["models"])
+            suggestions = suggest_models(mode, provider, model, cfg)
+            hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
             raise UserError(
                 f'Model "{model}" is not supported for {mode} mode on OpenRouter. '
-                f"Dynamic discovery is disabled for this mode; choose one of: {allowed}."
+                f"Dynamic discovery is disabled for this mode.{hint} Choose one of: {allowed}."
             )
         return model
 
     if model not in curated_ids and "/" not in model:
+        suggestions = suggest_models(mode, provider, model, cfg)
+        hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
         raise UserError(
-            f'OpenRouter model "{model}" must use "provider/model" format or be in the curated list.'
+            f'OpenRouter model "{model}" must use "provider/model" format or be in the curated list.{hint}'
         )
     return model
 

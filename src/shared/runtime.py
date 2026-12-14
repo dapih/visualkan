@@ -8,6 +8,7 @@ installed skill runs with zero external files or third-party packages.
 
 import base64
 import binascii
+import difflib
 import ipaddress
 import json
 import os
@@ -162,6 +163,47 @@ def validate_model_slug(model):
     return model
 
 
+def suggest_models(mode, provider, requested, models_config=None, limit=3):
+    """Return up to `limit` curated model IDs matching an unprefixed, labeled, or misspelled query."""
+    if not isinstance(requested, str) or not requested.strip():
+        return []
+    cfg = models_config or get_models_config()
+    mode = normalize_mode(mode)
+    if provider not in cfg["providers"]:
+        return []
+    entries = cfg["modes"][mode][provider]["models"]
+    needle = requested.strip().lower()
+
+    exact = []
+    for item in entries:
+        model_id = item["id"]
+        suffix = model_id.split("/", 1)[-1].lower()
+        label = item.get("label", "").lower()
+        if needle in (model_id.lower(), suffix, label) and model_id not in exact:
+            exact.append(model_id)
+            if len(exact) >= limit:
+                return exact
+    if exact:
+        return exact
+
+    candidates = {}
+    for item in entries:
+        model_id = item["id"]
+        for key in (model_id.lower(), model_id.split("/", 1)[-1].lower(), item.get("label", "").lower()):
+            if key and key not in candidates:
+                candidates[key] = model_id
+
+    matches = difflib.get_close_matches(needle, list(candidates.keys()), n=limit * 2, cutoff=0.6)
+    fuzzy = []
+    for match in matches:
+        canonical = candidates[match]
+        if canonical not in fuzzy:
+            fuzzy.append(canonical)
+            if len(fuzzy) >= limit:
+                break
+    return fuzzy
+
+
 def validate_model_for_mode(mode, provider, model, models_config=None):
     """Validate that a model is permitted for the given mode and provider."""
     cfg = models_config or get_models_config()
@@ -178,24 +220,30 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
     if provider in ("openai", "gemini"):
         if model not in curated_ids:
             allowed = ", ".join(sorted(curated_ids))
+            suggestions = suggest_models(mode, provider, model, cfg)
+            hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
             raise UserError(
                 f'Model "{model}" is not in the curated {cfg["providers"][provider]["label"]} '
-                f"list for {mode} mode. Choose one of: {allowed}."
+                f"list for {mode} mode.{hint} Choose one of: {allowed}."
             )
         return model
 
     if not mode_cfg.get("allow_openrouter_discovery", False):
         if model not in curated_ids:
             allowed = ", ".join(item["id"] for item in mode_entry["models"])
+            suggestions = suggest_models(mode, provider, model, cfg)
+            hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
             raise UserError(
                 f'Model "{model}" is not supported for {mode} mode on OpenRouter. '
-                f"Dynamic discovery is disabled for this mode; choose one of: {allowed}."
+                f"Dynamic discovery is disabled for this mode.{hint} Choose one of: {allowed}."
             )
         return model
 
     if model not in curated_ids and "/" not in model:
+        suggestions = suggest_models(mode, provider, model, cfg)
+        hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
         raise UserError(
-            f'OpenRouter model "{model}" must use "provider/model" format or be in the curated list.'
+            f'OpenRouter model "{model}" must use "provider/model" format or be in the curated list.{hint}'
         )
     return model
 

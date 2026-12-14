@@ -130,8 +130,8 @@ All six skills let you set the output language in plain text, defaulting to your
 ## How a run works
 
 1. **Share what you want to visualize.** Type a topic, paste notes, code, data, or a Mermaid diagram, or ask your AI agent to read a file into chat before calling a skill. Mermaid `LR` and `RL` flows select `1536x1024` landscape by default, and tall `TD` and `TB` flows select `1024x1536` portrait.
-2. **Quick Interview 1: Choose settings** Pick style-specific options such as `device`, `variant`, `theme`, `fidelity`, or `layout`. You can also set the output language, format (`png`, `svg`, `gif`, or `animated-gif`), orientation, draw feel (`sketch`, `normal`, or `polished`), density, `single` or `multi-frame` mode, and whether to save a companion brief alongside the image. Reply with `"use defaults"` to skip ahead to Content Analysis when your input already has enough structure.
-3. **Quick Interview 2: Refine the idea** Answer 1-3 more questions to refine the plan, each with a recommended default. If your topic is too dense for one legible image, the skill suggests a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
+2. **Step-by-step wizard (Part 1): Confirm unset settings.** Visualkan asks only unanswered questions in 1 to 2 calm turns (up to 3 tabbed questions per turn, or one focused question at a time in plain text) with defaults marked first. Reply `"use defaults"` at any point to skip ahead to Content Analysis when your input already has enough structure.
+3. **Quick refinement (Part 2): Narrow the focus.** When needed, answer 1 to 3 targeted questions with recommended defaults so the whole interview wraps up in 1 to 3 turns. If your topic is too dense for one legible image, the skill suggests a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
 4. **Confirm the plan.** Review the Content Analysis, extracted sections, `Options`, `Language`, `Output`, output directory, route, and `API calls` count. No prompt is written and no image is generated until you approve.
 5. **Generate and inspect.** After approval, the skill writes the prompt and generates the output. Finished images and optional `.md` briefs save to `visualkan-output/`, or to your preferred directory when no workspace is open. On vision-capable AI agents, Visualkan checks the saved image for garbled labels so you can fix a single detail or frame without starting over. If a batch or quota error interrupts a multi-frame run, completed frames stay on disk and Visualkan keeps your brief so you can retry or switch routes for only the failed frames.
 
@@ -353,7 +353,7 @@ See [Installation and configuration](docs/installation.md#image-generation-setup
 |---|---|---|---|
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `microsoft/mai-image-2.7`, `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `microsoft/mai-image-2.7` |
+| OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst`, `microsoft/mai-image-2.7` | `bytedance-seed/seedream-5-5` |
 
 When you use OpenRouter for standard `png` images, Visualkan can fetch the live OpenRouter image catalog with provider, release date, and pricing details.
 

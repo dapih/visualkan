@@ -42,9 +42,8 @@
         ]
       },
       "openrouter": {
-        "default": "microsoft/mai-image-2.7",
+        "default": "bytedance-seed/seedream-5-5",
         "models": [
-          {"id": "microsoft/mai-image-2.7", "label": "MAI-Image-2.7"},
           {"id": "bytedance-seed/seedream-5-5", "label": "Seedream 5.5"},
           {"id": "black-forest-labs/flux-3-1-image", "label": "FLUX 3.1 Image"},
           {"id": "recraft/recraft-v4.1-flash-v2", "label": "Recraft V4.1 Flash V2"},
@@ -52,7 +51,8 @@
           {"id": "sourceful/riverflow-v2.6-pro", "label": "Riverflow V2.6 Pro"},
           {"id": "qwen/qwen-image-2.1-pro", "label": "Qwen Image 2.1 Pro"},
           {"id": "google/gemini-nano-banana-3", "label": "Nano Banana 3"},
-          {"id": "openai/gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"}
+          {"id": "openai/gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"},
+          {"id": "microsoft/mai-image-2.7", "label": "MAI-Image-2.7"}
         ]
       }
     },

@@ -241,9 +241,12 @@ def test_models_json_matches_docs_and_generated_api_models():
     models_cfg = json.loads((ROOT / "src" / "shared" / "models.json").read_text(encoding="utf-8"))
     readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
     user_guide_text = (ROOT / "docs" / "user-guide.md").read_text(encoding="utf-8")
+    faq_text = (ROOT / "docs" / "faq.md").read_text(encoding="utf-8")
 
     assert "vector" in models_cfg["modes"]
     assert "gif" in models_cfg["modes"]
+    assert models_cfg["modes"]["standard"]["openrouter"]["default"] == "bytedance-seed/seedream-5-5"
+    assert "bytedance-seed/seedream-5-5" in faq_text
 
     gif_openrouter = models_cfg["modes"]["gif"]["openrouter"]
     gif_openrouter_ids = {item["id"] for item in gif_openrouter["models"]}
@@ -313,3 +316,16 @@ def test_evals_suite_is_valid_and_covers_all_six_skills():
             assert flag not in case["prompt"], f"Deprecated flag {flag} in eval {case['name']}"
 
     assert covered_skills == set(EXPECTED_SKILLS)
+
+
+def test_generated_skills_include_wizard_interview_and_route_edge_cases():
+    for name in EXPECTED_SKILLS:
+        skill_md = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert "wizard" in skill_md.lower()
+        assert "only unanswered questions" in skill_md.lower()
+        assert "at most 3 questions per turn" in skill_md.lower()
+        assert "### Route and model resolution rules" in skill_md
+        assert "Auto Mode to API Mode without keys or Python" in skill_md
+        assert "API-only harness with explicit Auto Mode request" in skill_md
+        assert "Specific or older model requested in Auto Mode" in skill_md
+        assert "OpenRouter prefix normalization, typos, and non-existent models" in skill_md

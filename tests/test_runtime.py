@@ -157,7 +157,7 @@ def test_resolve_provider_error_mentions_auto_mode_and_all_three_keys():
 def test_model_resolution_enforces_5a_5b_and_mode_env_vars():
     assert runtime.resolve_model("standard", "openai") == "gpt-image-2.6-sunburst"
     assert runtime.resolve_model("standard", "gemini") == "gemini-nano-banana-3"
-    assert runtime.resolve_model("standard", "openrouter") == "microsoft/mai-image-2.7"
+    assert runtime.resolve_model("standard", "openrouter") == "bytedance-seed/seedream-5-5"
     assert runtime.resolve_model("vector-gif", "openrouter") == "recraft/recraft-v4.1-vector"
 
     env = {
@@ -174,6 +174,37 @@ def test_model_resolution_enforces_5a_5b_and_mode_env_vars():
     # vector-gif rejects non-curated OpenRouter models
     with pytest.raises(runtime.UserError, match="Dynamic discovery is disabled"):
         runtime.resolve_model("vector-gif", "openrouter", requested="microsoft/mai-image-2.7")
+
+
+def test_validate_model_suggests_openrouter_prefix_and_typo_fixes():
+    with pytest.raises(runtime.UserError) as exc_unprefixed:
+        runtime.validate_model_for_mode("standard", "openrouter", "gemini-nano-banana-3")
+    assert "google/gemini-nano-banana-3" in str(exc_unprefixed.value)
+
+    with pytest.raises(runtime.UserError) as exc_gif_unprefixed:
+        runtime.validate_model_for_mode("gif", "openrouter", "gemini-nano-banana-3")
+    assert "Dynamic discovery is disabled" in str(exc_gif_unprefixed.value)
+    assert "google/gemini-nano-banana-3" in str(exc_gif_unprefixed.value)
+
+    with pytest.raises(runtime.UserError) as exc_or_typo:
+        runtime.validate_model_for_mode("standard", "openrouter", "gmni-nano-banan-3")
+    assert "google/gemini-nano-banana-3" in str(exc_or_typo.value)
+
+    with pytest.raises(runtime.UserError) as exc_gem_typo:
+        runtime.validate_model_for_mode("standard", "gemini", "gmni-nano-banan-3")
+    assert "gemini-nano-banana-3" in str(exc_gem_typo.value)
+
+    with pytest.raises(runtime.UserError) as exc_gem_future:
+        runtime.validate_model_for_mode("standard", "gemini", "gemini-nano-banana-5")
+    assert "gemini-nano-banana-3" in str(exc_gem_future.value)
+
+    with pytest.raises(runtime.UserError) as exc_unrelated:
+        runtime.validate_model_for_mode("standard", "openrouter", "zzzz-unrelated-xyz")
+    assert "Did you mean" not in str(exc_unrelated.value)
+
+    assert runtime.suggest_models("standard", "openrouter", "Seedream 5.5") == [
+        "bytedance-seed/seedream-5-5"
+    ]
 
 
 def test_out_flag_rejected_and_output_dir_hardened(tmp_path, monkeypatch):

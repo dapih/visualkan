@@ -35,26 +35,36 @@ If the input contains Mermaid syntax (`flowchart`, `graph`, `sequenceDiagram`, `
 3. Extract the title, every node (ID, label, shape), every edge (source, target, arrow style, verbatim label), subgraphs, participants, fields, and dates.
 4. Pre-fill orientation when unset: `LR` or `RL` or 4+ sequence actors maps to `1536x1024`; tall `TD` or `TB` maps to `1024x1536`.
 
-### Step 1: Part 1 deterministic options
+### Step 1: Part 1 deterministic options (wizard flow)
 
-Use the agent harness's interactive question tool if available, or send one compact numbered message with defaults marked.
+Run a calm, step-by-step wizard instead of dumping all 8 or 9 options at once. Ask **only unanswered questions** (skip anything already pre-filled in Step 0), and place the default or recommended option first on every question (marked `(Recommended)` or `(default)`).
 
-**Fast-path rule**: If the user already specified choices or replies `"use defaults"` (or `"accept all defaults"`), skip unanswered Part 1 and Part 2 questions when the content meets the density floor (`simple` 3, `moderate` 5, `detailed` 8), and jump to Step 3 and Step 4.
+**Fast-path rule**: If the user already specified choices or replies `"use defaults"` (or `"accept all defaults"`) on any turn, skip remaining Part 1 and Part 2 questions when the content meets the density floor (`simple` 3, `moderate` 5, `detailed` 8), and jump to Step 3 and Step 4. Mention on the first interview turn that the user can reply `"use defaults"` at any time.
 
-Ask only unset items in order:
-1. **Style options** (if listed in `## Style defaults`: `variant`, `device`, `theme`, `fidelity`, or `layout`).
+**Wizard delivery mode**:
+- **Interactive tabbed question tool available** (`ask_question` or `AskUserQuestion`): Send remaining unset Part 1 questions in **1 to 2 compact tabbed turns** of **at most 3 questions per turn**, so each tab presents one focused question with its default/recommended option first.
+- **Plain-text chat (no interactive question tool)**: Ask **1 focused question at a time** when 1 to 3 unset items remain, or group into **1 to 2 short steps** of at most 2 to 3 closely related options per turn with defaults marked so the entire interview finishes in **1 to 3 turns total**.
+
+**Wizard step A (Style & Canvas)**:
+1. **Style options** (if listed in `## Style defaults`: `variant`, `device`, `theme`, `fidelity`, or `layout`; always ask `device` before `size` on `visualkan-mockup`).
 2. **Output format**: `png` (default), `svg`, `gif`, or `animated-gif`. In Auto Mode, warn that native image tools typically return raster PNG or WebP rather than SVG or GIF, and offer API Mode or `png`.
 3. **Size and orientation**: Style or Device default, Landscape (`1536x1024`), Portrait (`1024x1536`), or Square (`1024x1024`).
-4. **Draw feel**: `sketch`, `normal` (default), or `polished`.
+
+**Wizard step B (Feel, Scope & Output)**:
+4. **Draw feel**: `normal` (default), `sketch`, or `polished`.
 5. **Information density**: `simple` (3 to 4), `moderate` (5 to 7), or `detailed` (8 to 12); default from `## Style defaults`.
 6. **Frame mode**: `single` (default) or `multi-frame` (3 to 5 frames using the style's `multi-frame` mode).
-7. **Output text language**: Defaults to input language; ask only for bilingual input or explicit override.
-8. **Output**: `image only` (default) or `image + markdown brief` (opt-in; saves `<prefix>_<timestamp>.md` alongside the image with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, LLM/image model, and created date). Confirm explicitly when unset unless the user requested `"use defaults"`.
-9. **Generation route**: Auto Mode (default on Antigravity, Gemini CLI, Codex / ChatGPT Desktop; users may also switch to API Mode by naming a provider or model) or API Mode (default on Claude Code, OpenCode, Cursor, Pi; read `references/api-models.md` and run `visualkan_runtime.py status --mode <standard|vector|gif>` to inspect curated models, available keys, and active overrides).
+7. **Output**: `image only` (default) or `image + markdown brief` (opt-in; saves `<prefix>_<timestamp>.md` alongside the image with prompt, referenced file names only, parameters, visual spec, final prompt(s), agent harness, LLM/image model, and created date). Confirm explicitly when unset unless the user requested `"use defaults"`.
+
+If more than 6 unset items exist (for example, `visualkan-mockup` with zero pre-filled options), split cleanly at 3 questions per turn without exceeding 3 Part 1 turns.
+
+**Conditional items (ask only when relevant, never unconditionally)**:
+- **Output text language**: Defaults to input language; ask only for bilingual input or explicit override.
+- **Generation route**: Ask or pause on route, provider, or model only when the user explicitly requests Auto Mode, API Mode, a provider, or a model; when `svg`, `gif`, or `animated-gif` is selected in Auto Mode; or when API Mode has multiple configured keys without an env override (otherwise use the platform or env default and confirm it at Step 4). Follow `### Route and model resolution rules` in all route and model edge cases.
 
 ### Step 2: Part 2 adaptive brainstorming
 
-Ask 1 to 3 targeted questions, each paired with a recommended option the user can accept in one reply. Cover only what helps this run:
+Keep the total interview (Part 1 plus Part 2) to **1 to 3 turns** whenever possible. Skip Step 2 if no adaptive question is needed and content meets the density floor. Otherwise, ask **1 to 3 targeted questions** in one tabbed turn (or one question at a time in plain text), each paired with a `(Recommended)` option. Cover only what helps this run:
 - **Audience and goal**: Who reads the image and what takeaway matters most.
 - **Crowding or multi-frame check**: Recommend `multi-frame` or trimming when dense content risks small text (such as 8 to 12 infographic sections in one frame or over 5 points on a presentation slide).
 - **Missing real content**: If content falls below the density floor (`simple` 3, `moderate` 5, `detailed` 8), ask for the missing real points instead of inventing titles. If declined, lower density to fit, or stop if fewer than 3 real sections exist.
@@ -122,6 +132,21 @@ python3 "<skill-dir>/scripts/visualkan_runtime.py" status --mode <standard|vecto
 ```
 
 Use `standard` for `png`, `vector` for `svg`, and `gif` for `gif` or `animated-gif`. Never inspect raw API keys or call provider APIs with `curl`.
+
+### Route and model resolution rules
+
+Apply these rules before Step 4 Confirmation Gate whenever route or model edge cases arise, and never silently fall back across routes, providers, or models:
+
+1. **Auto Mode to API Mode without keys or Python**: When a user on an Auto Mode harness explicitly requests API Mode, a provider, or a model, run `visualkan_runtime.py status --mode <mode>` during route resolution. If Python 3.10+ is missing or no API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) is configured, never silently fall back to Auto Mode. Report the missing requirement transparently, print the setup commands and key URLs from `references/api-models.md` (noting that permanent env vars require restarting the agent), and offer an explicit choice: pause to configure a key, or switch this run back to Auto Mode (noting any format or model limitation). If a named provider's key is missing while another provider's key is set, state which key is missing, list available API providers from `status` (plus Auto Mode if supported), and wait for the user's choice.
+2. **API-only harness with explicit Auto Mode request**: When a user explicitly requests Auto Mode on an agent harness without a built-in image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) such as Claude Code, OpenCode, Cursor, or Pi, never silently run API Mode or fake an image with a script. Inform the user transparently that this harness has no native image tool and Auto Mode requires Antigravity, Codex CLI, or ChatGPT Desktop. Run `status --mode <mode>` and offer explicit choices: confirm proceeding in API Mode with an available provider (or show API key setup if none are configured), or use opt-in LLM-authored SVG via `sanitize-svg` at zero API cost when the style supports it (`diagram`, `mindmap` `structured`, `mockup`).
+3. **Specific or older model requested in Auto Mode**: Built-in Auto Mode tools use the harness's latest built-in model and cannot pin specific or older models (for example, `Nano Banana 2.1` or `gemini-nano-banana-2.1` in Antigravity, which natively runs `Nano Banana 3`). Treat any explicit model request as an API Mode request and never silently substitute Auto Mode's built-in model. Run `status --mode <mode>` and resolve in order:
+   - If the model's direct provider key is set (such as `GEMINI_API_KEY` for `gemini-nano-banana-2.1`) and the model is valid for the active mode, propose that exact API route at Step 4.
+   - Otherwise, if `OPENROUTER_API_KEY` is set, check OpenRouter's curated list in `status`, and for `standard` (`png`) mode run `discover-openrouter --mode standard` to check whether OpenRouter hosts the requested model even if unlisted in the curated list. If found, notify the user that the direct provider key is missing, disclose the OpenRouter intermediary and exact slug, and wait for explicit approval.
+   - Otherwise (unavailable on configured providers, only another provider key such as `OPENAI_API_KEY` is set, or no API keys exist), stop and inform the user transparently why Auto Mode cannot pin that model and why API Mode could not resolve it, then offer explicit alternatives: set the needed API key, pick a model from configured provider(s), or explicitly opt into Auto Mode's built-in latest model.
+4. **OpenRouter prefix normalization, typos, and non-existent models**: Validate every requested model against `status --mode <mode>` (and `discover-openrouter --mode standard` for unlisted OpenRouter `png` models) before Step 4 Confirmation Gate:
+   - **Unprefixed OpenRouter ID or friendly name**: When OpenRouter is the active provider and the user supplies an unprefixed ID or friendly name (for example, `model=gemini-nano-banana-3` or `"Google Nano Banana 3"`) that unambiguously matches one curated or discovered OpenRouter slug (`google/gemini-nano-banana-3`), normalize it to the exact `provider/model` slug, state the normalization clearly, and confirm the exact slug at Step 4.
+   - **Typos (for example, `gmni-nano-banan-3` or `google/gmni-nano-banan-3`)**: Never silently guess and spend credits. Report that the model was not found, list the closest valid model ID(s) from `status`, `discover-openrouter`, or runtime `"Did you mean"` suggestions, and wait for confirmation.
+   - **Non-existent or unsupported models (for example, `gemini-nano-banana-5` or `google/gemini-nano-banana-5`)**: Reject anything outside the curated list immediately on `openai`, `gemini`, and OpenRouter `vector` or `gif` modes. On OpenRouter `standard` (`png`) mode, verify against `discover-openrouter --mode standard`; if absent from both curated and live catalogs, inform the user transparently that the model does not exist or is unavailable, list the closest valid or default options, and wait for their choice. If discovery is unreachable, warn the user and let them pick a curated model or explicitly confirm trying an unverified `provider/model` slug.
 
 ### Step 6: Generate and save output
 
