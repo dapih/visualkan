@@ -333,6 +333,7 @@ Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in im
    
    <details>
    <summary>Linux (`~/.bashrc`):</summary>
+   
    ```bash
    echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc
    source ~/.bashrc
