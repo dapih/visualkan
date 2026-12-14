@@ -26,6 +26,30 @@ Every skill also supports:
 
 See the [Parameters reference](parameters.md) for the complete list of shared and per-skill parameters.
 
+## Use API mode and specific image models
+
+**Note:** The agent will throw an error if you haven't set up *any* API key in the environment variables yet, or if your existing API key is *not* valid.
+
+```text
+/visualkan-infographic Use API Mode to summarize latest stock market news in Indonesia for last 6 months. 
+```
+*Agent automatically runs the skill in API mode with default provider and default image model. Note that you don't even need to prompt "Use API Mode" if you are not working with Antigravity, Codex CLI, or ChatGPT Desktop, since any AI agent other than Google's and OpenAI's will automatically run in API mode.*
+
+```text
+/visualkan-whiteboard Explain GHG Protocol Standards using provider=openai
+```
+*Agent automatically runs the skill in API mode with OpenAI provider and OpenAI's default model. Note that explicitly prompting "use API mode" is not neccessary needed since you already mentioned "provider=openai". If you haven't set up your OpenAI API key in the environment variables, the agent will ask if you want to use default model or try available models from other providers.*
+
+```text
+/visualkan-diagram Show me the structure of US Federal Government with provider=openrouter and model=black-forest-labs/flux-3-1-image
+```
+*Agent automatically runs the skill in API mode using FLUX 3.1 model from OpenRouter. It will throw an error if you haven't set up your OpenRouter API key in the environment variables or if FLUX 3.1 is currently not supported or not available, and ask if you want to use default model or try current available models.*
+
+```text
+/visualkan-mockup Use Nano Banana 2.1 to create a mobile app UI for a personal habit tracker with 3 main habit tracking screens. 
+```
+*If you are in Antigravity (auto mode by default), mentioning `Nano Banana 2.1` will also trigger the agent to switch to API mode since it's such an older image model and Antigravity is determined to automatically use Gemini's latest image generation model only (which for now is `Nano Banana 3`). Agent will then try to find and use `Nano Banana 2.1` from Google Gemini API (if you have set up the API key), or switch to OpenRouter as last resort. If you only have OpenAI API key, the agent will prompt a notification and ask if you want to use OpenAI's default model or try other GPT-image models.*
+
 ## How the interview and pre-filling work
 
 Visualkan does not use command flags like `--style` or `--draw-level`. Describe what you want in natural language or `option=value` shorthand, and the skill pre-fills those settings before asking only what remains unset. See the [Parameters reference](parameters.md) for shorthand syntax.

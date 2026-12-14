@@ -105,12 +105,14 @@ See the [Quick start guide](docs/quick-start.md) for the full five-minute walkth
 
 | Mode | Supported AI agents | Requirements |
 |---|---|---|
-| Auto Mode | Antigravity (all CLI, Desktop, and IDE apps), Codex CLI, ChatGPT Desktop app | Gemini and OpenAI have already shipped their AI agents with built-in image generation models (Nano Banana and GPT-Image), so no extra setup, no API key, and no Python is required |
+| Auto Mode | Antigravity (all CLI, Desktop, and IDE apps), Codex CLI, ChatGPT Desktop app | Ready to use. No extra setup, API key, or Python required |
 | API Mode | Claude Code, Cursor, OpenCode, and AI agents without built-in AI image models | Python 3.10 or newer, plus `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` |
 
 > [!NOTE]
-> Even in Auto Mode, you can switch any run to API Mode if you have Python 3.10+ installed and set an API key. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all supported AI agents.
-> You may need API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a paid subscription, considering you will only get very limited image generation on a Google AI or ChatGPT free plan. 
+> When in Auto Mode, you can switch any run to API Mode if you have Python 3.10+ installed and set an API key. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all supported AI agents and detailed instructions.
+> You may need to use API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a Google AI or OpenAI paid subscription, since neither of them offers free access to their image generation models. 
+
+See [Set up model generation](#set-up-image-generation) for more details, and [Use API mode and specific image models](docs/user-guide.md#use-api-mode-and-specific-image-models) for use cases.
 
 ## Pick the style you need
 
