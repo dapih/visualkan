@@ -109,7 +109,7 @@ Target a specific AI agent or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.4
+npx skills add dapih/visualkan#v0.1.5
 ```
 
 Update an existing installation later:

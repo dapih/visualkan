@@ -2,11 +2,21 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.5 | 2026-12-14 | 1-3 turn wizard interview, OpenRouter default switched to bytedance-seed/seedream-5-5, and transparent route/model resolution with Did-you-mean hints |
 | 0.1.4 | 2026-12-13 | Concurrent multi-frame batch-generate, parallel Auto Mode multi-frame, partial-batch recovery, and optional read-only Step 7b vision QA |
 | 0.1.3 | 2026-12-13 | Opt-in companion Markdown briefs, slim api-models guide, Auto-to-API switching, manual failure recovery, parameters reference, and terminology cleanup |
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.5
+
+Step-by-step 1 to 3 turn wizard interview, updated OpenRouter standard default model (`bytedance-seed/seedream-5-5`), and transparent route and model resolution with runtime `"Did you mean"` suggestions.
+
+- **Step-by-step 1 to 3 turn wizard interview**: Updated `src/shared/interview_flow.md` so Part 1 and Part 2 ask only unanswered questions in 1 to 3 calm turns (at most 3 tabbed questions per turn, or 1 focused question at a time in plain text) with defaults listed first and conditional language/route prompts.
+- **OpenRouter standard default model update**: Switched `modes.standard.openrouter.default` in `src/shared/models.json` from `microsoft/mai-image-2.7` to `bytedance-seed/seedream-5-5` and moved `microsoft/mai-image-2.7` to the end of the OpenRouter `standard` list.
+- **Transparent route and model resolution**: Added `### Route and model resolution rules` in `src/shared/generation_and_models.md` covering Auto-to-API switches with missing keys or Python, explicit Auto Mode requests on API-only harnesses, older/specific model requests in Auto Mode (including OpenRouter live discovery with intermediary consent), and OpenRouter prefix normalization, typo handling, and non-existent model rejection with zero silent fallback.
+- **Runtime model suggestions, docs, and verification**: Added stdlib `suggest_models()` and `"Did you mean"` hints in `validate_model_for_mode()` (`src/shared/runtime.py`), synced `README.md` and `docs/` (`user-guide`, `quick-start`, `faq`, `troubleshooting`, `installation`), added 2 eval cases in `evals/evals.json` (12 total), and expanded tests to 41 passing checks.
 
 ### v0.1.4
 
