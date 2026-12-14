@@ -9,7 +9,7 @@ Learn how to choose styles, customize options in plain language, convert files a
 Each Visualkan style is a standalone skill. Invoke the one that matches your goal:
 
 | Skill | Best for | Default size | Style-specific options and defaults |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `/visualkan-whiteboard` | Teaching, brainstorming, system walkthroughs, approachable explanations | `1536x1024` | `progressive-build` multi-frame; spatial grouping in `CONNECTIONS` for non-sequential boards |
 | `/visualkan-infographic` | Text-heavy reports, numbered steps, timelines, comparisons | `1024x1536` | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards`; `progressive-build` multi-frame |
 | `/visualkan-presentation` | Keynote slides with one main visual and 3 to 4 takeaways | `1536x1024` | Default density `simple` (3 to 4); `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame |
@@ -18,6 +18,7 @@ Each Visualkan style is a standalone skill. Invoke the one that matches your goa
 | `/visualkan-mockup` | Mobile, desktop, and tablet UI wireframes and hi-fi mockups | Device-dependent | `device`: `mobile` (`1024x1536`, default), `tablet` (`1024x1536`, or landscape when requested), `desktop` (`1536x1024`); `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame |
 
 Every skill also supports:
+
 - **Output language.** Set the language for rendered labels in plain text, such as `"English labels"` from Indonesian notes. By default, labels match your input language.
 - **Style-aware `multi-frame` modes:**
   - `progressive-build` (`whiteboard`, `infographic`, `diagram`, `mindmap`). Builds across 3 to 5 frames from the core concept to the full picture.
@@ -30,25 +31,37 @@ See the [Parameters reference](parameters.md) for the complete list of shared an
 
 **Note:** The agent will throw an error if you haven't set up *any* API key in the environment variables yet, or if your existing API key is *not* valid.
 
+Example 1:
+
 ```text
 /visualkan-infographic Use API Mode to summarize latest stock market news in Indonesia for last 6 months. 
 ```
-*Agent automatically runs the skill in API mode with default provider and default image model. Note that you don't even need to prompt "Use API Mode" if you are not working with Antigravity, Codex CLI, or ChatGPT Desktop, since any AI agent other than Google's and OpenAI's will automatically run in API mode.*
+
+Agent automatically runs the skill in API mode with default provider and default image model. Note that explicitly prompting "Use API Mode" is only neccessary if you are working with Antigravity, Codex CLI, or ChatGPT Desktop, to force them switch from auto mode to API mode. Any AI agent other than Google's and OpenAI's will automatically run in API mode since they don't have built-in image generation capabilities.
+
+Example 2:
 
 ```text
 /visualkan-whiteboard Explain GHG Protocol Standards using provider=openai
 ```
-*Agent automatically runs the skill in API mode with OpenAI provider and OpenAI's default model. Note that explicitly prompting "use API mode" is not neccessary needed since you already mentioned "provider=openai". If you haven't set up your OpenAI API key in the environment variables, the agent will ask if you want to use default model or try available models from other providers.*
+
+Agent automatically runs the skill in API mode with OpenAI provider and OpenAI's default model. Note that explicitly prompting "use API mode" is not neccessary needed since you already mentioned "provider=openai". If you haven't set up your OpenAI API key in the environment variables, the agent will ask if you want to use default model or try available models from other providers.
+
+Example 3:
 
 ```text
 /visualkan-diagram Show me the structure of US Federal Government with provider=openrouter and model=black-forest-labs/flux-3-1-image
 ```
-*Agent automatically runs the skill in API mode using FLUX 3.1 model from OpenRouter. It will throw an error if you haven't set up your OpenRouter API key in the environment variables or if FLUX 3.1 is currently not supported or not available, and ask if you want to use default model or try current available models.*
+
+Agent automatically runs the skill in API mode using FLUX 3.1 model from OpenRouter. It will throw an error if you haven't set up your OpenRouter API key in the environment variables or if FLUX 3.1 is currently not supported or not available, and ask if you want to use default model or try current available models.
+
+Example 4:
 
 ```text
 /visualkan-mockup Use Nano Banana 2.1 to create a mobile app UI for a personal habit tracker with 3 main habit tracking screens. 
 ```
-*If you are in Antigravity (auto mode by default), mentioning `Nano Banana 2.1` will also trigger the agent to switch to API mode since it's such an older image model and Antigravity is determined to automatically use Gemini's latest image generation model only (which for now is `Nano Banana 3`). Agent will then try to find and use `Nano Banana 2.1` from Google Gemini API (if you have set up the API key), or switch to OpenRouter as last resort. If you only have OpenAI API key, the agent will prompt a notification and ask if you want to use OpenAI's default model or try other GPT-image models.*
+
+If you are in Antigravity (auto mode by default), mentioning `Nano Banana 2.1` will also trigger the agent to switch to API mode since it's such an older image model and Antigravity is determined to automatically use Gemini's latest image generation model only (which for now is `Nano Banana 3`). Agent will then try to find and use `Nano Banana 2.1` from Google Gemini API (if you have set up the API key), or switch to OpenRouter as last resort. If you only have OpenAI API key, the agent will prompt a notification and ask if you want to use OpenAI's default model or try other GPT-image models.
 
 ## How the interview and pre-filling work
 
@@ -135,7 +148,7 @@ Every skill asks for your output format in Part 1:
 ### Standard image generation models (`png` in `standard` mode)
 
 | Provider | Environment variable | Models | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `microsoft/mai-image-2.7`, `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `microsoft/mai-image-2.7` |
@@ -149,7 +162,7 @@ After you pick a model, Visualkan asks if you want to make it your default. If y
 ### Static vector (`svg` in `vector` mode)
 
 | Provider | Environment variable | Models | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
@@ -157,7 +170,7 @@ After you pick a model, Visualkan asks if you want to make it your default. If y
 ### GIF and animated GIF (`gif` and `animated-gif` in `gif` mode)
 
 | Provider | Environment variable | Models | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `google/gemini-nano-banana-3` |
