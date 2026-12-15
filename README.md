@@ -127,6 +127,10 @@ See [Set up model generation](#set-up-image-generation) for more details, and [U
 
 All six skills let you set the output language in plain text, defaulting to your conversation language. Each skill also supports its matching `multi-frame` mode: `progressive-build`, `slide-deck`, or `user-flow`. See the [Parameters reference](docs/parameters.md) for all shared and style-specific options.
 
+<p align="center">
+  <img src="assets/readme/parameters-reference.jpg" width="100%" alt="Visualkan parameters reference showing shared format, size, draw feel, density, frames, language, output, and route options alongside defaults for all six skills" />
+</p>
+
 ## How a run works
 
 1. **Share what you want to visualize.** Type a topic, paste notes, code, data, or a Mermaid diagram, or ask your AI agent to read a file into chat before calling a skill. Mermaid `LR` and `RL` flows select `1536x1024` landscape by default, and tall `TD` and `TB` flows select `1024x1536` portrait.
@@ -134,6 +138,10 @@ All six skills let you set the output language in plain text, defaulting to your
 3. **Quick refinement (Part 2): Narrow the focus.** When needed, answer 1 to 3 targeted questions with recommended defaults so the whole interview wraps up in 1 to 3 turns. If your topic is too dense for one legible image, the skill suggests a 3 to 5 frame `progressive-build`, `slide-deck`, or `user-flow` series.
 4. **Confirm the plan.** Review the Content Analysis, extracted sections, `Options`, `Language`, `Output`, output directory, route, and `API calls` count. No prompt is written and no image is generated until you approve.
 5. **Generate and inspect.** After approval, the skill writes the prompt and generates the output. Finished images and optional `.md` briefs save to `visualkan-output/`, or to your preferred directory when no workspace is open. On vision-capable AI agents, Visualkan checks the saved image for garbled labels so you can fix a single detail or frame without starting over. If a batch or quota error interrupts a multi-frame run, completed frames stay on disk and Visualkan keeps your brief so you can retry or switch routes for only the failed frames.
+
+<p align="center">
+  <img src="assets/readme/how-it-works.jpg" width="100%" alt="Whiteboard overview of how Visualkan turns ideas into visuals from adding a skill and choosing Auto or API Mode through style Q&A, plan confirmation, saving files, and quality checks" />
+</p>
 
 ## Usage examples
 
