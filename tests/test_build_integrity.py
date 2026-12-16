@@ -38,6 +38,7 @@ def test_expected_six_standalone_skills_exist_without_legacy_sidecars():
         assert (skill_dir / "SKILL.md").is_file()
         assert (skill_dir / "references" / "style-template.md").is_file()
         assert (skill_dir / "references" / "api-models.md").is_file()
+        assert (skill_dir / "references" / "post-edit-guide.md").is_file()
         assert (skill_dir / "scripts" / "visualkan_runtime.py").is_file()
         assert not list(skill_dir.glob("*.metadata.json"))
 
@@ -329,3 +330,19 @@ def test_generated_skills_include_wizard_interview_and_route_edge_cases():
         assert "API-only harness with explicit Auto Mode request" in skill_md
         assert "Specific or older model requested in Auto Mode" in skill_md
         assert "OpenRouter prefix normalization, typos, and non-existent models" in skill_md
+
+
+def test_generated_skills_include_post_edit_guide_with_progressive_disclosure():
+    for name in EXPECTED_SKILLS:
+        skill_dir = ROOT / "skills" / name
+        skill_md = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        assert "<skill-dir>/references/post-edit-guide.md" in skill_md
+        assert "<this skill's own directory>/references/post-edit-guide.md" in skill_md
+
+        guide_text = (skill_dir / "references" / "post-edit-guide.md").read_text(
+            encoding="utf-8"
+        )
+        assert "## 1. Strict edit scope" in guide_text
+        assert "target resolution canvas" in guide_text
+        assert "polygon" in guide_text
+        assert "intermediate erased canvas" in guide_text

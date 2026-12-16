@@ -1203,22 +1203,37 @@ def _clean_md_cell(value):
     return text.replace("|", "/").strip()
 
 
+def _clean_yaml_scalar(value):
+    """Sanitize a scalar value for single-line YAML frontmatter without mangling pipes."""
+    text = ANSI_ESCAPE_RE.sub("", str(value))
+    return CTRL_CHARS_RE.sub(" ", text).strip()
+
+
+def _yaml_double_quoted(value):
+    """Emit a safe double-quoted YAML scalar using stdlib JSON encoding."""
+    return json.dumps(_clean_yaml_scalar(value), ensure_ascii=False)
+
+
 def format_brief_markdown(payload, style_config=None):
     """Render a structured companion Markdown brief from a validated JSON payload."""
     if not isinstance(payload, dict):
         raise UserError("Brief payload must be a JSON object.")
 
-    style = _clean_md_cell(
-        payload.get("style") or (style_config or {}).get("name") or "visualkan"
-    ) or "visualkan"
-    created_at = _clean_md_cell(
-        payload.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    style = (
+        _clean_yaml_scalar(payload.get("style") or (style_config or {}).get("name") or "visualkan")
+        or "visualkan"
     )
-    agent_harness = _clean_md_cell(payload.get("agent_harness") or "unknown") or "unknown"
-    llm_model = _clean_md_cell(payload.get("llm_model") or "unknown") or "unknown"
-    route = _clean_md_cell(payload.get("route") or "unknown") or "unknown"
-    provider = _clean_md_cell(payload.get("provider") or "none") or "none"
-    image_model = _clean_md_cell(payload.get("image_model") or "unknown") or "unknown"
+    created_at = (
+        _clean_yaml_scalar(
+            payload.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        )
+        or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
+    agent_harness = _clean_yaml_scalar(payload.get("agent_harness") or "unknown") or "unknown"
+    llm_model = _clean_yaml_scalar(payload.get("llm_model") or "unknown") or "unknown"
+    route = _clean_yaml_scalar(payload.get("route") or "unknown") or "unknown"
+    provider = _clean_yaml_scalar(payload.get("provider") or "none") or "none"
+    image_model = _clean_yaml_scalar(payload.get("image_model") or "unknown") or "unknown"
 
     outputs = _sanitize_basename_list(payload.get("outputs"))
     context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
@@ -1241,19 +1256,17 @@ def format_brief_markdown(payload, style_config=None):
         raise UserError("Brief payload must include user_prompt, spec, or final_prompts.")
 
     lines = [
+        "---",
+        f"created_at: {_yaml_double_quoted(created_at)}",
+        f"style: {_yaml_double_quoted(style)}",
+        f"agent_harness: {_yaml_double_quoted(agent_harness)}",
+        f"llm_model: {_yaml_double_quoted(llm_model)}",
+        f"route: {_yaml_double_quoted(route)}",
+        f"provider: {_yaml_double_quoted(provider)}",
+        f"image_model: {_yaml_double_quoted(image_model)}",
+        "---",
+        "",
         "# Visualkan run brief",
-        "",
-        "## Metadata",
-        "",
-        "| Field | Value |",
-        "| --- | --- |",
-        f"| Created | `{created_at}` |",
-        f"| Style | `{style}` |",
-        f"| Agent harness | {agent_harness} |",
-        f"| LLM model | `{llm_model}` |",
-        f"| Route | {route} |",
-        f"| Provider | `{provider}` |",
-        f"| Image model | `{image_model}` |",
         "",
         "## Outputs",
         "",

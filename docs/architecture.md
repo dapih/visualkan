@@ -26,11 +26,12 @@ flowchart LR
   build --> out
 ```
 
-Each generated skill directory contains four parts:
+Each generated skill directory contains five parts:
 1. `SKILL.md`. Standalone instructions with frontmatter, generated style defaults, interview and content analysis rules, inline external HTTPS endpoints, OpenRouter intermediary notice, and security boundary rules.
 2. `references/style-template.md`. The prompt template for that style.
 3. `references/api-models.md`. Operating system Python commands, OpenRouter live discovery steps, read-only environment variable setup snippets, and runtime CLI options. It is generated from `src/shared/models.json` and loaded only when API Mode runs, while curated model catalogs live inside `scripts/visualkan_runtime.py` and are printed by `status`.
-4. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` embedded.
+4. `references/post-edit-guide.md`. On-demand surgical post-generation image editing rules (strict scope, target-resolution pixel bounds, interior/polygon masking, intermediate border/icon verification, and base-strip restoration), loaded only when post-generation edits or targeted Step 7b fixes are needed.
+5. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` embedded.
 
 Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, baking shared rules and configs into each skill prevents cross-skill dependencies whether a user installs one skill or all six. `python scripts/build_skills.py --check` fails in CI if generated files drift from `src/`.
 
@@ -68,9 +69,9 @@ flowchart TD
 - `generate --prompt-file PATH|- [options]`. Validates the prompt, provider, model, `--device` from `style.json` (rejected on non-mockup skills), `--size` (`256` to `4096` mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), `--timestamp YYYYMMDD_HHMMSS`, and `--quality` (`draft` maps to OpenAI `"medium"`, `high` to `"high"`). It also accepts `--delete-prompt-file` and `--frame XofY` (`_fXofY` filename tag), and inspects magic bytes and GIF frame counts (`count_gif_frames` requires at least 2 frames for `animated-gif`) before exclusive `"xb"` file creation.
 - `batch-generate --input-file PATH|- [options]`. Reads a JSON batch `{"frames": [{"frame": "1ofN", "prompt": "..."}, ...]}` of 1 to 10 frames, auto-assigning `1ofN..NofN` when `"frame"` is omitted. It rejects duplicate frame tags, validates every prompt before starting any worker, runs concurrent provider requests using `ThreadPoolExecutor` with `--max-workers` capped at `1` to `5`, and serializes `"xb"` writes with `threading.Lock()` under one `--timestamp`. Completed frames stay on disk after partial failures so you only retry failed frames.
 - `sanitize-svg`. Reads LLM-written SVG from stdin or a file, applies `sanitize_svg()`, supports `--timestamp YYYYMMDD_HHMMSS`, and writes exclusively to the validated output directory. `sanitize_svg()` blocks `DOCTYPE` and `ENTITY`, `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`, `on*` attributes, `javascript:`, `vbscript:`, `data:text/html`, `data:image/svg+xml`, and external `<image>` or `<use>` `https://` URLs.
-- `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths from `outputs` and `context.files` to basenames only, renders a companion Markdown brief (`<prefix>_<timestamp>.md`), and writes it exclusively with `"xb"` to the validated output directory.
+- `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths from `outputs` and `context.files` to basenames only, renders double-quoted YAML frontmatter metadata and the Markdown body (`<prefix>_<timestamp>.md`), and writes it exclusively with `"xb"` to the validated output directory.
 
-On vision-capable AI agents that support subagents, Step 7b may delegate image inspection to a fresh read-only vision subagent given only the saved image paths and the Step 3 `Sections`, `Relationships`, and `Exact text` checklist. This keeps high-resolution image tokens out of the main chat context and falls back to single-agent inspection when subagents are unavailable.
+On vision-capable AI agents that support subagents, Step 7b may delegate image inspection to a fresh read-only vision subagent given only the saved image paths and the Step 3 `Sections`, `Relationships`, and `Exact text` checklist. This keeps high-resolution image tokens out of the main chat context and falls back to single-agent inspection when subagents are unavailable. Localized post-generation edits or programmatic patches load `references/post-edit-guide.md` on demand via progressive disclosure.
 
 ## Configuration
 

@@ -762,7 +762,11 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
                 "docs/api-spec.md",
             ],
         },
-        "parameters": {"format": "png", "frames": "2 progressive-build"},
+        "parameters": {
+            "format": "png",
+            "frames": "2 progressive-build",
+            "output": "image + markdown brief",
+        },
         "spec": "Core concept: DNS lookup steps.",
         "final_prompts": ["Frame 1 prompt body.", "Frame 2 prompt body."],
     }
@@ -781,9 +785,19 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
     brief_path = Path(capsys.readouterr().out.strip().splitlines()[-1])
     assert brief_path.name == "whiteboard_20261213_161823.md"
     brief_text = brief_path.read_text(encoding="utf-8")
-    assert "| Agent harness | unknown |" in brief_text
-    assert "| LLM model | `unknown` |" in brief_text
-    assert "| Image model | `unknown` |" in brief_text
+    assert brief_text.startswith("---\n")
+    frontmatter = brief_text.split("---\n", 2)[1]
+    assert 'created_at: "2026-12-13T16:18:23+07:00"' in frontmatter
+    assert 'style: "visualkan-whiteboard"' in frontmatter
+    assert 'agent_harness: "unknown"' in frontmatter
+    assert 'llm_model: "unknown"' in frontmatter
+    assert 'route: "Auto Mode"' in frontmatter
+    assert 'provider: "none"' in frontmatter
+    assert 'image_model: "unknown"' in frontmatter
+    assert "output:" not in frontmatter
+    assert "\n---\n\n# Visualkan run brief\n" in brief_text
+    assert "## Metadata" not in brief_text
+    assert "| `output` | `image + markdown brief` |" in brief_text
     assert "- [`whiteboard_20261213_161823_f1of2.png`](whiteboard_20261213_161823_f1of2.png)" in brief_text
     assert "- [`whiteboard_20261213_161823_f2of2.png`](whiteboard_20261213_161823_f2of2.png)" in brief_text
     assert "- `api-spec.md`" in brief_text
@@ -803,7 +817,7 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
         "image_model": "gpt-image-2.6-sunburst",
         "outputs": ["whiteboard_20261213_161823.png"],
         "context": {"user_prompt": "Explain DNS", "files": []},
-        "parameters": {"format": "png"},
+        "parameters": {"format": "png", "output": "image + markdown brief"},
         "spec": "Core concept: DNS.",
         "final_prompt": "Single frame prompt body.",
     }
@@ -824,7 +838,12 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
     assert second_brief.name == "whiteboard_20261213_161823_2.md"
     assert not brief_json.exists()
     second_text = second_brief.read_text(encoding="utf-8")
-    assert "| Agent harness | Antigravity |" in second_text
+    assert 'agent_harness: "Antigravity"' in second_text
+    assert 'llm_model: "Gemini"' in second_text
+    assert 'route: "API Mode"' in second_text
+    assert 'provider: "openai"' in second_text
+    assert 'image_model: "gpt-image-2.6-sunburst"' in second_text
+    assert "| `output` | `image + markdown brief` |" in second_text
     assert "## Final image prompt" in second_text
 
     # 3. Invalid JSON and traversal rejected
@@ -844,6 +863,39 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
                 str(out_dir / ".." / "escape"),
             ]
         )
+
+
+def test_format_brief_markdown_escapes_yaml_frontmatter_safely():
+    payload = {
+        "created_at": "2026-12-13T16:18:23+07:00\n---\nevil: true",
+        "style": 'visualkan-"whiteboard"|custom',
+        "agent_harness": "\x1b[31mClaude\\Code\x1b[0m",
+        "llm_model": "model: v1 # beta",
+        "route": "API Mode\n# breakout",
+        "provider": "openrouter",
+        "image_model": "google/gemini-nano-banana-3",
+        "context": {"user_prompt": "Explain OAuth"},
+        "parameters": {"format": "png", "output": "image + markdown brief"},
+    }
+    brief_text = runtime.format_brief_markdown(payload, style_config=WHITEBOARD_STYLE)
+    lines = brief_text.splitlines()
+    assert lines[0] == "---"
+    assert lines[8] == "---"
+    assert sum(1 for line in lines if line == "---") == 2
+
+    parsed = {}
+    for line in lines[1:8]:
+        key, raw_val = line.split(": ", 1)
+        assert raw_val.startswith('"') and raw_val.endswith('"')
+        parsed[key] = json.loads(raw_val)
+
+    assert parsed["created_at"] == "2026-12-13T16:18:23+07:00 --- evil: true"
+    assert parsed["style"] == 'visualkan-"whiteboard"|custom'
+    assert parsed["agent_harness"] == "Claude\\Code"
+    assert parsed["llm_model"] == "model: v1 # beta"
+    assert parsed["route"] == "API Mode # breakout"
+    assert parsed["provider"] == "openrouter"
+    assert parsed["image_model"] == "google/gemini-nano-banana-3"
 
 
 def test_batch_generate_concurrent_happy_path_and_shared_timestamp(tmp_path, monkeypatch, capsys):

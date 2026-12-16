@@ -173,7 +173,7 @@ def build_api_models_markdown(models_config):
         "- `validate-prompt` subcommand (for example `validate-prompt --prompt-file -`) to verify word count, required headers, and bracket leaks before generating",
         "- `batch-generate` subcommand (for example `batch-generate --input-file - --output \"<output-dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) with JSON `{\"frames\": [...]}` and optional `--max-workers N`, `--timestamp YYYYMMDD_HHMMSS`, and `--delete-input-file` to pre-validate and run `multi-frame` API calls concurrently",
         "- `sanitize-svg` subcommand (for example `sanitize-svg --input-file - --output \"<output-dir>\" --prefix \"<prefix>\"`) to sanitize and write standalone SVG XML safely with exclusive-create guards",
-        "- `write-brief` subcommand (for example `write-brief --input-file - --output \"<output-dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) to write an opt-in companion Markdown brief safely with basename-only file sanitization and exclusive-create guards",
+        "- `write-brief` subcommand (for example `write-brief --input-file - --output \"<output-dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) to write an opt-in companion Markdown brief safely with double-quoted YAML frontmatter metadata, basename-only file sanitization, and exclusive-create guards",
         "",
     ]
     return "\n".join(lines)
@@ -212,6 +212,7 @@ def expected_outputs(root=ROOT):
 
     models_config = json.loads(read_text(src / "shared" / "models.json"))
     runtime_template = read_text(src / "shared" / "runtime.py")
+    post_edit_guide_md = read_text(src / "shared" / "post_edit_guide.md")
     partials = [read_text(src / "shared" / name) for name in PARTIAL_ORDER]
 
     outputs = {}
@@ -236,6 +237,9 @@ def expected_outputs(root=ROOT):
         outputs[f"{base}/references/style-template.md"] = template_md.rstrip() + "\n"
         outputs[f"{base}/references/api-models.md"] = build_api_models_markdown(
             models_config
+        )
+        outputs[f"{base}/references/post-edit-guide.md"] = (
+            post_edit_guide_md.rstrip() + "\n"
         )
         outputs[f"{base}/scripts/visualkan_runtime.py"] = build_runtime_source(
             runtime_template, style_config, models_config
