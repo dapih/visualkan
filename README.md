@@ -73,14 +73,17 @@ Turn your ideas, concepts, topics, notes, and report or code summaries into clea
 ### 1. Install Visualkan skills
 
 Install all six skills at once:
+
 ```bash
 npx skills add dapih/visualkan
 ```
 
 Or install one skill at a time:
+
 ```bash
 npx skills add dapih/visualkan -s visualkan-whiteboard
 ```
+
 See [Pick the style you need](#pick-the-style-you-need) for all six skills.
 
 For AI agent specific or manual installation, see [Install Visualkan](#install-visualkan).
@@ -94,7 +97,9 @@ Antigravity, Codex CLI, and ChatGPT Desktop run in Auto Mode with no API key or 
 ```text
 /visualkan-whiteboard Explain how DNS works
 ```
+
 Accept the interview defaults or reply `use defaults`, approve the confirmation plan, and inspect the generated file:
+
 ```text
 visualkan-output/whiteboard_20261212_011530.png
 ```
@@ -104,20 +109,24 @@ See the [Quick start guide](docs/quick-start.md) for the full five-minute walkth
 ### 4. Auto Mode vs. API Mode
 
 | Mode | Supported AI agents | Requirements |
-|---|---|---|
+| --- | --- | --- |
 | Auto Mode | Antigravity (all CLI, Desktop, and IDE apps), Codex CLI, ChatGPT Desktop app | Ready to use. No extra setup, API key, or Python required |
 | API Mode | Claude Code, Cursor, OpenCode, and AI agents without built-in AI image models | Python 3.10 or newer, plus `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` |
 
 > [!NOTE]
 > When in Auto Mode, you can switch any run to API Mode if you have Python 3.10+ installed and set an API key. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all supported AI agents and detailed instructions.
-> You may need to use API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a Google AI or OpenAI paid subscription, since neither of them offers free access to their image generation models. 
+> You may need to use API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a Google AI or OpenAI paid subscription, since neither of them offers free access to their image generation models.
 
 See [Set up model generation](#set-up-image-generation) for more details, and [Use API mode and specific image models](docs/user-guide.md#use-api-mode-and-specific-image-models) for use cases.
 
 ## Pick the style you need
 
+<p align="center">
+  <img src="assets/readme/pick-styles.jpg" width="100%" alt="Each Visualkan style is a standalone skill. Invoke the one that matches your goal" />
+</p>
+
 | Skill | Best for | Default size | Style-specific options and defaults | Example prompt |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (landscape) | `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
 | `visualkan-infographic` | Text-heavy content, numbered guides, timelines, comparisons | `1024x1536` (portrait) | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `/visualkan-infographic Compare SQL and NoSQL` |
 | `visualkan-presentation` | Keynote slides with one main graphic and 3 to 4 takeaways | `1536x1024` (landscape) | Default `simple` density; `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame | `/visualkan-presentation Summarize our Q3 launch` |
@@ -146,16 +155,19 @@ All six skills let you set the output language in plain text, defaulting to your
 ## Usage examples
 
 **Basic topic prompt:**
+
 ```text
 /visualkan-whiteboard Explain how DNS works
 ```
 
 **Pre-fill style options in plain language:**
+
 ```text
 /visualkan-whiteboard Make a rough sketch portrait whiteboard in 3 frames explaining OAuth2 login
 ```
 
 **Visualize a Mermaid diagram or project file.** Ask your AI agent to read the file into chat first:
+
 ```text
 Read docs/checkout-flow.mmd, then /visualkan-diagram convert it into a polished diagram
 ```
@@ -178,6 +190,10 @@ Saved output example: `<your-root-project-directory>/visualkan-output/diagram_20
 
 ## Install Visualkan
 
+<p align="center">
+  <img src="assets/readme/installation.jpg" width="100%" alt="Visualkan installation showing all six skills installation and API key configuration" />
+</p>
+
 See [supported AI agents](docs/installation.md#supported-ai-agents) for all supported tools and their specific installation instructions.
 
 ### Option A: Install from inside your AI agent
@@ -189,6 +205,7 @@ Pick your AI agent below and run its steps.
 
 1. Open a Claude Code session.
 2. Run both commands in chat:
+
    ```text
    /plugin marketplace add dapih/visualkan
    /plugin install visualkan@visualkan
@@ -202,6 +219,7 @@ Pick your AI agent below and run its steps.
 1. Open an Antigravity chat session.
 2. Type `/plugin` to open the plugin manager and add `https://github.com/dapih/visualkan`.
 3. Alternatively, install from your terminal:
+
    ```bash
    agy plugin install https://github.com/dapih/visualkan
    ```
@@ -220,9 +238,11 @@ As of June 18, 2026, Google has officially ended Gemini CLI and urges customers 
 
 1. Open Codex CLI or ChatGPT Desktop.
 2. Invoke the built-in `$skill-installer` skill in chat with this message:
+
    ```text
    $skill-installer Install skills from https://github.com/dapih/visualkan
    ```
+
 3. Restart Codex after installation finishes so the new skills appear.
 
 </details>
@@ -232,6 +252,7 @@ As of June 18, 2026, Google has officially ended Gemini CLI and urges customers 
 
 1. Open chat inside your AI agent.
 2. Ask it to run the installer for all six skills, or add `-s visualkan-whiteboard` for one skill:
+
    ```text
    Install the Visualkan skills from dapih/visualkan by running: npx skills add dapih/visualkan
    ```
@@ -241,20 +262,24 @@ As of June 18, 2026, Google has officially ended Gemini CLI and urges customers 
 ### Option B: Install from your terminal (PowerShell, Windows Terminal, Command Prompt, Linux terminal, etc.)
 
 If you have Node.js installed, open a terminal and run `npx skills add` from your workspace or project root directory:
+
 ```bash
 cd <path-to-your-project-root-directory>
 npx skills add dapih/visualkan
 ```
 
 Install one standalone skill:
+
 ```bash
 npx skills add dapih/visualkan -s visualkan-whiteboard
 ```
 
 Install all skills globally on your system:
+
 ```bash
 npx skills add dapih/visualkan -g
 ```
+
 If you prefer to install skills globally, you can run `npx` command from any directory.
 
 ### Option C: Manual folder copy
@@ -271,6 +296,7 @@ Type `/visualkan-` in chat to confirm the skills are recognized and appear. In c
 ```bash
 python3 "<skill-dir>/scripts/visualkan_runtime.py" status
 ```
+
 Replace `<skill-dir>` with the absolute path to installed skill directory, such as `~/.agents/skills/visualkan-whiteboard` or `my-project/.agents/skills/visualkan-infographic`.
 
 </details>
@@ -281,6 +307,7 @@ Replace `<skill-dir>` with the absolute path to installed skill directory, such 
 ```powershell
 python "<skill-dir>\scripts\visualkan_runtime.py" status
 ```
+
 Replace `<skill-dir>` with the absolute path to installed skill directory, such as `C:\Users\your-user-profile\.agents\skills\visualkan-whiteboard` or `C:\Works\my-project\.agents\skills\visualkan-infographic`.
 
 **Note:** *Windows uses backslash ("\") as the default directory separator, but if you are using Windows 11, you can type both backslash and forward slash ("/") in Windows PowerShell, Command Prompt, and Windows Terminal.*
@@ -289,12 +316,16 @@ Replace `<skill-dir>` with the absolute path to installed skill directory, such 
 
 ## Set up image generation
 
+<p align="center">
+  <img src="assets/readme/set-up-image-generation.jpg" width="100%" alt="Configure environment variables and set default provider and model overrides for API mode" />
+</p>
+
 Visualkan works in two modes depending on your AI agent.
 
 ### Option 1: Auto Mode (no API key or Python needed)
 
 Antigravity CLI, Antigravity Desktop, Antigravity IDE, Codex CLI, and ChatGPT Desktop include built-in image generation using Google's Nano Banana or OpenAI's GPT-Image models. You don't need an API key, model list, Python installation, or any extra setup. You can still switch to API Mode for any run in your prompt if you install Python 3.10 or newer and set a provider API key.
-Please note that you may need API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a paid subscription, considering you will only get very limited image generation on a Google AI or ChatGPT free plan. 
+Please note that you may need API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a paid subscription, considering you will only get very limited image generation on a Google AI or ChatGPT free plan.
 
 ### Option 2: API Mode (OpenAI, Gemini, or OpenRouter)
 
@@ -316,6 +347,7 @@ Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in im
    **Method 1 (temporary/current window only):**
 
    You must run this command in Windows PowerShell for each open window or every time you start new session in AI agents:
+
    ```powershell
    $env:OPENAI_API_KEY = "sk-..."
    ```
@@ -340,10 +372,10 @@ Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in im
    ```
 
    </details>
-   
+
    <details>
    <summary>Linux (`~/.bashrc`):</summary>
-   
+
    ```bash
    echo 'export OPENAI_API_KEY="sk-..."' >> ~/.bashrc
    source ~/.bashrc
@@ -358,7 +390,7 @@ See [Installation and configuration](docs/installation.md#image-generation-setup
 ### Standard image generation (`png`)
 
 | Provider | API key variable | Models | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst`, `microsoft/mai-image-2.7` | `bytedance-seed/seedream-5-5` |
@@ -368,7 +400,7 @@ When you use OpenRouter for standard `png` images, Visualkan can fetch the live 
 ### Static vector (`svg` in `vector` mode)
 
 | Provider | API key variable | Models | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
@@ -378,7 +410,7 @@ For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes
 ### GIF and animated GIF (`gif` and `animated-gif` in `gif` mode)
 
 | Provider | API key variable | Models | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `google/gemini-nano-banana-3` |
@@ -391,7 +423,7 @@ For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes
 Set these read-only environment variables manually if you want a custom default outside Auto Mode. Visualkan never writes config files or edits shell profiles. Always pair `*_MODEL` with its matching `*_PROVIDER` variable whenever multiple API keys are set so Visualkan does not send a model slug to the wrong provider.
 
 | Environment variable | Mode | Purpose | Valid values |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `VISUALKAN_STANDARD_PROVIDER` | `standard` (`png`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
 | `VISUALKAN_STANDARD_MODEL` | `standard` (`png`) | Default model for that provider | Curated `png` model or OpenRouter `provider/model` slug (for example, `black-forest-labs/flux-3-1-image`) |
 | `VISUALKAN_VECTOR_GIF_PROVIDER` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
@@ -409,7 +441,7 @@ See [Step 4 of Installation and configuration](docs/installation.md#step-4-confi
 ## Documentation
 
 | Guide | What it covers |
-|---|---|
+| --- | --- |
 | [Quick start](docs/quick-start.md) | Five-minute walkthrough covering installation through your first saved whiteboard image |
 | [Installation and configuration](docs/installation.md) | AI agent commands, terminal install, Python guide, API keys, and override variables |
 | [Examples gallery](examples/README.md) | Twelve full skill runs with prompts, mid-work briefs, and output images |
