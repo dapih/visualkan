@@ -2,12 +2,21 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.6 | 2026-12-16 | YAML frontmatter metadata in companion Markdown briefs and on-demand surgical post-edit guide |
 | 0.1.5 | 2026-12-14 | 1-3 turn wizard interview, OpenRouter default switched to bytedance-seed/seedream-5-5, and transparent route/model resolution with Did-you-mean hints |
 | 0.1.4 | 2026-12-13 | Concurrent multi-frame batch-generate, parallel Auto Mode multi-frame, partial-batch recovery, and optional read-only Step 7b vision QA |
 | 0.1.3 | 2026-12-13 | Opt-in companion Markdown briefs, slim api-models guide, Auto-to-API switching, manual failure recovery, parameters reference, and terminology cleanup |
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.6
+
+Double-quoted YAML frontmatter metadata in companion Markdown briefs and an on-demand surgical post-generation image editing guide across all six skills.
+
+- **YAML frontmatter companion Markdown briefs**: Updated `format_brief_markdown()` in `src/shared/runtime.py` (with stdlib `_clean_yaml_scalar()` and `_yaml_double_quoted()`) to emit the 7 run metadata fields (`created_at`, `style`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`) as double-quoted YAML frontmatter while keeping `## Outputs`, `## Context input`, `## Parameters` (including `output`), `## Visual specification`, and `## Final image prompt(s)` in the Markdown body. Updated the no-Python Auto Mode fallback in `src/shared/generation_and_models.md` to match.
+- **On-demand post-generation editing guide (`references/post-edit-guide.md`)**: Added `src/shared/post_edit_guide.md` and materialized it into all six skills via `scripts/build_skills.py` with progressive disclosure in Step 7b (`src/shared/generation_and_models.md`) and explicit `Read` boundary inclusion (`src/shared/security_boundary.md`), covering strict edit scope, target-resolution pixel bounds, interior/polygon masking, intermediate border/icon checks, and base-strip restoration.
+- **Documentation and tests**: Synced `README.md`, `docs/` (`architecture`, `security`, `user-guide`, `parameters`, `faq`), and generated `references/api-models.md`; added YAML frontmatter escaping and progressive-disclosure integrity tests in `tests/test_runtime.py` and `tests/test_build_integrity.py` (43 passing checks).
 
 ### v0.1.5
 
