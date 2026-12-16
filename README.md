@@ -121,10 +121,6 @@ See [Set up model generation](#set-up-image-generation) for more details, and [U
 
 ## Pick the style you need
 
-<p align="center">
-  <img src="assets/readme/pick-styles.jpg" width="100%" alt="Each Visualkan style is a standalone skill. Invoke the one that matches your goal" />
-</p>
-
 | Skill | Best for | Default size | Style-specific options and defaults | Example prompt |
 | --- | --- | --- | --- | --- |
 | `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (landscape) | `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
@@ -189,10 +185,6 @@ Sections: 1. Cart Validation, 2. Inventory Hold, 3. Payment Gateway, 4. Order Co
 Saved output example: `<your-root-project-directory>/visualkan-output/diagram_20261212_011530.png`
 
 ## Install Visualkan
-
-<p align="center">
-  <img src="assets/readme/installation.jpg" width="100%" alt="Visualkan installation showing all six skills installation and API key configuration" />
-</p>
 
 See [supported AI agents](docs/installation.md#supported-ai-agents) for all supported tools and their specific installation instructions.
 
@@ -315,10 +307,6 @@ Replace `<skill-dir>` with the absolute path to installed skill directory, such 
 </details>
 
 ## Set up image generation
-
-<p align="center">
-  <img src="assets/readme/set-up-image-generation.jpg" width="100%" alt="Configure environment variables and set default provider and model overrides for API mode" />
-</p>
 
 Visualkan works in two modes depending on your AI agent.
 
