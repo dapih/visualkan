@@ -133,7 +133,7 @@ See [Set up model generation](#set-up-image-generation) for more details, and [U
 All six skills let you set the output language in plain text, defaulting to your conversation language. Each skill also supports its matching `multi-frame` mode: `progressive-build`, `slide-deck`, or `user-flow`. See the [Parameters reference](docs/parameters.md) for all shared and style-specific options.
 
 <p align="center">
-  <img src="assets/readme/parameters-reference.jpg" width="100%" alt="Visualkan parameters reference showing shared format, size, draw feel, density, frames, language, output, and route options alongside defaults for all six skills" />
+  <img src="assets/readme/pick-the-styles-you-need.jpg" width="100%" alt="Mindmap of all six Visualkan skills showing best use cases, default sizes, style-specific options, and example prompts" />
 </p>
 
 ## How a run works
@@ -187,6 +187,10 @@ Saved output example: `<your-root-project-directory>/visualkan-output/diagram_20
 ## Install Visualkan
 
 See [supported AI agents](docs/installation.md#supported-ai-agents) for all supported tools and their specific installation instructions.
+
+<p align="center">
+  <img src="assets/readme/installation.jpg" width="100%" alt="Visual roadmap for installing Visualkan skills across in-chat plugins, chat skill installers, terminal npx CLI, and manual folder copy, followed by verification" />
+</p>
 
 ### Option A: Install from inside your AI agent
 
@@ -309,6 +313,10 @@ Replace `<skill-dir>` with the absolute path to installed skill directory, such 
 ## Set up image generation
 
 Visualkan works in two modes depending on your AI agent.
+
+<p align="center">
+  <img src="assets/readme/set-up-image-generation.jpg" width="100%" alt="Decision flowchart comparing Option 1 Auto Mode with built-in agent image generation and Option 2 API Mode setup with Python 3.10+, provider API key, environment variables, and optional overrides" />
+</p>
 
 ### Option 1: Auto Mode (no API key or Python needed)
 
