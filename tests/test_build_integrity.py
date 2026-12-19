@@ -119,9 +119,10 @@ def test_each_generated_skill_runs_standalone_outside_repo(tmp_path):
         shutil.copytree(ROOT / "skills" / name, isolated)
         runtime_py = isolated / "scripts" / "visualkan_runtime.py"
         result = subprocess.run(
-            [sys.executable, str(runtime_py), "status"],
+            [sys.executable, "-I", str(runtime_py), "status"],
             cwd=str(tmp_path),
             env=clean_env,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             check=False,
@@ -137,6 +138,9 @@ def test_plugin_manifests_and_release_notes_align_with_version():
         (ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8")
     )
     assert plugin["version"] == version
+    assert marketplace["version"] == version
+    assert plugin["author"]["name"] == "Davi Muammar"
+    assert marketplace["owner"]["name"] == "Davi Muammar"
     assert "skills" not in plugin
     assert marketplace["plugins"][0]["name"] == plugin["name"]
     assert marketplace["plugins"][0]["source"] == "./"
@@ -245,14 +249,25 @@ def test_models_json_matches_docs_and_generated_api_models():
     faq_text = (ROOT / "docs" / "faq.md").read_text(encoding="utf-8")
 
     assert "vector" in models_cfg["modes"]
-    assert "gif" in models_cfg["modes"]
+    assert "gif" not in models_cfg["modes"]
     assert models_cfg["modes"]["standard"]["openrouter"]["default"] == "bytedance-seed/seedream-5-5"
     assert "bytedance-seed/seedream-5-5" in faq_text
 
-    gif_openrouter = models_cfg["modes"]["gif"]["openrouter"]
-    gif_openrouter_ids = {item["id"] for item in gif_openrouter["models"]}
-    assert "recraft/recraft-v4.1-vector" not in gif_openrouter_ids
-    assert gif_openrouter["default"] != "recraft/recraft-v4.1-vector"
+    vector_gemini_ids = {item["id"] for item in models_cfg["modes"]["vector"]["gemini"]["models"]}
+    assert "gemini-nano-banana-2.1" not in vector_gemini_ids
+
+    install_text = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    assert f"dapih/visualkan#v{version}" in install_text
+    assert "Pi (`pi-coding-agent`)" in install_text
+
+    assets_dir = ROOT / "assets" / "readme"
+    all_docs_text = readme_text + "\n" + "\n".join(
+        p.read_text(encoding="utf-8") for p in (ROOT / "docs").glob("*.md")
+    )
+    for asset in assets_dir.iterdir():
+        if asset.is_file():
+            assert asset.name in all_docs_text, f"Unreferenced asset: {asset.name}"
 
     all_model_ids = set()
     for mode_entry in models_cfg["modes"].values():
@@ -346,3 +361,149 @@ def test_generated_skills_include_post_edit_guide_with_progressive_disclosure():
         assert "target resolution canvas" in guide_text
         assert "polygon" in guide_text
         assert "intermediate erased canvas" in guide_text
+
+
+def test_build_skills_detects_empty_dirs_quotes_yaml_rejects_dups_and_bad_flags(tmp_path):
+    # YAML quoting for descriptions with colons/special characters
+    quoted = build_skills._yaml_scalar("Diagrams: clean flows #fast")
+    assert quoted.startswith('"') and quoted.endswith('"')
+    assert json.loads(quoted) == "Diagrams: clean flows #fast"
+
+    # Unknown CLI flags rejected with exit code 2
+    assert build_skills.main(["--unknown-flag"]) == 2
+
+    # Build minimal temp project tree to test empty dir detection and duplicate skill name guard
+    (tmp_path / "VERSION").write_text("0.1.7\n", encoding="utf-8")
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "visualkan", "version": "0.1.6", "author": {"name": "Davi Muammar"}}),
+        encoding="utf-8",
+    )
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps(
+            {
+                "name": "visualkan",
+                "owner": {"name": "Davi Muammar"},
+                "plugins": [{"name": "visualkan", "source": "./"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    src_shared = tmp_path / "src" / "shared"
+    src_shared.mkdir(parents=True)
+    for fname in (
+        "models.json",
+        "runtime.py",
+        "post_edit_guide.md",
+        "interview_flow.md",
+        "analysis_and_prompt.md",
+        "generation_and_models.md",
+        "security_boundary.md",
+    ):
+        shutil.copy2(ROOT / "src" / "shared" / fname, src_shared / fname)
+
+    style_a = tmp_path / "src" / "styles" / "alpha"
+    style_a.mkdir(parents=True)
+    shutil.copy2(ROOT / "src" / "styles" / "diagram" / "style.json", style_a / "style.json")
+    shutil.copy2(ROOT / "src" / "styles" / "diagram" / "intro.md", style_a / "intro.md")
+    shutil.copy2(ROOT / "src" / "styles" / "diagram" / "template.md", style_a / "template.md")
+
+    build_skills.write_generated(tmp_path)
+    assert build_skills.check_drift(tmp_path) == []
+
+    # marketplace.json version synced
+    synced_mp = json.loads((tmp_path / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    assert synced_mp["version"] == "0.1.7"
+
+    # Empty stale directory under skills/ flagged as drift and pruned on rebuild
+    stale_dir = tmp_path / "skills" / "stale-empty"
+    stale_dir.mkdir()
+    assert any("stale-empty" in d for d in build_skills.check_drift(tmp_path))
+    build_skills.write_generated(tmp_path)
+    assert not stale_dir.exists()
+
+    # Duplicate skill name rejected
+    style_b = tmp_path / "src" / "styles" / "beta"
+    style_b.mkdir(parents=True)
+    for fname in ("style.json", "intro.md", "template.md"):
+        shutil.copy2(style_a / fname, style_b / fname)
+    try:
+        build_skills.expected_outputs(tmp_path)
+    except ValueError as err:
+        assert "Duplicate skill name" in str(err)
+    else:
+        raise AssertionError("Expected ValueError for duplicate skill name")
+
+
+def test_release_notes_negative_cases_and_fenced_hash(tmp_path, monkeypatch):
+    (tmp_path / "VERSION").write_text("0.1.7\n", encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Changelog\n\n"
+        "| Version | Date | Summary |\n|---|---|---|\n"
+        "| 0.1.7 | 2026-12-19 | Release |\n\n"
+        "### v0.1.7\n\nBody text.\n\n```bash\n# shell comment inside fence\necho ok\n```\n\nTrailing.\n",
+        encoding="utf-8",
+    )
+    notes = release_notes.extract_changelog_section("0.1.7", tmp_path)
+    assert "# shell comment inside fence" in notes
+    assert "Trailing." in notes
+
+    # Double-v prefix rejected in run_guard
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"version": "0.1.7"}), encoding="utf-8"
+    )
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps({"version": "0.1.6", "plugins": [{}]}), encoding="utf-8"
+    )
+    monkeypatch.setattr(release_notes, "check_drift", lambda root: [])
+    failures = release_notes.run_guard("vv0.1.7", tmp_path)
+    joined = "\n".join(failures)
+    assert "must match vX.Y.Z" in joined
+    assert 'missing a non-empty "name"' in joined
+    assert "marketplace.json version" in joined
+    assert release_notes.main(["guard", "v0.1.7", "--bogus"]) == 2
+
+
+def test_release_notes_detects_missing_summary_table_row(tmp_path, monkeypatch):
+    (tmp_path / "VERSION").write_text("0.1.7\n", encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Changelog\n\n| Version | Date | Summary |\n|---|---|---|\n\n### v0.1.7\n\nNotes.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "visualkan", "version": "0.1.7"}), encoding="utf-8"
+    )
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps({"name": "visualkan", "version": "0.1.7", "plugins": [{"name": "visualkan"}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(release_notes, "check_drift", lambda root: [])
+    failures = release_notes.run_guard("v0.1.7", tmp_path)
+    assert any("summary table is missing" in f for f in failures)
+
+
+def test_generated_skills_omit_gif_output_options():
+    for name in EXPECTED_SKILLS:
+        skill_md = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert "animated-gif" not in skill_md
+        assert "status --mode <standard|vector>" in skill_md
+        api_models = (ROOT / "skills" / name / "references" / "api-models.md").read_text(encoding="utf-8")
+        assert "animated-gif" not in api_models
+        assert "VISUALKAN_VECTOR_PROVIDER" in api_models
+
+
+def test_live_smoke_dry_run_passes_six_checks():
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "live_smoke.py"), "--dry-run"],
+        cwd=str(ROOT),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    ok_lines = [line for line in result.stdout.splitlines() if line.startswith("[DRY-RUN OK]")]
+    assert len(ok_lines) == 6
+    assert "gif" not in result.stdout.lower()

@@ -120,21 +120,29 @@ def _minimal_gif89a(frames=1):
     return header + lsd + gct + loop_ext + (frame_block * frames) + b"\x3b"
 
 
-def test_provider_precedence_uses_explicit_then_mode_env_then_key_order():
+def test_provider_precedence_uses_explicit_then_mode_env_then_key_order(capsys):
     env = {
         "OPENAI_API_KEY": "k1",
         "GEMINI_API_KEY": "k2",
         "OPENROUTER_API_KEY": "k3",
         "VISUALKAN_STANDARD_PROVIDER": "openrouter",
-        "VISUALKAN_VECTOR_GIF_PROVIDER": "gemini",
+        "VISUALKAN_VECTOR_PROVIDER": "gemini",
     }
     assert runtime.resolve_provider("gemini", "standard", env) == "gemini"
     assert runtime.resolve_provider(None, "standard", env) == "openrouter"
-    assert runtime.resolve_provider(None, "vector-gif", env) == "gemini"
+    assert runtime.resolve_provider(None, "vector", env) == "gemini"
     assert (
         runtime.resolve_provider(None, "standard", {"OPENAI_API_KEY": "k1", "GEMINI_API_KEY": "k2"})
         == "openai"
     )
+
+    legacy_env = {
+        "GEMINI_API_KEY": "k2",
+        "VISUALKAN_VECTOR_GIF_PROVIDER": "gemini",
+    }
+    assert runtime.resolve_provider(None, "vector-gif", legacy_env) == "gemini"
+    err_out = capsys.readouterr().err
+    assert "deprecated" in err_out.lower()
 
     with pytest.raises(runtime.UserError, match="VISUALKAN_STANDARD_PROVIDER"):
         runtime.resolve_provider(
@@ -154,26 +162,40 @@ def test_resolve_provider_error_mentions_auto_mode_and_all_three_keys():
     assert "Auto Mode" in msg
 
 
-def test_model_resolution_enforces_5a_5b_and_mode_env_vars():
+def test_model_resolution_enforces_5a_5b_and_mode_env_vars(capsys):
     assert runtime.resolve_model("standard", "openai") == "gpt-image-2.6-sunburst"
     assert runtime.resolve_model("standard", "gemini") == "gemini-nano-banana-3"
     assert runtime.resolve_model("standard", "openrouter") == "bytedance-seed/seedream-5-5"
-    assert runtime.resolve_model("vector-gif", "openrouter") == "recraft/recraft-v4.1-vector"
+    assert runtime.resolve_model("vector", "openrouter") == "recraft/recraft-v4.1-vector"
 
     env = {
         "VISUALKAN_STANDARD_MODEL": "black-forest-labs/flux-3-1-image",
-        "VISUALKAN_VECTOR_GIF_MODEL": "google/gemini-nano-banana-3",
+        "VISUALKAN_VECTOR_MODEL": "google/gemini-nano-banana-3",
     }
     assert runtime.resolve_model("standard", "openrouter", env=env) == "black-forest-labs/flux-3-1-image"
-    assert runtime.resolve_model("vector-gif", "openrouter", env=env) == "google/gemini-nano-banana-3"
+    assert runtime.resolve_model("vector", "openrouter", env=env) == "google/gemini-nano-banana-3"
+
+    # Primary VISUALKAN_VECTOR_MODEL beats legacy VISUALKAN_VECTOR_GIF_MODEL
+    mixed_env = {
+        "VISUALKAN_VECTOR_MODEL": "openai/gpt-image-2.6-sunburst",
+        "VISUALKAN_VECTOR_GIF_MODEL": "google/gemini-nano-banana-3",
+    }
+    assert runtime.resolve_model("vector", "openrouter", env=mixed_env) == "openai/gpt-image-2.6-sunburst"
+
+    # Legacy VISUALKAN_VECTOR_GIF_MODEL still works in v0.1.7 with stderr deprecation warning
+    legacy_env = {"VISUALKAN_VECTOR_GIF_MODEL": "google/gemini-nano-banana-3"}
+    assert runtime.resolve_model("vector", "openrouter", env=legacy_env) == "google/gemini-nano-banana-3"
+    assert "VISUALKAN_VECTOR_GIF_MODEL is deprecated" in capsys.readouterr().err
 
     # Mismatch between active provider and env model gives a clear hint
     with pytest.raises(runtime.UserError, match="VISUALKAN_STANDARD_PROVIDER"):
         runtime.resolve_model("standard", "openai", env=env)
 
-    # vector-gif rejects non-curated OpenRouter models
+    # vector rejects non-curated OpenRouter models and gemini-nano-banana-2.1
     with pytest.raises(runtime.UserError, match="Dynamic discovery is disabled"):
-        runtime.resolve_model("vector-gif", "openrouter", requested="microsoft/mai-image-2.7")
+        runtime.resolve_model("vector", "openrouter", requested="microsoft/mai-image-2.7")
+    with pytest.raises(runtime.UserError, match="not in the curated Gemini list for vector mode"):
+        runtime.resolve_model("vector", "gemini", requested="gemini-nano-banana-2.1")
 
 
 def test_validate_model_suggests_openrouter_prefix_and_typo_fixes():
@@ -181,10 +203,10 @@ def test_validate_model_suggests_openrouter_prefix_and_typo_fixes():
         runtime.validate_model_for_mode("standard", "openrouter", "gemini-nano-banana-3")
     assert "google/gemini-nano-banana-3" in str(exc_unprefixed.value)
 
-    with pytest.raises(runtime.UserError) as exc_gif_unprefixed:
-        runtime.validate_model_for_mode("gif", "openrouter", "gemini-nano-banana-3")
-    assert "Dynamic discovery is disabled" in str(exc_gif_unprefixed.value)
-    assert "google/gemini-nano-banana-3" in str(exc_gif_unprefixed.value)
+    with pytest.raises(runtime.UserError) as exc_vec_unprefixed:
+        runtime.validate_model_for_mode("vector", "openrouter", "gemini-nano-banana-3")
+    assert "Dynamic discovery is disabled" in str(exc_vec_unprefixed.value)
+    assert "google/gemini-nano-banana-3" in str(exc_vec_unprefixed.value)
 
     with pytest.raises(runtime.UserError) as exc_or_typo:
         runtime.validate_model_for_mode("standard", "openrouter", "gmni-nano-banan-3")
@@ -342,6 +364,8 @@ def test_format_detection_svg_extraction_and_mismatch_guard():
     assert runtime.detect_format(b"GIF89a...") == "gif"
     assert runtime.detect_format(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == "webp"
     assert runtime.detect_format(b'<?xml version="1.0"?><svg></svg>') == "svg"
+    assert runtime.detect_format(b"<!-- comment --><svg></svg>") == "svg"
+    assert runtime.detect_format(b"<!DOCTYPE html><html><body>err</body></html>") == "html"
 
     gem_body = {
         "candidates": [
@@ -354,13 +378,21 @@ def test_format_detection_svg_extraction_and_mismatch_guard():
 
     with pytest.raises(runtime.UserError, match='returned "png"'):
         runtime.verify_requested_format("svg", "png")
-    with pytest.raises(runtime.UserError, match='returned "png"'):
-        runtime.verify_requested_format("animated-gif", "png")
-    runtime.verify_requested_format("gif", "gif")
+    with pytest.raises(runtime.UserError, match='returned "svg"'):
+        runtime.verify_requested_format("png", "svg")
+    with pytest.raises(runtime.UserError, match='returned "html"'):
+        runtime.verify_requested_format("png", "html")
+    with pytest.raises(runtime.UserError, match='returned "jpg"'):
+        runtime.verify_requested_format("png", "jpg")
+    runtime.verify_requested_format("png", "jpg", allow_raster_mismatch=True)
+    runtime.verify_requested_format("png", "png")
+    runtime.verify_requested_format("svg", "svg")
 
 
-def test_openrouter_discovery_sanitizes_catalog_and_refuses_vector_gif(monkeypatch):
-    with pytest.raises(runtime.UserError, match="disabled for SVG and GIF"):
+def test_openrouter_discovery_sanitizes_catalog_and_refuses_vector(monkeypatch):
+    with pytest.raises(runtime.UserError, match="disabled for SVG"):
+        runtime.discover_openrouter_models({}, mode="vector")
+    with pytest.raises(runtime.UserError, match="disabled for SVG"):
         runtime.discover_openrouter_models({}, mode="vector-gif")
 
     payload = {
@@ -399,44 +431,35 @@ def test_timestamped_output_path_handles_same_second_collision():
     assert path == Path("visualkan-output/whiteboard_20261212_010203_2.png")
 
 
-def test_format_to_mode_and_normalize_mode():
+def test_format_to_mode_and_normalize_mode(capsys):
     assert runtime.format_to_mode("png") == "standard"
     assert runtime.format_to_mode("svg") == "vector"
-    assert runtime.format_to_mode("gif") == "gif"
-    assert runtime.format_to_mode("animated-gif") == "gif"
 
     assert runtime.normalize_mode("standard") == "standard"
     assert runtime.normalize_mode("vector") == "vector"
-    assert runtime.normalize_mode("gif") == "gif"
     assert runtime.normalize_mode("vector-gif") == "vector"
+    assert "deprecated" in capsys.readouterr().err.lower()
 
-    with pytest.raises(runtime.UserError):
-        runtime.format_to_mode("bmp")
-    with pytest.raises(runtime.UserError):
-        runtime.normalize_mode("unknown-mode")
+    for removed in ("gif", "animated-gif", "bmp"):
+        with pytest.raises(runtime.UserError):
+            runtime.format_to_mode(removed)
+    for invalid in ("gif", "unknown-mode"):
+        with pytest.raises(runtime.UserError):
+            runtime.normalize_mode(invalid)
 
 
-def test_gif_mode_openrouter_defaults_rejection_and_env_compat():
-    assert runtime.resolve_model("gif", "openrouter") == "google/gemini-nano-banana-3"
-
-    with pytest.raises(runtime.UserError):
-        runtime.resolve_model("gif", "openrouter", requested="recraft/recraft-v4.1-vector")
-
+def test_vector_mode_rejects_gif_and_supports_legacy_env_warning(capsys):
+    assert runtime.resolve_model("vector", "openrouter") == "recraft/recraft-v4.1-vector"
     env = {
         "OPENROUTER_API_KEY": "k3",
-        "GEMINI_API_KEY": "k2",
         "VISUALKAN_VECTOR_GIF_PROVIDER": "openrouter",
         "VISUALKAN_VECTOR_GIF_MODEL": "openai/gpt-image-2.6-sunburst",
     }
     assert runtime.resolve_provider(None, "vector", env) == "openrouter"
-    assert runtime.resolve_provider(None, "gif", env) == "openrouter"
     assert runtime.resolve_model("vector", "openrouter", env=env) == "openai/gpt-image-2.6-sunburst"
-    assert runtime.resolve_model("gif", "openrouter", env=env) == "openai/gpt-image-2.6-sunburst"
-
-    with pytest.raises(runtime.UserError):
-        runtime.discover_openrouter_models({}, mode="vector")
-    with pytest.raises(runtime.UserError):
-        runtime.discover_openrouter_models({}, mode="gif")
+    err = capsys.readouterr().err
+    assert "VISUALKAN_VECTOR_GIF_PROVIDER is deprecated" in err
+    assert "VISUALKAN_VECTOR_GIF_MODEL is deprecated" in err
 
 
 def test_resolve_device_and_device_sizes():
@@ -510,18 +533,12 @@ def test_prompt_gaps_line_start_aliases_and_bracket_rules():
     assert runtime.prompt_gaps(literal_ok, MOCKUP_STYLE) == []
 
 
-def test_count_gif_frames_and_animated_gif_verification():
-    one_frame = _minimal_gif89a(1)
-    two_frame = _minimal_gif89a(2)
-
-    assert runtime.count_gif_frames(one_frame) == 1
-    assert runtime.count_gif_frames(two_frame) == 2
-
-    with pytest.raises(runtime.UserError):
-        runtime.verify_requested_format("animated-gif", "gif", data=one_frame)
-
-    runtime.verify_requested_format("animated-gif", "gif", data=two_frame)
-    runtime.verify_requested_format("gif", "gif", data=one_frame)
+def test_gif_removed_from_runtime_and_models_config():
+    cfg = runtime.get_models_config()
+    assert list(cfg["modes"].keys()) == ["standard", "vector"]
+    assert not hasattr(runtime, "count_gif_frames")
+    assert runtime.OUTPUT_FORMATS == ("png", "svg")
+    assert runtime.VALID_MODES == ("standard", "vector")
 
 
 def test_sanitize_svg_strips_style_animate_set_and_external_uris():
@@ -549,11 +566,11 @@ def test_sanitize_svg_strips_style_animate_set_and_external_uris():
     assert "https://evil.example" not in lowered
 
 
-def test_call_provider_and_extract_image_contracts(monkeypatch):
+def test_call_provider_and_extract_image_contracts(monkeypatch, capsys):
     captured = []
 
     def fake_post(url, body, headers=None, timeout=None):
-        captured.append({"url": url, "body": body, "headers": headers or {}})
+        captured.append({"url": url, "body": body, "headers": headers or {}, "timeout": timeout})
         return {"candidates": [{"content": {"parts": []}}]}
 
     monkeypatch.setattr(runtime, "post_json", fake_post)
@@ -565,8 +582,11 @@ def test_call_provider_and_extract_image_contracts(monkeypatch):
         "1536x1024",
         "png",
         {"GEMINI_API_KEY": "gem-k"},
+        quality="draft",
     )
     assert captured[-1]["body"]["generationConfig"]["imageConfig"]["aspectRatio"] == "3:2"
+    assert captured[-1]["timeout"] == 300
+    assert "ignoring --quality draft" in capsys.readouterr().err
 
     runtime.call_provider(
         "openai",
@@ -577,7 +597,43 @@ def test_call_provider_and_extract_image_contracts(monkeypatch):
         {"OPENAI_API_KEY": "oa-k"},
         quality="draft",
     )
+    assert captured[-1]["body"]["quality"] == "low"
+    assert captured[-1]["timeout"] == 120
+
+    runtime.call_provider(
+        "openai",
+        "gpt-image-2.6-sunburst",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"OPENAI_API_KEY": "oa-k"},
+        quality="standard",
+    )
     assert captured[-1]["body"]["quality"] == "medium"
+
+    runtime.call_provider(
+        "openrouter",
+        "sourceful/riverflow-v2.6-pro",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"OPENROUTER_API_KEY": "or-k"},
+        quality="draft",
+    )
+    assert captured[-1]["body"]["size"] == "1536x1024"
+    assert captured[-1]["body"]["quality"] == "draft"
+    assert captured[-1]["body"]["aspect_ratio"] == "3:2"
+    assert captured[-1]["timeout"] == 300
+
+    with pytest.raises(runtime.UserError, match='Unknown provider "bogus"'):
+        runtime.call_provider(
+            "bogus",
+            "gpt-image-2.6-sunburst",
+            "Explain DNS",
+            "1536x1024",
+            "png",
+            {"OPENROUTER_API_KEY": "or-k"},
+        )
 
     with pytest.raises(runtime.UserError, match="SAFETY"):
         runtime.extract_image("gemini", {"promptFeedback": {"blockReason": "SAFETY"}})
@@ -587,6 +643,10 @@ def test_call_provider_and_extract_image_contracts(monkeypatch):
             "gemini",
             {"candidates": [{"finishReason": "SAFETY", "content": {"parts": []}}]},
         )
+
+    assert runtime.extract_image("gemini", {"candidates": ["bad"]}) is None
+    assert runtime.extract_image("openai", {"data": ["bad"]}) is None
+    assert runtime.extract_image("openai", "not-a-dict") is None
 
 
 def test_cmd_generate_end_to_end_stdin_delete_frame_quality_and_bad_base64(
@@ -619,7 +679,7 @@ def test_cmd_generate_end_to_end_stdin_delete_frame_quality_and_bad_base64(
     stdout_path = Path(capsys.readouterr().out.strip().splitlines()[-1])
     assert stdout_path.is_file()
     assert stdout_path.name.endswith("_f1of3.png")
-    assert posted[-1]["quality"] == "medium"
+    assert posted[-1]["quality"] == "low"
 
     # 2. --delete-prompt-file removes file after completion
     prompt_file = tmp_path / "temp-prompt.txt"
@@ -798,8 +858,9 @@ def test_write_brief_sanitizes_paths_writes_exclusively_and_supports_multiframe(
     assert "\n---\n\n# Visualkan run brief\n" in brief_text
     assert "## Metadata" not in brief_text
     assert "| `output` | `image + markdown brief` |" in brief_text
-    assert "- [`whiteboard_20261213_161823_f1of2.png`](whiteboard_20261213_161823_f1of2.png)" in brief_text
-    assert "- [`whiteboard_20261213_161823_f2of2.png`](whiteboard_20261213_161823_f2of2.png)" in brief_text
+    assert "- `whiteboard_20261213_161823_f1of2.png`" in brief_text
+    assert "- `whiteboard_20261213_161823_f2of2.png`" in brief_text
+    assert "](" not in brief_text
     assert "- `api-spec.md`" in brief_text
     assert "- `auth.py`" in brief_text
     assert "/home/user/repo" not in brief_text
@@ -1144,3 +1205,567 @@ def test_main_dispatches_batch_generate_cli(tmp_path, monkeypatch, capsys):
     )
     out_lines = capsys.readouterr().out.strip().splitlines()
     assert [Path(p).name for p in out_lines] == ["whiteboard_20261213_190000_f1of1.png"]
+
+
+def test_sanitize_svg_allowlist_blocks_css_presentation_tags_and_uris():
+    # UTF-8 BOM + safe inline style + safe local url(#grad1) + safe raster data URI
+    bom_svg = (
+        "\ufeff"
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        "<defs><linearGradient id=\"grad1\"/></defs>"
+        '<rect width="10" height="10" style="fill:#333;stroke-width:1" fill="url(#grad1)"/>'
+        '<rect width="5" height="5" style="background:url(https://evil.example/track.png)"/>'
+        '<rect width="5" height="5" style="width:expression(alert(1))"/>'
+        '<rect width="5" height="5" fill="url(https://evil.example/f.svg#x)"/>'
+        '<rect width="5" height="5" clip-path="url(//evil.example/c.svg#x)"/>'
+        '<feImage href="https://evil.example/x.png"/>'
+        '<video src="https://evil.example/v.mp4"/>'
+        '<audio src="https://evil.example/a.mp3"/>'
+        '<canvas/>'
+        '<handler/>'
+        '<listener/>'
+        '<a xlink:href="javascript:alert(1)"><text>bad-js</text></a>'
+        '<a href="data:application/xhtml+xml;base64,PHN2Zz48L3N2Zz4="><text>bad-xhtml</text></a>'
+        '<image href="\\\\evil.example\\x.png"/>'
+        '<image href="data:image/png;base64,iVBORw0KGgo="/>'
+        '<use href="#grad1"/>'
+        "</svg>"
+    ).encode("utf-8")
+
+    cleaned = runtime.sanitize_svg(bom_svg).decode("utf-8")
+    lower = cleaned.lower()
+    assert 'style="fill:#333;stroke-width:1"' in cleaned
+    assert 'fill="url(#grad1)"' in cleaned
+    assert 'href="data:image/png;base64,iVBORw0KGgo="' in cleaned
+    assert 'href="#grad1"' in cleaned
+    assert "evil.example" not in lower
+    assert "expression(" not in lower
+    assert "javascript:" not in lower
+    assert "application/xhtml+xml" not in lower
+    for tag in ("feimage", "<video", "<audio", "<canvas", "<handler", "<listener"):
+        assert tag not in lower
+
+
+def test_detect_format_handles_long_leading_xml_comments_and_rejects_svg_as_png():
+    comment_pad = "<!-- " + ("pad" * 600) + " -->\n"
+    payload = (comment_pad + '<svg xmlns="http://www.w3.org/2000/svg"></svg>').encode("utf-8")
+    assert runtime.detect_format(payload) == "svg"
+    with pytest.raises(runtime.UserError, match='returned "svg"'):
+        runtime.verify_requested_format("png", runtime.detect_format(payload))
+
+
+def test_validate_output_dir_rejects_dangling_symlink_dot_git_case_and_defers_mkdir(tmp_path):
+    # Case-insensitive .GIT check creates zero directories
+    git_upper = tmp_path / ".GIT" / "sub"
+    with pytest.raises(runtime.UserError, match=".git"):
+        runtime.validate_output_dir(str(git_upper))
+    assert not git_upper.exists()
+
+    # Deferred mkdir: validate_output_dir(create=False) never creates directory
+    deferred = tmp_path / "should-not-exist"
+    resolved = runtime.validate_output_dir(str(deferred), create=False)
+    assert resolved == deferred.resolve()
+    assert not deferred.exists()
+
+    # Real OS dangling symlink test (skipped only when OS forbids symlink creation)
+    target = tmp_path / "missing-target"
+    link = tmp_path / "dangling-out"
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as err:
+        pytest.skip(f"OS does not permit symlink creation here: {err}")
+    with pytest.raises(runtime.UserError, match="symlinked"):
+        runtime.validate_output_dir(str(link))
+    assert not target.exists()
+
+
+def test_strict_boolean_delete_flag_and_success_only_deletion(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+    out_dir = tmp_path / "out"
+
+    # Invalid boolean rejected and file preserved
+    prompt_file = tmp_path / "keep-me.txt"
+    prompt_file.write_text(valid_prompt, encoding="utf-8")
+    with pytest.raises(runtime.UserError, match="expects true/false"):
+        runtime.cmd_generate(
+            {"prompt-file": str(prompt_file), "delete-prompt-file": "maybe", "output": str(out_dir)},
+            env={"OPENAI_API_KEY": "oa-k"},
+        )
+    assert prompt_file.is_file()
+
+    # --delete-prompt-file false keeps file and still succeeds
+    monkeypatch.setattr(
+        runtime,
+        "post_json",
+        lambda url, body, headers=None, timeout=None: {"data": [{"b64_json": png_b64}]},
+    )
+    runtime.cmd_generate(
+        {
+            "prompt-file": str(prompt_file),
+            "delete-prompt-file": "false",
+            "output": str(out_dir),
+            "provider": "openai",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    capsys.readouterr()
+    assert prompt_file.is_file()
+
+    # --delete-prompt-file 0 keeps file too
+    runtime.cmd_generate(
+        {
+            "prompt-file": str(prompt_file),
+            "delete-prompt-file": "0",
+            "output": str(out_dir),
+            "provider": "openai",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    capsys.readouterr()
+    assert prompt_file.is_file()
+
+    # Failing generate with --delete-prompt-file true MUST keep file and NOT create output dir
+    fail_out = tmp_path / "never-created"
+
+    def fail_post(url, body, headers=None, timeout=None):
+        raise runtime.UserError("HTTP 500")
+
+    monkeypatch.setattr(runtime, "post_json", fail_post)
+    with pytest.raises(runtime.UserError, match="HTTP 500"):
+        runtime.cmd_generate(
+            {
+                "prompt-file": str(prompt_file),
+                "delete-prompt-file": "true",
+                "output": str(fail_out),
+                "provider": "openai",
+            },
+            env={"OPENAI_API_KEY": "oa-k"},
+        )
+    assert prompt_file.is_file()
+    assert not fail_out.exists()
+
+    # Failing sanitize-svg and write-brief with --delete-input-file true keep files
+    bad_svg = tmp_path / "bad.svg"
+    bad_svg.write_text("<html>not svg</html>", encoding="utf-8")
+    with pytest.raises(runtime.UserError):
+        runtime.cmd_sanitize_svg(
+            {"input-file": str(bad_svg), "delete-input-file": "true", "output": str(fail_out)}
+        )
+    assert bad_svg.is_file()
+
+    bad_brief = tmp_path / "bad.json"
+    bad_brief.write_text("{broken", encoding="utf-8")
+    with pytest.raises(runtime.UserError):
+        runtime.cmd_write_brief(
+            {"input-file": str(bad_brief), "delete-input-file": "1", "output": str(fail_out)}
+        )
+    assert bad_brief.is_file()
+
+    # Successful --delete-prompt-file true deletes only after write
+    monkeypatch.setattr(
+        runtime,
+        "post_json",
+        lambda url, body, headers=None, timeout=None: {"data": [{"b64_json": png_b64}]},
+    )
+    runtime.cmd_generate(
+        {
+            "prompt-file": str(prompt_file),
+            "delete-prompt-file": "true",
+            "output": str(out_dir),
+            "provider": "openai",
+        },
+        env={"OPENAI_API_KEY": "oa-k"},
+    )
+    capsys.readouterr()
+    assert not prompt_file.exists()
+
+
+def test_format_brief_markdown_blocks_fence_breakout_links_html_and_drive_prefix():
+    payload = {
+        "style": "visualkan-diagram",
+        "created_at": "2026-12-19T00:00:00Z\u2028ignored",
+        "agent_harness": "Test\u2029Harness",
+        "llm_model": "Model\u0085X",
+        "outputs": ["x`](javascript:alert(1))_a.png"],
+        "context": {
+            "user_prompt": "Convert:\n```mermaid\nflowchart LR\n  A-->B\n```",
+            "notes": "See <script>alert(1)</script> and <img src=x onerror=alert(1)>",
+            "files": ["C:relative-drive.txt"],
+        },
+        "parameters": {"note`tick": "val`with`ticks|pipe"},
+        "spec": "Core: <b>ok</b> <iframe src=https://evil.example></iframe>",
+        "final_prompts": ["Line 1\n```\ninside\n```\nLine 2"],
+    }
+    text = runtime.format_brief_markdown(payload, style_config=WHITEBOARD_STYLE)
+    assert "````text\nConvert:\n```mermaid" in text
+    assert "````text\nLine 1\n```\ninside\n```\nLine 2\n````" in text
+    assert "](" not in text
+    assert "javascript:" not in text.lower() or "javascriptalert1" in text.lower()
+    assert "<script>" not in text
+    assert "&lt;script>" in text
+    assert "<iframe" not in text
+    assert "&lt;iframe" in text
+    assert "- `relative-drive.txt`" in text
+    assert "`` note`tick ``" in text or "``note`tick``" in text
+    assert "val`with`ticks/pipe" in text
+    assert "\u2028" not in text and "\u2029" not in text and "\u0085" not in text
+
+
+def test_ssrf_userinfo_cgnat_and_ipv4_mapped_ipv6_blocked():
+    with pytest.raises(runtime.UserError, match="embedded credentials"):
+        runtime.assert_https_url("https://user:pass@example.com/image.png")
+
+    for ip in ("100.64.0.1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "0.0.0.0"):
+        fake_resolver = lambda h, p, type=0, _ip=ip: [
+            (socket.AF_INET6 if ":" in _ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (_ip, 443))
+        ]
+        with pytest.raises(runtime.UserError, match="non-public IP"):
+            runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=fake_resolver)
+
+
+def test_whitespace_only_api_key_reports_missing_and_fails_resolution():
+    ws_env = {"OPENAI_API_KEY": "   \t  "}
+    status_text = runtime.build_status_report("standard", ws_env)
+    assert "missing OPENAI_API_KEY" in status_text
+    with pytest.raises(runtime.UserError, match="No API image generation key found"):
+        runtime.resolve_provider(None, "standard", ws_env)
+    with pytest.raises(runtime.UserError, match="requires OPENAI_API_KEY"):
+        runtime.resolve_provider("openai", "standard", ws_env)
+
+
+def test_build_status_report_override_marker_applies_only_to_active_provider():
+    env = {
+        "OPENAI_API_KEY": "oa-k",
+        "OPENROUTER_API_KEY": "or-k",
+        "VISUALKAN_STANDARD_MODEL": "gpt-image-2.6-flare",
+    }
+    report = runtime.build_status_report("standard", env)
+    assert "* gpt-image-2.6-flare" in report
+    assert "  bytedance-seed/seedream-5-5" not in report or "* bytedance-seed/seedream-5-5" in report
+    # OpenRouter should stay on its own default, not be marked with OpenAI's override
+    assert "* bytedance-seed/seedream-5-5" in report
+
+
+def test_batch_generate_survives_unexpected_worker_exception(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nfake-png-bytes").decode("ascii")
+
+    def flaky_post(url, body, headers=None, timeout=None):
+        if "BOOM_FRAME" in body["prompt"]:
+            raise RuntimeError("socket kaboom sk-secretvalue12345678")
+        return {"data": [{"b64_json": png_b64}]}
+
+    monkeypatch.setattr(runtime, "post_json", flaky_post)
+    batch_file = tmp_path / "batch-boom.json"
+    batch_file.write_text(
+        json.dumps(
+            {
+                "frames": [
+                    {"frame": "1of3", "prompt": valid_prompt},
+                    {"frame": "2of3", "prompt": valid_prompt + "\nBOOM_FRAME"},
+                    {"frame": "3of3", "prompt": valid_prompt},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "boom-out"
+    with pytest.raises(runtime.UserError) as exc:
+        runtime.cmd_batch_generate(
+            {
+                "input-file": str(batch_file),
+                "delete-input-file": "true",
+                "output": str(out_dir),
+                "provider": "openai",
+                "timestamp": "20261219_120000",
+            },
+            env={"OPENAI_API_KEY": "oa-k"},
+        )
+    msg = str(exc.value)
+    assert "2/3 succeeded" in msg
+    assert "Unexpected RuntimeError" in msg
+    assert "[REDACTED]" in msg
+    assert "sk-secretvalue12345678" not in msg
+    assert batch_file.is_file()
+
+    saved = capsys.readouterr().out.strip().splitlines()
+    assert [Path(p).name for p in saved] == [
+        "whiteboard_20261219_120000_f1of3.png",
+        "whiteboard_20261219_120000_f3of3.png",
+    ]
+
+
+def test_frame_timestamp_size_pricing_cli_and_discovery_edge_cases(monkeypatch):
+    # FRAME_RE bounds
+    for bad_frame in ("0of0", "0of3", "01of3", "4of3", "1of03"):
+        with pytest.raises(runtime.UserError, match="Invalid --frame"):
+            runtime.validate_frame(bad_frame)
+
+    # Mixed totals rejected in batch
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    mixed = json.dumps(
+        {"frames": [{"frame": "1of3", "prompt": valid_prompt}, {"frame": "2of5", "prompt": valid_prompt}]}
+    )
+    with pytest.raises(runtime.UserError, match="Mixed frame totals"):
+        runtime._parse_batch_frames(mixed, WHITEBOARD_STYLE)
+
+    # Calendar-validated timestamp
+    for bad_ts in ("20260230_120000", "20261301_120000", "20261219_256199"):
+        with pytest.raises(runtime.UserError, match="valid calendar date"):
+            runtime.validate_timestamp(bad_ts)
+
+    # ASCII-only digits in resolve_size (Unicode superscript 2 rejected cleanly)
+    with pytest.raises(runtime.UserError, match="--size must look like"):
+        runtime.resolve_size("1024x\u00b256", WHITEBOARD_STYLE)
+
+    # Pricing 0 formats as "free"
+    assert runtime._format_pricing({"image": "0"}) == "free"
+    assert runtime._format_pricing({"prompt": "0.0", "completion": 0}) == "free"
+
+    # parse_args supports --flag=value, --, rejects duplicates and extra positionals
+    flags, pos = runtime.parse_args(["status", "--mode=vector", "--", "--not-a-flag"])
+    assert flags == {"mode": "vector"}
+    assert pos == ["status", "--not-a-flag"]
+    with pytest.raises(runtime.UserError, match="Duplicate flag"):
+        runtime.parse_args(["status", "--mode", "standard", "--mode", "vector"])
+    with pytest.raises(runtime.UserError, match="Unexpected positional"):
+        runtime.main(["status", "extra-arg"])
+    with pytest.raises(runtime.UserError, match="Unknown flags: --mod"):
+        runtime.cmd_status({"mod": "vector"})
+    with pytest.raises(runtime.UserError, match="Unknown flags: --bogus"):
+        runtime.cmd_discover_openrouter({"bogus": "1"})
+
+    # discover_openrouter_models falls through to second endpoint if first yields 0 valid items
+    calls = []
+
+    def fake_get(url, headers=None, timeout=None):
+        calls.append(url)
+        if len(calls) == 1:
+            return {"data": [{"id": "bad/../slug"}]}
+        return {"data": [{"id": "acme/real-model", "created": 1760000000, "pricing": {"image": "0"}}]}
+
+    monkeypatch.setattr(runtime, "get_json", fake_get)
+    rows = runtime.discover_openrouter_models({"OPENROUTER_API_KEY": "k"}, mode="standard")
+    assert len(calls) == 2
+    assert rows[0]["id"] == "acme/real-model"
+    assert rows[0]["pricing"] == "free"
+
+
+def test_http_get_post_retries_redaction_and_redirects_via_real_server(monkeypatch):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    state = {"get_429": 0, "get_503": 0, "post_429": 0, "post_503": 0}
+    secret = "sk-live-secret-99887766"
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            if self.path == "/ok":
+                self._send(200, {"ok": True})
+            elif self.path == "/retry-429":
+                state["get_429"] += 1
+                if state["get_429"] == 1:
+                    self._send(429, {"error": "slow down"}, {"Retry-After": "0"})
+                else:
+                    self._send(200, {"recovered": True})
+            elif self.path == "/retry-503":
+                state["get_503"] += 1
+                if state["get_503"] == 1:
+                    self._send(503, {"error": "unavailable"})
+                else:
+                    self._send(200, {"recovered": 503})
+            elif self.path == "/leak":
+                self._send(401, {"error": f"bad key {secret} AIzaSyDummyKey123456 Bearer tok123"})
+            elif self.path == "/redir":
+                self.send_response(302)
+                self.send_header("Location", "/ok")
+                self.end_headers()
+            else:
+                self._send(404, {"error": "missing"})
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            _ = self.rfile.read(length)
+            if self.path == "/post-429":
+                state["post_429"] += 1
+                if state["post_429"] == 1:
+                    self._send(429, {"error": "rate limit"}, {"Retry-After": "0"})
+                else:
+                    self._send(200, {"posted": True})
+            elif self.path == "/post-503":
+                state["post_503"] += 1
+                self._send(503, {"error": "server error"})
+            else:
+                self._send(200, {"echo": True})
+
+        def _send(self, code, payload, extra_headers=None):
+            raw = json.dumps(payload).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            for k, v in (extra_headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(raw)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base_url = f"http://127.0.0.1:{port}"
+    sleeps = []
+
+    orig_build_opener = urllib.request.build_opener
+    monkeypatch.setattr(runtime, "assert_https_url", lambda url: runtime.urllib.parse.urlparse(url))
+    monkeypatch.setattr(
+        urllib.request,
+        "build_opener",
+        lambda *handlers: orig_build_opener(urllib.request.ProxyHandler({}), *handlers),
+    )
+    try:
+        assert runtime.get_json(f"{base_url}/ok") == {"ok": True}
+        assert runtime.get_json(f"{base_url}/retry-429", sleep_fn=sleeps.append) == {"recovered": True}
+        assert state["get_429"] == 2
+        assert runtime.get_json(f"{base_url}/retry-503", sleep_fn=sleeps.append) == {"recovered": 503}
+        assert state["get_503"] == 2
+
+        with pytest.raises(runtime.UserError) as exc_leak:
+            runtime.get_json(f"{base_url}/leak", headers={"Authorization": f"Bearer {secret}"})
+        leak_msg = str(exc_leak.value)
+        assert secret not in leak_msg
+        assert "AIzaSyDummyKey123456" not in leak_msg
+        assert "tok123" not in leak_msg
+        assert "[REDACTED]" in leak_msg
+
+        with pytest.raises(runtime.UserError, match="Refusing HTTP redirect"):
+            runtime.get_json(f"{base_url}/redir")
+
+        assert runtime.post_json(f"{base_url}/post-429", {"a": 1}, sleep_fn=sleeps.append) == {"posted": True}
+        assert state["post_429"] == 2
+
+        # POST MUST NOT retry HTTP 503
+        with pytest.raises(runtime.UserError, match="503"):
+            runtime.post_json(f"{base_url}/post-503", {"a": 1}, sleep_fn=sleeps.append)
+        assert state["post_503"] == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_format_release_date_handles_overflow():
+    assert runtime._format_release_date(1e30) == "unknown"
+    assert runtime._format_release_date(0) == "unknown"
+    assert runtime._format_release_date(1760000000) == "2025-10-09"
+
+
+def test_download_image_uses_pinned_ip_and_wraps_errors(monkeypatch):
+    captured = {}
+
+    class FakeOpener:
+        def open(self, url, timeout=None):
+            captured["url"] = url
+            captured["timeout"] = timeout
+            raise TimeoutError("timed out")
+
+    def fake_builder(*handlers):
+        captured["handlers"] = handlers
+        return FakeOpener()
+
+    monkeypatch.setattr(
+        runtime,
+        "_resolve_public_https_ips",
+        lambda url, resolver=None: (runtime.urllib.parse.urlparse(url), ["93.184.216.34"]),
+    )
+    monkeypatch.setattr(runtime.urllib.request, "build_opener", fake_builder)
+    with pytest.raises(runtime.UserError, match="timed out"):
+        runtime.download_image("https://cdn.example.com/a.png")
+    assert any(isinstance(h, runtime._PinnedHTTPSHandler) for h in captured["handlers"])
+    assert any(isinstance(h, runtime._SafeImageRedirectHandler) for h in captured["handlers"])
+
+
+@pytest.mark.parametrize(
+    ("bad_attr", "forbidden"),
+    [
+        ('style="background:url(https://evil.example/a.png)"', "evil.example"),
+        ('style="color:red; /*x*/ width:expression(alert(1))"', "expression"),
+        ('style="background:url(/*c*/https://evil.example/b.png)"', "evil.example"),
+        ('fill="url(https://evil.example/grad.svg#g)"', "evil.example"),
+        ('stroke="url(//evil.example/s.svg#g)"', "evil.example"),
+        ('filter="url(javascript:alert(1))"', "javascript:"),
+        ('marker-end="url(https://evil.example/m.svg#a)"', "evil.example"),
+        ('cursor="url(https://evil.example/c.cur), auto"', "evil.example"),
+    ],
+)
+def test_sanitize_svg_strips_unsafe_css_and_presentation_attrs(bad_attr, forbidden):
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" {bad_attr}/></svg>'.encode(
+        "utf-8"
+    )
+    cleaned = runtime.sanitize_svg(svg).decode("utf-8").lower()
+    assert "<rect" in cleaned
+    assert forbidden not in cleaned
+
+
+@pytest.mark.parametrize(
+    ("header_val", "expected"),
+    [
+        (None, None),
+        ("", None),
+        ("0", 0.0),
+        ("5", 5.0),
+        ("999", 30.0),
+        ("-2", 0.0),
+        ("not-a-date", None),
+    ],
+)
+def test_parse_retry_after_bounds_and_invalid_values(header_val, expected):
+    headers = {} if header_val is None else {"Retry-After": header_val}
+    assert runtime._parse_retry_after(headers) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "secrets", "should_redact"),
+    [
+        ("err sk-abcdef1234567890", (), "sk-abcdef1234567890"),
+        ("err AIzaSyDummyToken12345", (), "AIzaSyDummyToken12345"),
+        ("err Bearer my-secret-header", (), "my-secret-header"),
+        ("err custom-api-secret-xyz", ("Bearer custom-api-secret-xyz",), "custom-api-secret-xyz"),
+    ],
+)
+def test_redact_secrets_scrubs_patterns_and_header_tokens(raw, secrets, should_redact):
+    result = runtime._redact_secrets(raw, secrets)
+    assert should_redact not in result
+    assert "[REDACTED]" in result
+
+
+@pytest.mark.parametrize(
+    "bad_slug",
+    ["", "../x", "a/b/c", "https://evil.example/m", "model?key=1", "bad slug"],
+)
+def test_validate_model_slug_rejects_injection(bad_slug):
+    with pytest.raises(runtime.UserError, match="Invalid model identifier"):
+        runtime.validate_model_slug(bad_slug)
+
+
+@pytest.mark.parametrize(
+    ("raw_flag", "expected"),
+    [
+        (None, False),
+        (True, True),
+        (False, False),
+        ("true", True),
+        ("TRUE", True),
+        ("1", True),
+        ("false", False),
+        ("FALSE", False),
+        ("0", False),
+    ],
+)
+def test_parse_bool_flag_accepts_strict_values(raw_flag, expected):
+    flags = {} if raw_flag is None else {"delete-prompt-file": raw_flag}
+    assert runtime._parse_bool_flag(flags, "delete-prompt-file") is expected
+
