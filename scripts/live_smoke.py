@@ -88,11 +88,19 @@ def run_dry_run(providers, modes):
 
             captured = {}
 
-            def _fake_post(url, body, headers=None, timeout=None, _prov=provider, _fmt=output_format):
-                captured["url"] = url
-                captured["body"] = body
-                captured["headers"] = headers or {}
-                captured["timeout"] = timeout
+            def _fake_post(
+                url,
+                body,
+                headers=None,
+                timeout=None,
+                _prov=provider,
+                _fmt=output_format,
+                _captured=captured,
+            ):
+                _captured["url"] = url
+                _captured["body"] = body
+                _captured["headers"] = headers or {}
+                _captured["timeout"] = timeout
                 return _mock_response_for(_prov, _fmt)
 
             fake_env = {env_name: "smoke-dummy-key"}

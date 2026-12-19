@@ -17,7 +17,6 @@ sys.path.insert(0, str(ROOT / "src" / "shared"))
 
 import runtime  # noqa: E402
 
-
 WHITEBOARD_STYLE = {
     "name": "visualkan-whiteboard",
     "style_key": "whiteboard",
@@ -286,15 +285,13 @@ def test_network_guards_block_redirects_private_ips_and_oversize_reads():
         runtime.assert_public_https_url("https://localhost/a.png")
 
     for private_ip in ("127.0.0.1", "169.254.169.254", "10.0.0.5", "::1"):
-        fake_resolver = lambda h, p, type=0, ip=private_ip: [
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
-        ]
+        def fake_resolver(h, p, type=0, ip=private_ip):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))]
         with pytest.raises(runtime.UserError, match="non-public IP"):
             runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=fake_resolver)
 
-    public_resolver = lambda h, p, type=0: [
-        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
-    ]
+    def public_resolver(h, p, type=0):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
     runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=public_resolver)
 
     no_redir = runtime._NoRedirectHandler()
@@ -1418,9 +1415,10 @@ def test_ssrf_userinfo_cgnat_and_ipv4_mapped_ipv6_blocked():
         runtime.assert_https_url("https://user:pass@example.com/image.png")
 
     for ip in ("100.64.0.1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "0.0.0.0"):
-        fake_resolver = lambda h, p, type=0, _ip=ip: [
-            (socket.AF_INET6 if ":" in _ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (_ip, 443))
-        ]
+        def fake_resolver(h, p, type=0, _ip=ip):
+            return [
+                (socket.AF_INET6 if ":" in _ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (_ip, 443))
+            ]
         with pytest.raises(runtime.UserError, match="non-public IP"):
             runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=fake_resolver)
 
