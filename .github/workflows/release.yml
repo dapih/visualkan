@@ -16,38 +16,37 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
     uses: ./.github/workflows/verify.yml
 
-  guard_and_channels:
-    name: guard and channel smoke tests
+  guard_release:
+    name: guard release tag
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [verify]
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
 
       - name: Resolve version
         id: resolve
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "$EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
             TAG="v$(cat VERSION)"
@@ -56,44 +55,85 @@ jobs:
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Run release guard
-        run: python scripts/release_notes.py guard "${{ steps.resolve.outputs.tag }}"
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            python scripts/release_notes.py guard "$RELEASE_TAG" --check-main
+          else
+            python scripts/release_notes.py guard "$RELEASE_TAG"
+          fi
+
+  channel_smoke:
+    name: channel smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    needs: [guard_release]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
 
       - name: Smoke test single-skill and full-suite npx skills add
         shell: bash
         run: |
           set -euo pipefail
           SINGLE_DIR="$(mktemp -d)"
-          (cd "$SINGLE_DIR" && npx --yes skills@latest add "$GITHUB_WORKSPACE" -s visualkan-whiteboard -a claude-code -y --copy)
-          python3 "$SINGLE_DIR/.claude/skills/visualkan-whiteboard/scripts/visualkan_runtime.py" status | grep -q "visualkan-whiteboard"
+          (cd "$SINGLE_DIR" && npx --yes skills@1.11.0 add "$GITHUB_WORKSPACE" -s visualkan-whiteboard -a claude-code -y --copy)
+          python -I "$SINGLE_DIR/.claude/skills/visualkan-whiteboard/scripts/visualkan_runtime.py" status | grep -q "visualkan-whiteboard"
 
           ALL_DIR="$(mktemp -d)"
-          (cd "$ALL_DIR" && npx --yes skills@latest add "$GITHUB_WORKSPACE" -s '*' -a claude-code -y --copy)
-          for skill in visualkan-whiteboard visualkan-infographic visualkan-presentation visualkan-diagram visualkan-mindmap visualkan-mockup; do
+          (cd "$ALL_DIR" && npx --yes skills@1.11.0 add "$GITHUB_WORKSPACE" -s '*' -a claude-code -y --copy)
+          for skill_dir in skills/*/; do
+            skill="$(basename "$skill_dir")"
             test -f "$ALL_DIR/.claude/skills/$skill/SKILL.md"
-            python3 "$ALL_DIR/.claude/skills/$skill/scripts/visualkan_runtime.py" status | grep -q "$skill"
+            python -I "$ALL_DIR/.claude/skills/$skill/scripts/visualkan_runtime.py" status | grep -q "$skill"
           done
 
   publish_release:
     name: publish github release
     runs-on: ubuntu-latest
-    needs: [guard_and_channels]
+    timeout-minutes: 15
+    needs: [guard_release, channel_smoke]
     if: ${{ inputs.dry_run != true }}
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
 
       - name: Extract release notes
-        run: python scripts/release_notes.py notes "${{ needs.guard_and_channels.outputs.version }}" > /tmp/release-notes.md
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.guard_release.outputs.version }}
+        run: |
+          set -euo pipefail
+          python scripts/release_notes.py notes "$RELEASE_VERSION" > /tmp/release-notes.md
 
       - name: Create or update GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.guard_release.outputs.tag }}
         run: |
-          TAG="${{ needs.guard_and_channels.outputs.tag }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md --draft=false
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file /tmp/release-notes.md --draft=false
           else
-            gh release create "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file /tmp/release-notes.md
           fi

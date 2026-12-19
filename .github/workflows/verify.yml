@@ -7,27 +7,54 @@ permissions:
   contents: read
 
 jobs:
+  static_checks:
+    name: static checks (ruff, mypy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      - name: Install lint and type tools
+        run: python -m pip install "ruff==0.17.8" "mypy==2.5.0"
+
+      - name: Run ruff
+        run: ruff check src scripts tests
+
+      - name: Run mypy
+        run: mypy src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py
+
   verify:
     name: verify (${{ matrix.os }}, python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.10", "3.13"]
+        python: ["3.10", "3.12", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python: "3.14"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
 
       - name: Install pytest
-        run: python -m pip install pytest
+        run: python -m pip install "pytest==9.1.1"
 
       - name: Check build drift
         run: python scripts/build_skills.py --check
+
+      - name: Run smoke dry-run
+        run: python scripts/live_smoke.py --dry-run
 
       - name: Run pytest
         run: python -m pytest -v
@@ -37,6 +64,6 @@ jobs:
         run: |
           set -euo pipefail
           for runtime in skills/*/scripts/visualkan_runtime.py; do
-            python "$runtime" status >/dev/null
+            python -I "$runtime" status >/dev/null
           done
           echo "ok: all standalone runtimes execute cleanly"

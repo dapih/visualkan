@@ -69,7 +69,7 @@ def build_style_defaults_markdown(style_config):
     )
     lines.append(
         "- **Default output format**: `png` "
-        "(also supports `svg`, `gif`, `animated-gif`)"
+        "(also supports `svg`)"
     )
 
     extra_options = style_config.get("extra_options")
@@ -96,16 +96,16 @@ def build_api_models_markdown(models_config):
     lines = [
         "# API Mode Setup and Runtime Guide",
         "",
-        "Curated providers, models, and active defaults live directly inside `scripts/visualkan_runtime.py`. Run `status --mode <standard|vector|gif>` below to inspect available keys, active overrides, and permitted models for your chosen output format (`standard` for `png`, `vector` for `svg`, `gif` for `gif` and `animated-gif`).",
+        "Curated providers, models, and active defaults live directly inside `scripts/visualkan_runtime.py`. Run `status --mode <standard|vector>` below to inspect available keys, active overrides, and permitted models for your chosen output format (`standard` for `png`, `vector` for `svg`).",
         "",
-        "OpenRouter dynamic model discovery is enabled for `standard` (`png`) runs only and is disabled for `vector` and `gif` outputs.",
+        "OpenRouter dynamic model discovery is enabled for `standard` (`png`) runs only and is disabled for `vector` (`svg`) outputs.",
         "",
         "## OS-aware Python commands and status check",
         "",
         "Use the Python command appropriate for your OS when invoking `scripts/visualkan_runtime.py`:",
         "",
-        "- **macOS / Linux / WSL**: `python3 \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector|gif>`",
-        "- **Windows PowerShell**: `python \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector|gif>` (or `py -3 ...`; avoid broken Microsoft Store `python3` alias stubs)",
+        "- **macOS / Linux / WSL**: `python3 \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector>`",
+        "- **Windows PowerShell**: `python \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector>` (or `py -3 ...`; avoid broken Microsoft Store `python3` alias stubs)",
         "",
         "## OpenRouter live discovery (`standard` `png` only)",
         "",
@@ -122,7 +122,7 @@ def build_api_models_markdown(models_config):
         "",
         "## Read-only environment variable setup",
         "",
-        f"User defaults are read-only environment variables configured manually outside the skill (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` for `png`; `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` for `svg`, `gif`, and `animated-gif`). Valid provider values are {provider_list}:",
+        f"User defaults are read-only environment variables configured manually outside the skill (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` for `png`; `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` for `svg`). Legacy `VISUALKAN_VECTOR_GIF_*` variables are deprecated in `v0.1.7` (stderr warning fallback) and will be removed in `v0.1.8`. Valid provider values are {provider_list}:",
         "",
         "### Windows PowerShell",
         "",
@@ -131,9 +131,9 @@ def build_api_models_markdown(models_config):
         f"$env:VISUALKAN_STANDARD_PROVIDER = \"{provider_placeholder}\"",
         "$env:VISUALKAN_STANDARD_MODEL = \"<model-id>\"",
         "",
-        "# Vector / GIF (svg, gif, animated-gif)",
-        f"$env:VISUALKAN_VECTOR_GIF_PROVIDER = \"{provider_placeholder}\"",
-        "$env:VISUALKAN_VECTOR_GIF_MODEL = \"<model-id>\"",
+        "# Vector (svg)",
+        f"$env:VISUALKAN_VECTOR_PROVIDER = \"{provider_placeholder}\"",
+        "$env:VISUALKAN_VECTOR_MODEL = \"<model-id>\"",
         "```",
         "",
         "For permanent setup on Windows, add these under **Edit environment variables for your account**.",
@@ -145,9 +145,9 @@ def build_api_models_markdown(models_config):
         f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
         "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
         "",
-        "# Vector / GIF (svg, gif, animated-gif)",
-        f"export VISUALKAN_VECTOR_GIF_PROVIDER=\"{provider_placeholder}\"",
-        "export VISUALKAN_VECTOR_GIF_MODEL=\"<model-id>\"",
+        "# Vector (svg)",
+        f"export VISUALKAN_VECTOR_PROVIDER=\"{provider_placeholder}\"",
+        "export VISUALKAN_VECTOR_MODEL=\"<model-id>\"",
         "```",
         "",
         "### Linux (`~/.bashrc`)",
@@ -157,19 +157,19 @@ def build_api_models_markdown(models_config):
         f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
         "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
         "",
-        "# Vector / GIF (svg, gif, animated-gif)",
-        f"export VISUALKAN_VECTOR_GIF_PROVIDER=\"{provider_placeholder}\"",
-        "export VISUALKAN_VECTOR_GIF_MODEL=\"<model-id>\"",
+        "# Vector (svg)",
+        f"export VISUALKAN_VECTOR_PROVIDER=\"{provider_placeholder}\"",
+        "export VISUALKAN_VECTOR_MODEL=\"<model-id>\"",
         "```",
         "",
         "## Runtime CLI capabilities",
         "",
         "`scripts/visualkan_runtime.py` supports:",
-        "- `--quality draft|standard|high` for OpenAI image generation",
+        "- `--quality draft|standard|high` for OpenAI (`draft` maps to `low`, `standard` to `medium`, `high` to `high`) and OpenRouter (ignored with a stderr note on Gemini)",
         "- `--frame XofY` for `multi-frame` output filenames (for example `_f1of4`)",
         "- `--timestamp YYYYMMDD_HHMMSS` to keep multi-frame images and an opt-in companion Markdown brief under one shared run timestamp",
         "- `--prompt-file -` to read the prompt from stdin",
-        "- `--delete-prompt-file` to delete a temporary prompt file automatically after reading",
+        "- `--delete-prompt-file [true|false]` (or `--delete-input-file [true|false]`) to delete a temporary input file strictly after command success",
         "- `validate-prompt` subcommand (for example `validate-prompt --prompt-file -`) to verify word count, required headers, and bracket leaks before generating",
         "- `batch-generate` subcommand (for example `batch-generate --input-file - --output \"<output-dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) with JSON `{\"frames\": [...]}` and optional `--max-workers N`, `--timestamp YYYYMMDD_HHMMSS`, and `--delete-input-file` to pre-validate and run `multi-frame` API calls concurrently",
         "- `sanitize-svg` subcommand (for example `sanitize-svg --input-file - --output \"<output-dir>\" --prefix \"<prefix>\"`) to sanitize and write standalone SVG XML safely with exclusive-create guards",
@@ -179,13 +179,20 @@ def build_api_models_markdown(models_config):
     return "\n".join(lines)
 
 
+def _yaml_scalar(value):
+    text = str(value)
+    if any(ch in text for ch in (":", "#", "\"", "'", "\n", "[", "]", "{", "}")):
+        return json.dumps(text, ensure_ascii=False)
+    return text
+
+
 def build_skill_markdown(style_config, intro_md, partials):
     """Assemble standalone SKILL.md for a single style."""
     frontmatter = "\n".join(
         [
             "---",
             f"name: {style_config['name']}",
-            f"description: {style_config['description']}",
+            f"description: {_yaml_scalar(style_config['description'])}",
             "disable-model-invocation: true",
             "allowed-tools: Bash, Read, Write",
             "---",
@@ -223,12 +230,16 @@ def expected_outputs(root=ROOT):
     if not style_dirs:
         raise ValueError("No style directories found under src/styles/.")
 
+    seen_names = set()
     for style_dir in style_dirs:
         style_config = json.loads(read_text(style_dir / "style.json"))
         intro_md = read_text(style_dir / "intro.md")
         template_md = read_text(style_dir / "template.md")
 
         skill_name = style_config["name"]
+        if skill_name in seen_names:
+            raise ValueError(f"Duplicate skill name detected: {skill_name}")
+        seen_names.add(skill_name)
         base = f"skills/{skill_name}"
 
         outputs[f"{base}/SKILL.md"] = build_skill_markdown(
@@ -254,11 +265,20 @@ def expected_outputs(root=ROOT):
         json.dumps(plugin_data, indent=2, ensure_ascii=False) + "\n"
     )
 
+    marketplace_path = root / ".claude-plugin" / "marketplace.json"
+    if not marketplace_path.is_file():
+        raise FileNotFoundError(f"Missing {marketplace_path}")
+    marketplace_data = json.loads(read_text(marketplace_path))
+    marketplace_data["version"] = version
+    outputs[".claude-plugin/marketplace.json"] = (
+        json.dumps(marketplace_data, indent=2, ensure_ascii=False) + "\n"
+    )
+
     return outputs
 
 
 def check_drift(root=ROOT):
-    """Return list of drift descriptions if generated files differ or extra files exist."""
+    """Return list of drift descriptions if generated files differ or extra files/dirs exist."""
     expected = expected_outputs(root)
     drifts = []
 
@@ -273,11 +293,27 @@ def check_drift(root=ROOT):
             drifts.append(f"Out-of-date generated file: {rel}")
 
     skills_dir = root / "skills"
+    expected_dirs = {
+        Path(rel).parent.as_posix()
+        for rel in expected
+        if rel.startswith("skills/")
+    }
+    expanded_expected_dirs = set()
+    for d in expected_dirs:
+        p = Path(d)
+        while p.as_posix() != "skills" and p.as_posix() != ".":
+            expanded_expected_dirs.add(p.as_posix())
+            p = p.parent
+
     if skills_dir.is_dir():
         for existing in sorted(skills_dir.rglob("*")):
-            if existing.is_dir() or "__pycache__" in existing.parts:
+            if "__pycache__" in existing.parts:
                 continue
             rel = existing.relative_to(root).as_posix()
+            if existing.is_dir():
+                if rel not in expanded_expected_dirs:
+                    drifts.append(f"Stale directory under skills/: {rel}")
+                continue
             if rel not in expected:
                 drifts.append(f"Stale untracked generated file: {rel}")
 
@@ -285,7 +321,7 @@ def check_drift(root=ROOT):
 
 
 def write_generated(root=ROOT):
-    """Write all generated skill files and remove stale files under skills/."""
+    """Write all generated skill files and remove stale files/empty dirs under skills/."""
     expected = expected_outputs(root)
     skills_dir = root / "skills"
 
@@ -302,11 +338,24 @@ def write_generated(root=ROOT):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8", newline="\n")
 
+    if skills_dir.is_dir():
+        for existing in sorted(skills_dir.rglob("*"), reverse=True):
+            if existing.is_dir() and "__pycache__" not in existing.parts:
+                try:
+                    if not any(existing.iterdir()):
+                        existing.rmdir()
+                except OSError:
+                    pass
+
     return sorted(expected)
 
 
 def main(argv):
-    if "--check" in argv:
+    if not argv:
+        written = write_generated()
+        print(f"Generated {len(written)} files cleanly.")
+        return 0
+    if argv == ["--check"]:
         drifts = check_drift()
         if drifts:
             for item in drifts:
@@ -314,10 +363,8 @@ def main(argv):
             return 1
         print("Build check passed: zero drift.")
         return 0
-
-    written = write_generated()
-    print(f"Generated {len(written)} files cleanly.")
-    return 0
+    print(f"Usage: build_skills.py [--check] (got: {' '.join(argv)})", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

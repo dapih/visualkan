@@ -7,10 +7,13 @@ Pass --live to invoke runtime.cmd_generate against real API keys.
 """
 
 import argparse
+import base64
+import io
 import json
 import os
 import sys
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,10 +26,11 @@ import runtime  # noqa: E402
 MODE_FORMATS = {
     "standard": "png",
     "vector": "svg",
-    "gif": "animated-gif",
 }
 
 SAMPLE_STYLE_PATH = ROOT / "src" / "styles" / "diagram" / "style.json"
+FAKE_PNG_BYTES = b"\x89PNG\r\n\x1a\nvisualkan-smoke"
+FAKE_SVG_TEXT = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
 
 
 def _load_sample_style():
@@ -40,8 +44,24 @@ def _sample_prompt(style_config):
     return "\n".join(sections) + "\n\n" + filler
 
 
+def _mock_response_for(provider, output_format):
+    if output_format == "svg":
+        if provider == "gemini":
+            return {"candidates": [{"content": {"parts": [{"text": FAKE_SVG_TEXT}]}}]}
+        b64_svg = base64.b64encode(FAKE_SVG_TEXT.encode("utf-8")).decode("ascii")
+        return {"data": [{"b64_json": b64_svg, "media_type": "image/svg+xml"}]}
+    b64_png = base64.b64encode(FAKE_PNG_BYTES).decode("ascii")
+    if provider == "gemini":
+        return {
+            "candidates": [
+                {"content": {"parts": [{"inlineData": {"data": b64_png, "mimeType": "image/png"}}]}}
+            ]
+        }
+    return {"data": [{"b64_json": b64_png, "media_type": "image/png"}]}
+
+
 def run_dry_run(providers, modes):
-    """Validate registry, URLs, headers, and provider payloads without network calls."""
+    """Validate registry, URLs, headers, request bodies, and response extraction offline."""
     cfg = runtime.get_models_config()
     style_cfg = _load_sample_style()
     prompt = _sample_prompt(style_cfg)
@@ -62,23 +82,24 @@ def run_dry_run(providers, modes):
         for provider in providers:
             prov_cfg = cfg["providers"][provider]
             env_name = prov_cfg["env"]
-            key_state = "set" if os.environ.get(env_name) else "unset"
+            key_state = "set" if (os.environ.get(env_name) or "").strip() else "unset"
             model = runtime.resolve_model(mode, provider, models_config=cfg)
             runtime.validate_model_for_mode(mode, provider, model, cfg)
 
             captured = {}
 
-            def _fake_post(url, body, headers=None, timeout=None):
+            def _fake_post(url, body, headers=None, timeout=None, _prov=provider, _fmt=output_format):
                 captured["url"] = url
                 captured["body"] = body
                 captured["headers"] = headers or {}
-                return {}
+                captured["timeout"] = timeout
+                return _mock_response_for(_prov, _fmt)
 
             fake_env = {env_name: "smoke-dummy-key"}
             orig_post = runtime.post_json
             runtime.post_json = _fake_post
             try:
-                runtime.call_provider(
+                response = runtime.call_provider(
                     provider,
                     model,
                     prompt,
@@ -92,21 +113,51 @@ def run_dry_run(providers, modes):
                 runtime.post_json = orig_post
 
             runtime.assert_https_url(captured["url"])
+            body = captured["body"]
             if provider == "gemini":
                 if "key=" in captured["url"]:
                     failures.append(f"{provider}/{mode}: API key leaked in query string")
                 if captured["headers"].get("x-goog-api-key") != "smoke-dummy-key":
                     failures.append(f"{provider}/{mode}: missing x-goog-api-key header")
-                aspect = captured["body"].get("generationConfig", {}).get("imageConfig", {}).get("aspectRatio")
+                aspect = body.get("generationConfig", {}).get("imageConfig", {}).get("aspectRatio")
                 if aspect != runtime.size_to_aspect(size):
                     failures.append(f"{provider}/{mode}: unexpected imageConfig.aspectRatio={aspect}")
+            elif provider == "openai":
+                if captured["headers"].get("Authorization") != "Bearer smoke-dummy-key":
+                    failures.append(f"{provider}/{mode}: missing Bearer Authorization header")
+                for key in ("model", "size", "quality", "output_format"):
+                    if key not in body:
+                        failures.append(f"{provider}/{mode}: missing request field {key}")
+                if body.get("output_format") != output_format:
+                    failures.append(f"{provider}/{mode}: unexpected output_format={body.get('output_format')}")
             else:
                 if captured["headers"].get("Authorization") != "Bearer smoke-dummy-key":
                     failures.append(f"{provider}/{mode}: missing Bearer Authorization header")
+                for key in ("model", "aspect_ratio", "size", "quality", "output_format"):
+                    if key not in body:
+                        failures.append(f"{provider}/{mode}: missing request field {key}")
+                if body.get("output_format") != output_format:
+                    failures.append(f"{provider}/{mode}: unexpected output_format={body.get('output_format')}")
+
+            extracted = runtime.extract_image(provider, response, output_format=output_format)
+            if not extracted:
+                failures.append(f"{provider}/{mode}: extract_image returned None")
+                continue
+            raw_bytes = (
+                extracted["bytes"]
+                if extracted.get("bytes") is not None
+                else base64.b64decode(extracted["b64"])
+            )
+            ext = runtime.detect_format(raw_bytes, extracted.get("mediaType"))
+            runtime.verify_requested_format(output_format, ext)
+            if ext == "svg":
+                cleaned = runtime.sanitize_svg(raw_bytes)
+                if b"<svg" not in cleaned:
+                    failures.append(f"{provider}/{mode}: sanitized SVG missing <svg")
 
             print(
                 f"[DRY-RUN OK] provider={provider} mode={mode} format={output_format} "
-                f"model={model} url={captured['url']} {env_name}={key_state}"
+                f"model={model} url={captured['url']} timeout={captured['timeout']} {env_name}={key_state}"
             )
 
     if failures:
@@ -121,6 +172,10 @@ def run_live(providers, modes, output_dir=None):
     cfg = runtime.get_models_config()
     style_cfg = _load_sample_style()
     prompt = _sample_prompt(style_cfg)
+    active_secrets = [
+        (os.environ.get(cfg["providers"][p]["env"]) or "").strip()
+        for p in cfg["providers_order"]
+    ]
 
     orig_style = runtime.STYLE_CONFIG
     runtime.STYLE_CONFIG = style_cfg
@@ -134,7 +189,7 @@ def run_live(providers, modes, output_dir=None):
                 output_format = MODE_FORMATS[mode]
                 for provider in providers:
                     env_name = cfg["providers"][provider]["env"]
-                    if not os.environ.get(env_name):
+                    if not (os.environ.get(env_name) or "").strip():
                         print(f"[LIVE SKIP] provider={provider} mode={mode} ({env_name} not set)")
                         continue
                     ran += 1
@@ -148,12 +203,22 @@ def run_live(providers, modes, output_dir=None):
                         "prefix": f"smoke-{provider}-{mode}",
                         "delete-prompt-file": True,
                     }
+                    stdout_buf = io.StringIO()
                     try:
-                        runtime.cmd_generate(flags, env=os.environ)
-                        print(f"[LIVE OK] provider={provider} mode={mode} format={output_format}")
+                        with redirect_stdout(stdout_buf):
+                            runtime.cmd_generate(flags, env=os.environ)
+                        out_lines = stdout_buf.getvalue().strip().splitlines()
+                        out_path = Path(out_lines[-1]) if out_lines else None
+                        if out_path is None or not out_path.is_file() or out_path.stat().st_size == 0:
+                            raise runtime.UserError("Live smoke produced no non-empty output file.")
+                        print(
+                            f"[LIVE OK] provider={provider} mode={mode} format={output_format} "
+                            f"bytes={out_path.stat().st_size}"
+                        )
                     except runtime.UserError as err:
                         failures += 1
-                        print(f"[LIVE FAIL] provider={provider} mode={mode}: {err}", file=sys.stderr)
+                        safe_err = runtime._redact_secrets(err, active_secrets)
+                        print(f"[LIVE FAIL] provider={provider} mode={mode}: {safe_err}", file=sys.stderr)
     finally:
         runtime.STYLE_CONFIG = orig_style
 
@@ -172,14 +237,13 @@ def main(argv=None):
     )
     parser.add_argument(
         "--mode",
-        choices=("standard", "vector", "gif"),
+        choices=("standard", "vector"),
         help="Target a single mode (default: all).",
     )
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument(
         "--dry-run",
         action="store_true",
-        default=True,
         help="Validate endpoints, payloads, and env vars without network calls (default).",
     )
     mode_group.add_argument(
@@ -194,7 +258,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     providers = [args.provider] if args.provider else ["openai", "gemini", "openrouter"]
-    modes = [args.mode] if args.mode else ["standard", "vector", "gif"]
+    modes = [args.mode] if args.mode else ["standard", "vector"]
 
     if args.live:
         return run_live(providers, modes, output_dir=args.output)
