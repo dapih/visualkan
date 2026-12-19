@@ -25,7 +25,7 @@ jobs:
         run: ruff check src scripts tests
 
       - name: Run mypy
-        run: mypy src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py
+        run: mypy --explicit-package-bases src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py
 
   verify:
     name: verify (${{ matrix.os }}, python ${{ matrix.python }})
