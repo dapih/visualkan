@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from typing import Any
 
 # BEGIN_BAKED_CONFIG
 STYLE_CONFIG = {'name': 'visualkan-mockup', 'style_key': 'mockup', 'title': 'Visualkan Mockup', 'description': 'Turn PRDs, feature specs, and UI ideas into mobile, desktop, or tablet wireframes and mockups via an interactive interview.', 'default_size': '1024x1536', 'device_sizes': {'mobile': '1024x1536', 'tablet': '1024x1536', 'desktop': '1536x1024'}, 'default_density': 'moderate', 'multi_frame_mode': 'user-flow', 'prefix': 'mockup', 'extra_option': {'name': 'device', 'choices': ['mobile', 'desktop', 'tablet'], 'default': 'mobile'}, 'extra_options': [{'name': 'device', 'choices': ['mobile', 'desktop', 'tablet'], 'default': 'mobile'}, {'name': 'fidelity', 'choices': ['wireframe', 'hi-fi'], 'default': 'wireframe'}, {'name': 'theme', 'choices': ['light', 'dark'], 'default': 'light'}], 'required_headers': ['BACKGROUND', 'DEVICE FRAME', 'SCREEN CONTENTS', 'SPACING AND LAYOUT', 'COLORS', 'TYPOGRAPHY', 'OVERALL FEEL']}
@@ -682,11 +683,12 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
     def connect(self):
         target_host = self._pinned_ip or self.host
-        sock = socket.create_connection((target_host, self.port), self.timeout, self.source_address)
-        if self._tunnel_host:
+        source_address = getattr(self, "source_address", None)
+        sock = socket.create_connection((target_host, self.port), self.timeout, source_address)
+        if getattr(self, "_tunnel_host", None):
             self.sock = sock
-            self._tunnel()
-        context = self._context or ssl.create_default_context()
+            self._tunnel()  # type: ignore[attr-defined]
+        context = getattr(self, "_context", None) or ssl.create_default_context()
         self.sock = context.wrap_socket(sock, server_hostname=self.host)
 
 
@@ -706,7 +708,7 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         def _factory(host, **kwargs):
             return _PinnedHTTPSConnection(host, pinned_ip=pinned_ip, **kwargs)
 
-        return self.do_open(_factory, req, context=self._context)
+        return self.do_open(_factory, req, context=getattr(self, "_context", None))
 
 
 def _read_bounded(response, max_bytes, label):
@@ -1067,7 +1069,8 @@ def extract_image(provider, body, output_format="png"):
             candidates[0] if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
         )
         content = first_candidate.get("content")
-        parts = content.get("parts") if isinstance(content, dict) and isinstance(content.get("parts"), list) else []
+        raw_parts = content.get("parts") if isinstance(content, dict) else None
+        parts: list[Any] = raw_parts if isinstance(raw_parts, list) else []
         part = next(
             (
                 p
@@ -1584,7 +1587,8 @@ def format_brief_markdown(payload, style_config=None):
     image_model = _clean_yaml_scalar(payload.get("image_model") or "unknown") or "unknown"
 
     outputs = _sanitize_basename_list(payload.get("outputs"))
-    context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    raw_context = payload.get("context")
+    context: dict[str, Any] = raw_context if isinstance(raw_context, dict) else {}
     user_prompt = str(context.get("user_prompt") or payload.get("user_prompt") or "").strip()
     context_notes = str(context.get("notes") or "").strip()
     context_files = _sanitize_basename_list(

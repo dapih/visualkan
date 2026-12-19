@@ -10,7 +10,7 @@ from pathlib import Path
 try:
     from scripts.build_skills import check_drift
 except ImportError:
-    from build_skills import check_drift
+    from build_skills import check_drift  # type: ignore[import-not-found,no-redef]
 
 ROOT = Path(__file__).resolve().parent.parent
 

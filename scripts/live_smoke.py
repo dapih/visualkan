@@ -15,6 +15,7 @@ import sys
 import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SHARED_DIR = ROOT / "src" / "shared"
@@ -86,7 +87,7 @@ def run_dry_run(providers, modes):
             model = runtime.resolve_model(mode, provider, models_config=cfg)
             runtime.validate_model_for_mode(mode, provider, model, cfg)
 
-            captured = {}
+            captured: dict[str, Any] = {}
 
             def _fake_post(
                 url,
