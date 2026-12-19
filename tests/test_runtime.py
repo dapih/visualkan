@@ -135,13 +135,17 @@ def test_provider_precedence_uses_explicit_then_mode_env_then_key_order(capsys):
         == "openai"
     )
 
-    legacy_env = {
+    # Legacy vector-gif mode and VISUALKAN_VECTOR_GIF_* removed in v0.1.8
+    with pytest.raises(runtime.UserError, match='Unknown mode "vector-gif"'):
+        runtime.resolve_provider(None, "vector-gif", {"GEMINI_API_KEY": "k2"})
+
+    legacy_only_env = {
+        "OPENAI_API_KEY": "k1",
         "GEMINI_API_KEY": "k2",
         "VISUALKAN_VECTOR_GIF_PROVIDER": "gemini",
     }
-    assert runtime.resolve_provider(None, "vector-gif", legacy_env) == "gemini"
-    err_out = capsys.readouterr().err
-    assert "deprecated" in err_out.lower()
+    assert runtime.resolve_provider(None, "vector", legacy_only_env) == "openai"
+    assert "VISUALKAN_VECTOR_GIF_PROVIDER" not in capsys.readouterr().err
 
     with pytest.raises(runtime.UserError, match="VISUALKAN_STANDARD_PROVIDER"):
         runtime.resolve_provider(
@@ -181,10 +185,10 @@ def test_model_resolution_enforces_5a_5b_and_mode_env_vars(capsys):
     }
     assert runtime.resolve_model("vector", "openrouter", env=mixed_env) == "openai/gpt-image-2.6-sunburst"
 
-    # Legacy VISUALKAN_VECTOR_GIF_MODEL still works in v0.1.7 with stderr deprecation warning
+    # Legacy VISUALKAN_VECTOR_GIF_MODEL ignored in v0.1.8 (falls back to provider default)
     legacy_env = {"VISUALKAN_VECTOR_GIF_MODEL": "google/gemini-nano-banana-3"}
-    assert runtime.resolve_model("vector", "openrouter", env=legacy_env) == "google/gemini-nano-banana-3"
-    assert "VISUALKAN_VECTOR_GIF_MODEL is deprecated" in capsys.readouterr().err
+    assert runtime.resolve_model("vector", "openrouter", env=legacy_env) == "recraft/recraft-v4.1-vector"
+    assert "VISUALKAN_VECTOR_GIF_MODEL" not in capsys.readouterr().err
 
     # Mismatch between active provider and env model gives a clear hint
     with pytest.raises(runtime.UserError, match="VISUALKAN_STANDARD_PROVIDER"):
@@ -389,7 +393,7 @@ def test_format_detection_svg_extraction_and_mismatch_guard():
 def test_openrouter_discovery_sanitizes_catalog_and_refuses_vector(monkeypatch):
     with pytest.raises(runtime.UserError, match="disabled for SVG"):
         runtime.discover_openrouter_models({}, mode="vector")
-    with pytest.raises(runtime.UserError, match="disabled for SVG"):
+    with pytest.raises(runtime.UserError, match='Unknown mode "vector-gif"'):
         runtime.discover_openrouter_models({}, mode="vector-gif")
 
     payload = {
@@ -428,35 +432,34 @@ def test_timestamped_output_path_handles_same_second_collision():
     assert path == Path("visualkan-output/whiteboard_20261212_010203_2.png")
 
 
-def test_format_to_mode_and_normalize_mode(capsys):
+def test_format_to_mode_and_normalize_mode():
     assert runtime.format_to_mode("png") == "standard"
     assert runtime.format_to_mode("svg") == "vector"
 
     assert runtime.normalize_mode("standard") == "standard"
     assert runtime.normalize_mode("vector") == "vector"
-    assert runtime.normalize_mode("vector-gif") == "vector"
-    assert "deprecated" in capsys.readouterr().err.lower()
 
     for removed in ("gif", "animated-gif", "bmp"):
         with pytest.raises(runtime.UserError):
             runtime.format_to_mode(removed)
-    for invalid in ("gif", "unknown-mode"):
+    for invalid in ("gif", "vector-gif", "unknown-mode"):
         with pytest.raises(runtime.UserError):
             runtime.normalize_mode(invalid)
 
 
-def test_vector_mode_rejects_gif_and_supports_legacy_env_warning(capsys):
+def test_vector_mode_rejects_gif_and_ignores_removed_legacy_env(capsys):
     assert runtime.resolve_model("vector", "openrouter") == "recraft/recraft-v4.1-vector"
+    assert not hasattr(runtime, "LEGACY_VECTOR_ENV_VARS")
+    assert not hasattr(runtime, "AUTO_MODE_PLATFORMS")
     env = {
+        "OPENAI_API_KEY": "k1",
         "OPENROUTER_API_KEY": "k3",
         "VISUALKAN_VECTOR_GIF_PROVIDER": "openrouter",
         "VISUALKAN_VECTOR_GIF_MODEL": "openai/gpt-image-2.6-sunburst",
     }
-    assert runtime.resolve_provider(None, "vector", env) == "openrouter"
-    assert runtime.resolve_model("vector", "openrouter", env=env) == "openai/gpt-image-2.6-sunburst"
-    err = capsys.readouterr().err
-    assert "VISUALKAN_VECTOR_GIF_PROVIDER is deprecated" in err
-    assert "VISUALKAN_VECTOR_GIF_MODEL is deprecated" in err
+    assert runtime.resolve_provider(None, "vector", env) == "openai"
+    assert runtime.resolve_model("vector", "openrouter", env=env) == "recraft/recraft-v4.1-vector"
+    assert capsys.readouterr().err == ""
 
 
 def test_resolve_device_and_device_sizes():
@@ -938,15 +941,17 @@ def test_format_brief_markdown_escapes_yaml_frontmatter_safely():
     brief_text = runtime.format_brief_markdown(payload, style_config=WHITEBOARD_STYLE)
     lines = brief_text.splitlines()
     assert lines[0] == "---"
-    assert lines[8] == "---"
+    assert lines[10] == "---"
     assert sum(1 for line in lines if line == "---") == 2
 
     parsed = {}
-    for line in lines[1:8]:
+    for line in lines[1:10]:
         key, raw_val = line.split(": ", 1)
         assert raw_val.startswith('"') and raw_val.endswith('"')
         parsed[key] = json.loads(raw_val)
 
+    assert parsed["brief_schema"] == "1"
+    assert parsed["format"] == "png"
     assert parsed["created_at"] == "2026-12-13T16:18:23+07:00 --- evil: true"
     assert parsed["style"] == 'visualkan-"whiteboard"|custom'
     assert parsed["agent_harness"] == "Claude\\Code"
@@ -1766,4 +1771,178 @@ def test_validate_model_slug_rejects_injection(bad_slug):
 def test_parse_bool_flag_accepts_strict_values(raw_flag, expected):
     flags = {} if raw_flag is None else {"delete-prompt-file": raw_flag}
     assert runtime._parse_bool_flag(flags, "delete-prompt-file") is expected
+
+
+def test_models_json_v2_helpers_and_legacy_compat():
+    cfg = runtime.get_models_config()
+    assert cfg["schema_version"] == 2
+    assert runtime._provider_url(cfg, "openai") == "https://api.openai.com/v1/images/generations"
+    assert (
+        runtime._provider_url(cfg, "gemini", model="gemini-nano-banana-3")
+        == "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent"
+    )
+    assert runtime._provider_url(cfg, "openrouter") == "https://openrouter.ai/api/v1/images"
+
+    std_or = runtime._mode_models(cfg, "standard", "openrouter")
+    assert len(std_or) == 9
+    assert std_or[0]["id"] == "bytedance-seed/seedream-5-5"
+    assert std_or[0]["cost_tier"] == "low"
+
+    # Legacy v1 mock config compatibility
+    legacy_cfg = {
+        "providers": {
+            "openai": {"endpoint": "https://api.openai.com/v1/images/generations"},
+            "gemini": {"endpoint_template": "https://example.com/{model}:gen"},
+        },
+        "modes": {
+            "standard": {
+                "openai": {"models": [{"id": "gpt-image-2.6-sunburst", "label": "Sunburst"}]}
+            }
+        },
+    }
+    assert runtime._provider_url(legacy_cfg, "openai") == "https://api.openai.com/v1/images/generations"
+    assert runtime._provider_url(legacy_cfg, "gemini", model="m1") == "https://example.com/m1:gen"
+    assert runtime._mode_models(legacy_cfg, "standard", "openai")[0]["label"] == "Sunburst"
+
+
+def test_mindmap_default_variant_via_extra_options_and_mockup_tablet_landscape():
+    mindmap_cfg = json.loads((ROOT / "src" / "styles" / "mindmap" / "style.json").read_text(encoding="utf-8"))
+    assert "default_variant" not in mindmap_cfg
+    assert "extra_option" not in mindmap_cfg
+    headers = runtime.required_headers_for_style(mindmap_cfg, variant=None)
+    assert "LAYOUT RULES" not in headers
+    assert "LAYOUT RULES" in runtime.required_headers_for_style(mindmap_cfg, variant="structured")
+
+    mockup_cfg = json.loads((ROOT / "src" / "styles" / "mockup" / "style.json").read_text(encoding="utf-8"))
+    assert "extra_option" not in mockup_cfg
+    assert runtime.resolve_device("tablet-landscape", mockup_cfg) == "tablet-landscape"
+    assert runtime.resolve_size(None, mockup_cfg, device="tablet-landscape") == "1536x1024"
+
+
+def test_prompt_gaps_expanded_brackets_and_empty_sections():
+    valid = _build_valid_prompt(WHITEBOARD_STYLE)
+    for bad_bracket in (
+        "[Insert diagram title]",
+        "[TODO: add flow]",
+        "[Your metric here]",
+        "[Placeholder text]",
+        "[Fill details]",
+        "[Add arrow label]",
+        "[Replace with name]",
+        "[TBD]",
+    ):
+        gaps = runtime.prompt_gaps(valid + f"\n{bad_bracket}", WHITEBOARD_STYLE)
+        assert any("unresolved template bracket" in g for g in gaps), f"Missed {bad_bracket}"
+
+    # Empty required section (inline empty followed immediately by next ALL-CAPS header)
+    empty_title = valid.replace("TITLE: Detailed visual specification.", "TITLE:")
+    gaps = runtime.prompt_gaps(empty_title, WHITEBOARD_STYLE)
+    assert any("empty section" in g and "TITLE" in g for g in gaps)
+
+
+def test_brief_schema_v1_round_trip_secret_redaction_and_read_brief_cli(tmp_path, monkeypatch, capsys):
+    payload = {
+        "style": "visualkan-infographic",
+        "created_at": "2026-12-19T10:00:00Z",
+        "agent_harness": "Antigravity",
+        "llm_model": "Gemini",
+        "route": "API Mode",
+        "provider": "openai",
+        "image_model": "gpt-image-2.6-sunburst",
+        "format": "png",
+        "size": "1536x1024",
+        "quality": "high",
+        "draw_feel": "normal",
+        "density": "moderate",
+        "frames": "2",
+        "language": "English",
+        "options": {"layout": "bento-grid", "visual_style": "blueprint-tech", "theme": "dark"},
+        "outputs": ["infographic_20261219_100000_f1of2.png", "infographic_20261219_100000_f2of2.png"],
+        "context": {
+            "user_prompt": "Summarize edge caching with key sk-shouldredact99999",
+            "notes": "Auth header Bearer leakedtok123",
+            "files": ["/abs/path/notes.md"],
+        },
+        "parameters": {"layout": "bento-grid", "format": "png", "output": "image + markdown brief"},
+        "spec": "Core concept: Edge caching.",
+        "final_prompts": ["Frame 1 prompt with ```code``` block.", "Frame 2 prompt body."],
+    }
+    brief_md = runtime.format_brief_markdown(payload)
+    assert 'brief_schema: "1"' in brief_md
+    assert "options:\n" in brief_md
+    assert '  layout: "bento-grid"' in brief_md
+    assert "sk-shouldredact99999" not in brief_md
+    assert "leakedtok123" not in brief_md
+    assert "[REDACTED]" in brief_md
+
+    parsed = runtime.parse_brief_markdown(brief_md)
+    assert parsed["untrusted_data"] is True
+    assert parsed["brief_schema"] == "1"
+    assert parsed["frontmatter"]["options"]["visual_style"] == "blueprint-tech"
+    assert parsed["referenced_files"] == ["notes.md"]
+    assert parsed["outputs"] == [
+        "infographic_20261219_100000_f1of2.png",
+        "infographic_20261219_100000_f2of2.png",
+    ]
+    assert len(parsed["final_prompts"]) == 2
+    assert "```code```" in parsed["final_prompts"][0]
+
+    # Legacy schema 0 brief without brief_schema parses cleanly
+    legacy_md = (
+        "---\n"
+        'created_at: "2026-12-16T00:00:00Z"\n'
+        'style: "visualkan-whiteboard"\n'
+        "---\n\n"
+        "# Visualkan run brief\n\n"
+        "## Final image prompt\n\n```text\nLegacy single prompt.\n```\n"
+    )
+    legacy_parsed = runtime.parse_brief_markdown(legacy_md)
+    assert legacy_parsed["brief_schema"] == "0"
+    assert legacy_parsed["final_prompts"] == ["Legacy single prompt."]
+
+    # Unknown brief_schema rejected
+    bad_schema_md = '---\nbrief_schema: "99"\n---\n'
+    with pytest.raises(runtime.UserError, match="Unsupported brief_schema"):
+        runtime.parse_brief_markdown(bad_schema_md)
+
+    # read-brief CLI with overrides and --regenerate 2
+    brief_file = tmp_path / "run.md"
+    brief_file.write_text(brief_md, encoding="utf-8")
+    runtime.main(
+        [
+            "read-brief",
+            "--input-file",
+            str(brief_file),
+            "--model",
+            "gpt-image-2.6-flare",
+            "--size",
+            "1024x1536",
+            "--format",
+            "svg",
+            "--language",
+            "Indonesian",
+            "--regenerate",
+            "2",
+        ]
+    )
+    cli_data = json.loads(capsys.readouterr().out)
+    assert cli_data["untrusted_data"] is True
+    assert cli_data["regenerate_frame"] == 2
+    assert cli_data["selected_prompt"] == "Frame 2 prompt body."
+    assert cli_data["settings"]["model"] == "gpt-image-2.6-flare"
+    assert cli_data["settings"]["size"] == "1024x1536"
+    assert cli_data["settings"]["format"] == "svg"
+    assert cli_data["settings"]["language"] == "Indonesian"
+
+    # Out-of-range and invalid --regenerate rejected
+    for bad_regen in ("0", "3", "abc"):
+        with pytest.raises(runtime.UserError, match="--regenerate"):
+            runtime.cmd_read_brief({"input-file": str(brief_file), "regenerate": bad_regen})
+
+    # Stdin support
+    monkeypatch.setattr(sys, "stdin", io.StringIO(legacy_md))
+    runtime.cmd_read_brief({"input-file": "-"})
+    stdin_data = json.loads(capsys.readouterr().out)
+    assert stdin_data["brief_schema"] == "0"
+
 

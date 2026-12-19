@@ -36,11 +36,14 @@ def test_expected_six_standalone_skills_exist_without_legacy_sidecars():
     for name in EXPECTED_SKILLS:
         skill_dir = skills_dir / name
         assert (skill_dir / "SKILL.md").is_file()
+        assert (skill_dir / "agents" / "openai.yaml").is_file()
         assert (skill_dir / "references" / "style-template.md").is_file()
         assert (skill_dir / "references" / "api-models.md").is_file()
         assert (skill_dir / "references" / "post-edit-guide.md").is_file()
         assert (skill_dir / "scripts" / "visualkan_runtime.py").is_file()
         assert not list(skill_dir.glob("*.metadata.json"))
+        agent_yaml = (skill_dir / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        assert "allow_implicit_invocation: false" in agent_yaml
 
 
 def test_frontmatter_and_zero_cross_skill_references():
@@ -248,12 +251,16 @@ def test_models_json_matches_docs_and_generated_api_models():
     user_guide_text = (ROOT / "docs" / "user-guide.md").read_text(encoding="utf-8")
     faq_text = (ROOT / "docs" / "faq.md").read_text(encoding="utf-8")
 
+    assert "schema_version" in models_cfg and models_cfg["schema_version"] == 2
+    assert "catalog" in models_cfg and len(models_cfg["catalog"]) == 13
+    for prov_cfg in models_cfg["providers"].values():
+        assert "url_template" in prov_cfg
     assert "vector" in models_cfg["modes"]
     assert "gif" not in models_cfg["modes"]
     assert models_cfg["modes"]["standard"]["openrouter"]["default"] == "bytedance-seed/seedream-5-5"
     assert "bytedance-seed/seedream-5-5" in faq_text
 
-    vector_gemini_ids = {item["id"] for item in models_cfg["modes"]["vector"]["gemini"]["models"]}
+    vector_gemini_ids = set(models_cfg["modes"]["vector"]["gemini"]["models"])
     assert "gemini-nano-banana-2.1" not in vector_gemini_ids
 
     install_text = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
@@ -275,7 +282,9 @@ def test_models_json_matches_docs_and_generated_api_models():
             provider_entry = mode_entry[provider_key]
             all_model_ids.add(provider_entry["default"])
             for item in provider_entry["models"]:
-                all_model_ids.add(item["id"])
+                model_id = item if isinstance(item, str) else item["id"]
+                all_model_ids.add(model_id)
+                assert model_id in models_cfg["catalog"], f"Model {model_id} missing from catalog"
 
     for model_id in sorted(all_model_ids):
         assert model_id in readme_text, f"README.md missing model ID {model_id}"
@@ -296,8 +305,12 @@ def test_models_json_matches_docs_and_generated_api_models():
             "status --mode",
             "batch-generate",
             "write-brief",
+            "read-brief",
             "--timestamp",
             "<openai|gemini|openrouter>",
+            "## Model catalog, estimated costs, and strengths",
+            "ESTIMATE",
+            "## Route and model resolution playbooks",
         ):
             assert required_token in api_models_text, (
                 f"{api_models_path.relative_to(ROOT)} missing {required_token}"
@@ -309,12 +322,32 @@ def test_evals_suite_is_valid_and_covers_all_six_skills():
     assert evals_path.is_file(), "Missing evals/evals.json"
     data = json.loads(evals_path.read_text(encoding="utf-8"))
     cases = data.get("evals")
-    assert isinstance(cases, list) and len(cases) >= 6
+    assert isinstance(cases, list) and len(cases) >= 24
 
     seen_ids = set()
     seen_names = set()
     covered_skills = set()
     forbidden_flags = ("--style", "--draw-level", "--complexity", "visualkan-wizard")
+    allowed_settings_keys = {
+        "output_format",
+        "mode",
+        "provider",
+        "model",
+        "size",
+        "quality",
+        "draw_feel",
+        "density",
+        "frame_mode",
+        "multi_frame_mode",
+        "language",
+        "variant",
+        "device",
+        "platform",
+        "fidelity",
+        "theme",
+        "layout",
+        "visual_style",
+    }
 
     for case in cases:
         for field in ("id", "name", "skill", "prompt", "expected_output", "assertions"):
@@ -328,6 +361,14 @@ def test_evals_suite_is_valid_and_covers_all_six_skills():
         assert isinstance(case["prompt"], str) and case["prompt"].strip()
         assert isinstance(case["expected_output"], str) and case["expected_output"].strip()
         assert isinstance(case["assertions"], list) and len(case["assertions"]) >= 1
+        if "settings" in case:
+            assert isinstance(case["settings"], dict), f"settings must be object in {case['name']}"
+            unknown_keys = set(case["settings"]) - allowed_settings_keys
+            assert not unknown_keys, f"Unknown settings keys {unknown_keys} in {case['name']}"
+            if "output_format" in case["settings"]:
+                assert case["settings"]["output_format"] in ("png", "svg")
+            if "mode" in case["settings"]:
+                assert case["settings"]["mode"] in ("standard", "vector")
         for flag in forbidden_flags:
             assert flag not in case["prompt"], f"Deprecated flag {flag} in eval {case['name']}"
 
@@ -336,15 +377,81 @@ def test_evals_suite_is_valid_and_covers_all_six_skills():
 
 def test_generated_skills_include_wizard_interview_and_route_edge_cases():
     for name in EXPECTED_SKILLS:
-        skill_md = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        skill_dir = ROOT / "skills" / name
+        skill_md = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        api_models = (skill_dir / "references" / "api-models.md").read_text(encoding="utf-8")
         assert "wizard" in skill_md.lower()
         assert "only unanswered questions" in skill_md.lower()
         assert "at most 3 questions per turn" in skill_md.lower()
         assert "### Route and model resolution rules" in skill_md
-        assert "Auto Mode to API Mode without keys or Python" in skill_md
-        assert "API-only harness with explicit Auto Mode request" in skill_md
-        assert "Specific or older model requested in Auto Mode" in skill_md
-        assert "OpenRouter prefix normalization, typos, and non-existent models" in skill_md
+        assert "#### Step 7a: Delivery summary" in skill_md
+        assert "#### Step 7b: Visual check and post-edit" in skill_md
+        assert "Quality:" in skill_md
+        assert "When NOT to use" in skill_md
+        assert "VISUALKAN_VECTOR_GIF_" not in skill_md
+        assert "VISUALKAN_VECTOR_GIF_" not in api_models
+        for rule_title in (
+            "Auto Mode to API Mode without keys or Python",
+            "API-only harness with explicit Auto Mode request",
+            "Specific or older model requested in Auto Mode",
+            "OpenRouter prefix normalization, typos, and non-existent models",
+        ):
+            assert rule_title in skill_md
+            assert rule_title in api_models
+
+
+def test_skill_token_budget_and_infographic_orthogonal_references(tmp_path):
+    for name in EXPECTED_SKILLS:
+        skill_md = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        est_tok = build_skills.estimate_tokens(skill_md)
+        assert est_tok <= 4338, f"{name} exceeded 30%-cut target: {est_tok} est tok"
+
+    info_cfg = json.loads((ROOT / "src" / "styles" / "infographic" / "style.json").read_text(encoding="utf-8"))
+    info_opts = {opt["name"]: opt["choices"] for opt in info_cfg["extra_options"]}
+    layouts = info_opts["layout"]
+    styles = [s for s in info_opts["visual_style"] if s != "custom"]
+    assert len(layouts) == 10
+    assert len(styles) == 8
+
+    info_refs = ROOT / "skills" / "visualkan-infographic" / "references"
+    for layout in layouts:
+        assert (info_refs / "layouts" / f"{layout}.md").is_file(), f"Missing layout ref {layout}"
+    for style in styles:
+        assert (info_refs / "styles" / f"{style}.md").is_file(), f"Missing style ref {style}"
+    assert not (info_refs / "styles" / "custom.md").exists()
+
+    # Check CI 5,000 est-token ceiling drift guard
+    assert build_skills.MAX_SKILL_EST_TOKENS == 5000
+    (tmp_path / "VERSION").write_text("0.1.8\n", encoding="utf-8")
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "visualkan", "version": "0.1.8", "author": {"name": "Davi Muammar"}}),
+        encoding="utf-8",
+    )
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps({"name": "visualkan", "owner": {"name": "Davi Muammar"}, "plugins": [{"name": "visualkan", "source": "./"}]}),
+        encoding="utf-8",
+    )
+    src_shared = tmp_path / "src" / "shared"
+    src_shared.mkdir(parents=True)
+    for fname in (
+        "models.json",
+        "runtime.py",
+        "post_edit_guide.md",
+        "interview_flow.md",
+        "analysis_and_prompt.md",
+        "generation_and_models.md",
+        "security_boundary.md",
+    ):
+        shutil.copy2(ROOT / "src" / "shared" / fname, src_shared / fname)
+    style_dir = tmp_path / "src" / "styles" / "bloat"
+    style_dir.mkdir(parents=True)
+    shutil.copy2(ROOT / "src" / "styles" / "diagram" / "style.json", style_dir / "style.json")
+    shutil.copy2(ROOT / "src" / "styles" / "diagram" / "template.md", style_dir / "template.md")
+    (style_dir / "intro.md").write_text("# Bloat\n" + ("word " * 5000), encoding="utf-8")
+    build_skills.write_generated(tmp_path)
+    drifts = build_skills.check_drift(tmp_path)
+    assert any("Token budget exceeded" in d for d in drifts)
 
 
 def test_generated_skills_include_post_edit_guide_with_progressive_disclosure():
