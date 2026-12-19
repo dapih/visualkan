@@ -38,7 +38,10 @@ Shorthand:
 ### `visualkan-whiteboard`
 
 - **Defaults.** `1536x1024` (landscape), `moderate` density, `progressive-build` multi-frame mode.
-- **Style-specific parameters.** None. Whiteboard uses only the shared parameters above.
+
+| Parameter | Values | Default | What it controls |
+|---|---|---|---|
+| `theme` | `light`, `dark` | `light` | White dry-erase board (`light`) or deep slate chalkboard (`dark`) |
 
 Plain language:
 
@@ -58,7 +61,9 @@ Shorthand:
 
 | Parameter | Values | Default | What it controls |
 |---|---|---|---|
-| `layout` | `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `numbered-steps` | Overall editorial structure for sections and flow |
+| `layout` | `numbered-steps`, `comparison`, `timeline`, `summary-cards`, `bento-grid`, `comparison-matrix`, `hierarchical-layers`, `funnel`, `circular-flow`, `dense-modules` | `numbered-steps` | Spatial archetype loaded lazily from `references/layouts/<layout>.md` (`1536x1024` preferred for `timeline`, `comparison`, `comparison-matrix`) |
+| `visual_style` | `editorial-clean`, `craft-handmade`, `morandi-journal`, `blueprint-tech`, `bold-graphic`, `aged-academia`, `ikea-manual`, `retro-grid`, `custom` | `editorial-clean` | Visual craft and palette loaded lazily from `references/styles/<visual_style>.md` (skipped when `custom`) |
+| `theme` | `light`, `dark` | `light` | Light or dark surface contrast matching the chosen `visual_style` |
 
 Plain language:
 
@@ -119,6 +124,7 @@ Shorthand:
 | Parameter | Values | Default | What it controls |
 |---|---|---|---|
 | `variant` | `colorful`, `structured` | `colorful` | Organic radial branches (`colorful`) or XMind-style orthogonal layout (`structured`) |
+| `theme` | `light`, `dark` | `light` | Light or dark background contrast for branch nodes |
 
 Plain language:
 
@@ -134,11 +140,12 @@ Shorthand:
 
 ### `visualkan-mockup`
 
-- **Defaults.** `moderate` density, `user-flow` multi-frame mode. Size follows `device`: `mobile` (`1024x1536`), `tablet` (`1024x1536`), `desktop` (`1536x1024`).
+- **Defaults.** `moderate` density, `user-flow` multi-frame mode. Size follows `device`: `mobile` (`1024x1536`), `tablet` (`1024x1536`), `tablet-landscape` (`1536x1024`), `desktop` (`1536x1024`).
 
 | Parameter | Values | Default | What it controls |
 |---|---|---|---|
-| `device` | `mobile`, `tablet`, `desktop` | `mobile` | Device frame chrome and default canvas dimensions |
+| `device` | `mobile`, `tablet`, `tablet-landscape`, `desktop` | `mobile` | Device frame chrome and default canvas dimensions |
+| `platform` | `auto`, `ios`, `android`, `web`, `desktop` | `auto` | OS/browser chrome cues inside the selected device frame |
 | `fidelity` | `wireframe`, `hi-fi` | `wireframe` | Low-fidelity grayscale wireframe or full-color high-fidelity UI |
 | `theme` | `light`, `dark` | `light` | Interface background and color palette inside the device frame |
 

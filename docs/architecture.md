@@ -26,12 +26,13 @@ flowchart LR
   build --> out
 ```
 
-Each generated skill directory contains five parts:
-1. `SKILL.md`. Standalone instructions with frontmatter, generated style defaults, interview and content analysis rules, inline external HTTPS endpoints, OpenRouter intermediary notice, and security boundary rules.
-2. `references/style-template.md`. The prompt template for that style.
-3. `references/api-models.md`. Operating system Python commands, OpenRouter live discovery steps, read-only environment variable setup snippets, and runtime CLI options. It is generated from `src/shared/models.json` and loaded only when API Mode runs, while curated model catalogs live inside `scripts/visualkan_runtime.py` and are printed by `status`.
-4. `references/post-edit-guide.md`. On-demand surgical post-generation image editing rules (strict scope, target-resolution pixel bounds, interior/polygon masking, intermediate border/icon verification, and base-strip restoration), loaded only when post-generation edits or targeted Step 7b fixes are needed.
-5. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` embedded.
+Each generated skill directory contains six parts (plus optional style-specific `references/layouts/` and `references/styles/` sheets for `visualkan-infographic`):
+1. `SKILL.md`. Slimmed standalone instructions (`<=5,000` est. token CI ceiling) with frontmatter, generated style defaults, two-speed interview and content analysis rules, inline external HTTPS endpoints, OpenRouter intermediary notice, and security boundary rules.
+2. `agents/openai.yaml`. Metadata for agent registries with `policy: allow_implicit_invocation: false`.
+3. `references/style-template.md`. The prompt template for that style.
+4. `references/api-models.md`. Operating system Python commands, the auto-generated `ESTIMATE` model catalog (costs/strengths from `src/shared/models.json` schema v2), the 4 detailed route/model resolution playbooks, OpenRouter live discovery steps, read-only environment variable setup snippets, and CLI/JSON schemas (`batch-generate`, `sanitize-svg`, `write-brief`, `read-brief`).
+5. `references/post-edit-guide.md`. On-demand surgical post-generation image editing rules (strict scope, target-resolution pixel bounds, interior/polygon masking, intermediate border/icon verification, and base-strip restoration), loaded only when post-generation edits or targeted Step 7b fixes are needed.
+6. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` (schema v2) embedded.
 
 Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, baking shared rules and configs into each skill prevents cross-skill dependencies whether a user installs one skill or all six. `python scripts/build_skills.py --check` fails in CI if generated files drift from `src/`.
 
@@ -61,15 +62,16 @@ flowchart TD
 
 ### Runtime subcommands and contracts
 
-`scripts/visualkan_runtime.py` exposes seven subcommands:
+`scripts/visualkan_runtime.py` exposes eight subcommands:
 
-- `status [--mode standard|vector]`. Prints non-secret key availability, active environment overrides, and curated models. Legacy `--mode vector-gif` normalizes to `vector` with a deprecation warning in `v0.1.7`.
+- `status [--mode standard|vector]`. Prints non-secret key availability, active environment overrides, and curated models from `models.json` schema v2. Legacy `--mode vector-gif` was removed in `v0.1.8`.
 - `discover-openrouter [--mode standard]`. Fetches and sanitizes live OpenRouter image models for `standard` (`png`) runs only; disabled for `vector`.
-- `validate-prompt --prompt-file PATH|- [--variant NAME]`. Checks the 300-word floor, line-start required headers including `|` aliases such as `SECTIONS|NUMBERED SECTIONS`, and unresolved `[...]` template brackets, while allowing literal quoted `"[Image]"` and `"[Photo]"`.
+- `validate-prompt --prompt-file PATH|- [--variant NAME]`. Checks the 300-word floor, line-start non-empty required headers (including `|` aliases such as `SECTIONS|NUMBERED SECTIONS` and `CANVAS|BACKGROUND`), and unresolved `[...]` template brackets while allowing literal quoted `"[Image]"` and `"[Photo]"`.
 - `generate --prompt-file PATH|- [options]`. Validates the prompt, provider, model, `--device` from `style.json` (rejected on non-mockup skills), `--size` (`256` to `4096` mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), `--timestamp YYYYMMDD_HHMMSS` (calendar-validated), and `--quality` (`draft`, `standard`, `high`; OpenAI maps `draft` to `"low"`, `standard` to `"medium"`, `high` to `"high"`; forwarded to OpenRouter; ignored with a stderr note on Gemini). Accepts strict `--delete-prompt-file [true|false]` (deletes only on success) and `--frame XofY` (`1 <= X <= Y`), inspects magic bytes and markup headers (up to 8 KB, stripping leading XML comments), rejects SVG/HTML bytes for `png`, and writes exclusively with `"xb"`.
 - `batch-generate --input-file PATH|- [options]`. Reads a JSON batch `{"frames": [{"frame": "1ofN", "prompt": "..."}, ...]}` of 1 to 10 frames, auto-assigning `1ofN..NofN` when `"frame"` is omitted. It rejects duplicate `(idx, total)` frame tags and mixed totals, validates every prompt before starting any worker, runs concurrent provider requests using `ThreadPoolExecutor` with `--max-workers` capped at `1` to `5`, catches worker exceptions so succeeded frames always print and stay on disk, and serializes `"xb"` writes with `threading.Lock()` under one `--timestamp`.
 - `sanitize-svg`. Reads LLM-written SVG from stdin or a file, applies strict allowlist `sanitize_svg()`, supports `--timestamp YYYYMMDD_HHMMSS` and strict `--delete-input-file [true|false]`, and writes exclusively to the validated output directory. `sanitize_svg()` strips UTF-8 BOM, rejects `DOCTYPE` and `ENTITY`, blocks `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`, `<feImage>`, `<video>`, `<audio>`, `<canvas>`, `<handler>`, `<listener>`, `on*` attributes, unsafe inline `style` and presentation `url(...)` values, and any URI outside `#id` or `data:image/(png|jpeg|webp|gif);base64,`.
-- `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths and Windows drive prefixes to basenames only, renders double-quoted YAML frontmatter metadata, dynamic backtick fences, code-span outputs (no Markdown links), neutralized HTML in notes/specs, and writes it exclusively with `"xb"` to the validated output directory.
+- `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths and Windows drive prefixes to basenames only, scrubs secrets via `_redact_secrets()`, renders schema `"1"` double-quoted YAML frontmatter (with optional `options:` block), dynamic backtick fences, code-span outputs (no Markdown links), neutralized HTML in notes/specs, and writes it exclusively with `"xb"` to the validated output directory.
+- `read-brief --input-file PATH|- [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]`. Parses legacy schema `"0"` and schema `"1"` companion Markdown briefs (rejecting unknown schemas), validates overrides and `1 <= N <= len(final_prompts)`, and returns normalized JSON marked `"untrusted_data": true`.
 
 On vision-capable AI agents that support subagents, Step 7b may delegate image inspection to a fresh read-only vision subagent given only the saved image paths and the Step 3 `Sections`, `Relationships`, and `Exact text` checklist. This keeps high-resolution image tokens out of the main chat context and falls back to single-agent inspection when subagents are unavailable. Localized post-generation edits or programmatic patches load `references/post-edit-guide.md` on demand via progressive disclosure.
 
@@ -77,6 +79,6 @@ On vision-capable AI agents that support subagents, Step 7b may delegate image i
 
 You configure user defaults manually with read-only environment variables:
 - `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` apply to `standard` (`png`).
-- `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` apply to `vector` (`svg`). Legacy `VISUALKAN_VECTOR_GIF_*` variables emit a deprecation warning in `v0.1.7` and will be removed in `v0.1.8`.
+- `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` apply to `vector` (`svg`). Legacy `VISUALKAN_VECTOR_GIF_*` variables were removed in `v0.1.8`.
 
 Visualkan writes no persistent config files in your home directory, and API keys stay in environment variables (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`).

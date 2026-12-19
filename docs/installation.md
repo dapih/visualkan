@@ -112,7 +112,7 @@ Target a specific AI agent or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.7
+npx skills add dapih/visualkan#v0.1.8
 ```
 
 Update an existing installation later:
@@ -257,7 +257,7 @@ Edit `~/.bashrc` (or `~/.zshrc` if you use zsh):
 
 When you run in API Mode without naming a provider or model, Visualkan checks these optional read-only environment variables first, then falls back to the first API key found in the order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`.
 
-Visualkan never writes config files or edits shell profiles. You manage all four variables manually (legacy `VISUALKAN_VECTOR_GIF_*` variables are deprecated in `v0.1.7` and will be removed in `v0.1.8`):
+Visualkan never writes config files or edits shell profiles. You manage all four variables manually (legacy `VISUALKAN_VECTOR_GIF_*` variables were removed in `v0.1.8`):
 
 | Environment variable | Applies to formats | Purpose | Valid values |
 |---|---|---|---|

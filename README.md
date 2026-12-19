@@ -123,12 +123,12 @@ See [Set up model generation](#set-up-image-generation) for more details, and [U
 
 | Skill | Best for | Default size | Style-specific options and defaults | Example prompt |
 | --- | --- | --- | --- | --- |
-| `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (landscape) | `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
-| `visualkan-infographic` | Text-heavy content, numbered guides, timelines, comparisons | `1024x1536` (portrait) | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards` | `/visualkan-infographic Compare SQL and NoSQL` |
+| `visualkan-whiteboard` | Hand-drawn teaching boards, brainstorming, approachable walkthroughs | `1536x1024` (landscape) | `theme`: `light`, `dark`; `progressive-build` multi-frame | `/visualkan-whiteboard Explain how DNS works` |
+| `visualkan-infographic` | Text-heavy content, numbered guides, timelines, comparisons | `1024x1536` (portrait; `1536x1024` for `timeline`/`comparison`/`comparison-matrix`) | `layout` (10 curated archetypes), `visual_style` (8 lazy sheets + `custom`), `theme`: `light`, `dark` | `/visualkan-infographic Compare SQL and NoSQL` |
 | `visualkan-presentation` | Keynote slides with one main graphic and 3 to 4 takeaways | `1536x1024` (landscape) | Default `simple` density; `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame | `/visualkan-presentation Summarize our Q3 launch` |
 | `visualkan-diagram` | Technical architecture, flowcharts, sequence and ER diagrams, Mermaid conversions | `1024x1024` (square; `1536x1024` for `LR` or `RL` flows) | `theme`: `light`, `dark`; `progressive-build` multi-frame | `/visualkan-diagram Draw the OAuth2 login flow` |
-| `visualkan-mindmap` | Radial knowledge maps (`colorful` organic or `structured` XMind-style) | `1536x1024` (landscape) | `variant`: `colorful` (default), `structured`; `progressive-build` multi-frame | `/visualkan-mindmap Map Python testing tools` |
-| `visualkan-mockup` | UI wireframes and hi-fi mockups in `mobile`, `tablet`, or `desktop` frames | `1024x1536` (`mobile` or `tablet`), `1536x1024` (`desktop`) | `device`: `mobile`, `tablet`, `desktop`; `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame | `/visualkan-mockup Desktop admin dashboard` |
+| `visualkan-mindmap` | Radial knowledge maps (`colorful` organic or `structured` XMind-style) | `1536x1024` (landscape) | `variant`: `colorful` (default), `structured`; `theme`: `light`, `dark`; `progressive-build` multi-frame | `/visualkan-mindmap Map Python testing tools` |
+| `visualkan-mockup` | UI wireframes and hi-fi mockups in `mobile`, `tablet`, `tablet-landscape`, or `desktop` frames | `1024x1536` (`mobile`, `tablet`), `1536x1024` (`tablet-landscape`, `desktop`) | `device`, `platform`: `auto`/`ios`/`android`/`web`/`desktop`, `fidelity`: `wireframe`/`hi-fi`, `theme`: `light`/`dark`; `user-flow` multi-frame | `/visualkan-mockup Desktop admin dashboard` |
 
 All six skills let you set the output language in plain text, defaulting to your conversation language. Each skill also supports its matching `multi-frame` mode: `progressive-build`, `slide-deck`, or `user-flow`. See the [Parameters reference](docs/parameters.md) for all shared and style-specific options.
 
@@ -417,7 +417,7 @@ Set these read-only environment variables manually if you want a custom default 
 | `VISUALKAN_VECTOR_PROVIDER` | `vector` (`svg`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
 | `VISUALKAN_VECTOR_MODEL` | `vector` (`svg`) | Default model for that provider | Curated `vector` model (for example, `recraft/recraft-v4.1-vector`) |
 
-Legacy `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` are deprecated in `v0.1.7` (stderr warning fallback for `vector` mode) and will be removed in `v0.1.8`.
+Legacy `VISUALKAN_VECTOR_GIF_*` environment variables and `--mode vector-gif` were removed in `v0.1.8`.
 
 See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for step-by-step instructions and examples on setting default providers and models for your AI agent on Windows, macOS, and Linux.
 

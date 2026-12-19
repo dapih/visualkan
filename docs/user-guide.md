@@ -10,12 +10,12 @@ Each Visualkan style is a standalone skill. Invoke the one that matches your goa
 
 | Skill | Best for | Default size | Style-specific options and defaults |
 | --- | --- | --- | --- |
-| `/visualkan-whiteboard` | Teaching, brainstorming, system walkthroughs, approachable explanations | `1536x1024` | `progressive-build` multi-frame; spatial grouping in `CONNECTIONS` for non-sequential boards |
-| `/visualkan-infographic` | Text-heavy reports, numbered steps, timelines, comparisons | `1024x1536` | `layout`: `numbered-steps`, `comparison`, `timeline`, `summary-cards`; `progressive-build` multi-frame |
+| `/visualkan-whiteboard` | Teaching, brainstorming, system walkthroughs, approachable explanations | `1536x1024` | `theme`: `light`, `dark`; `progressive-build` multi-frame; spatial grouping in `CONNECTIONS` for non-sequential boards |
+| `/visualkan-infographic` | Text-heavy reports, numbered steps, timelines, comparisons | `1024x1536` (`1536x1024` for `timeline`/`comparison`/`comparison-matrix`) | `layout` (10 archetypes), `visual_style` (8 lazy sheets + `custom`), `theme`: `light`, `dark`; `progressive-build` multi-frame |
 | `/visualkan-presentation` | Keynote slides with one main visual and 3 to 4 takeaways | `1536x1024` | Default density `simple` (3 to 4); `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame |
 | `/visualkan-diagram` | Technical flows, system architectures, sequence and ER diagrams, Mermaid conversions | `1024x1024` | Mermaid `LR` or `RL` selects `1536x1024`, tall `TD` or `TB` selects `1024x1536`; `theme`: `light`, `dark`; `progressive-build` multi-frame |
-| `/visualkan-mindmap` | Hierarchical breakdowns, study maps, taxonomies | `1536x1024` | `variant`: `colorful` (organic radial, default) or `structured` (XMind-style); `progressive-build` multi-frame |
-| `/visualkan-mockup` | Mobile, desktop, and tablet UI wireframes and hi-fi mockups | Device-dependent | `device`: `mobile` (`1024x1536`, default), `tablet` (`1024x1536`, or landscape when requested), `desktop` (`1536x1024`); `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame |
+| `/visualkan-mindmap` | Hierarchical breakdowns, study maps, taxonomies | `1536x1024` | `variant`: `colorful` (organic radial, default) or `structured` (XMind-style); `theme`: `light`, `dark`; `progressive-build` multi-frame |
+| `/visualkan-mockup` | Mobile, tablet, tablet-landscape, and desktop UI wireframes and hi-fi mockups | Device-dependent | `device`: `mobile` (`1024x1536`, default), `tablet` (`1024x1536`), `tablet-landscape` (`1536x1024`), `desktop` (`1536x1024`); `platform`: `auto`/`ios`/`android`/`web`/`desktop`; `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame |
 
 Every skill also supports:
 
@@ -168,7 +168,7 @@ After you pick a model, Visualkan asks if you want to make it your default. If y
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
 
 > [!NOTE]
-> Live OpenRouter discovery is disabled for `vector` mode. The `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` environment variables apply to `vector` (`svg`) mode (legacy `VISUALKAN_VECTOR_GIF_*` emits a deprecation warning in `v0.1.7` and will be removed in `v0.1.8`).
+> Live OpenRouter discovery is disabled for `vector` mode. The `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` environment variables apply to `vector` (`svg`) mode (legacy `VISUALKAN_VECTOR_GIF_*` variables were removed in `v0.1.8`).
 
 ## Output files and cost control
 
