@@ -23,7 +23,7 @@ Print one summary block and wait for explicit approval before building the promp
 
 ```text
 Style: [skill name]         Options: [variant/device/theme/fidelity/layout, or none]
-Format: [png|svg|gif|animated-gif]   Language: [output language]
+Format: [png|svg]   Language: [output language]
 Size: [WxH]                 Draw feel: [sketch | normal | polished]
 Density: [simple|moderate|detailed]   Frames: [1 | 3-5 <multi_frame_mode>]
 Output: [image only | image + markdown brief]
@@ -40,7 +40,7 @@ Build the 300+ word prompt directly from `style-template.md`:
 - Resolve every draw-level branch (`sketch`, `normal`, `polished`) into plain prose for the chosen level only.
 - Remove every non-literal bracket instruction (`[...]`), keeping only quoted wireframe literals such as `"[Image]"`.
 - State explicit spatial positions, output-language text strings, concrete icons, and color names.
-- **Format modifiers**: For `svg`, require flat solid fills, clean paths, and no paper grain, smudges, or shadows. For `animated-gif`, describe 3 to 5 keyframe motion beats and loop behavior.
+- **Format modifiers**: For `svg`, require flat solid fills, clean paths, and no paper grain, smudges, or shadows.
 - **Style-aware `multi-frame`** (3 to 5 frames; include `"this is frame X of Y in a series"` and keep palette, typography, and layout anchors consistent):
   - `progressive-build`: Frame 1 introduces the core concept, middle frames add sections, final frame shows the full picture.
   - `slide-deck` (`presentation`): 3 to 5 sequential slides sharing one keynote visual system.

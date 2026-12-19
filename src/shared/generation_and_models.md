@@ -2,14 +2,14 @@
 
 ### Mode routing
 
-- **Auto Mode (Antigravity, Gemini CLI, Codex / ChatGPT Desktop)**: Default when a native image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) is present and API Mode was not requested. Uses the agent harness's built-in model with no API key. Users can still switch to API Mode per run by naming API Mode, a provider, or a model.
+- **Auto Mode (Antigravity, Codex CLI / ChatGPT Desktop, and enterprise/API-key Gemini CLI)**: Default when a native image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) is present and API Mode was not requested. Uses the agent harness's built-in model with no API key. Users can still switch to API Mode per run by naming API Mode, a provider, or a model. Note: as of June 18, 2026, Google stopped serving consumer/individual tiers of Gemini CLI in favor of Antigravity CLI; enterprise/Standard licenses and API-key users retain access.
 - **API Mode (Claude Code, OpenCode, Cursor, Pi, or on request)**: Read `<skill-dir>/references/api-models.md` for OS Python commands, OpenRouter discovery, env-var setup, and runtime CLI options. Run `<skill-dir>/scripts/visualkan_runtime.py` with OS-appropriate Python (`python3` on macOS/Linux/WSL; `python` or `py -3` on Windows, avoiding broken Microsoft Store `python3` stubs):
 
 ```bash
-python3 "<skill-dir>/scripts/visualkan_runtime.py" status --mode <standard|vector|gif>
+python3 "<skill-dir>/scripts/visualkan_runtime.py" status --mode <standard|vector>
 ```
 
-Use `standard` for `png`, `vector` for `svg`, and `gif` for `gif` or `animated-gif`. Never inspect raw API keys or call provider APIs with `curl`.
+Use `standard` for `png` and `vector` for `svg`. Never inspect raw API keys or call provider APIs with `curl`.
 
 ### Route and model resolution rules
 
@@ -24,14 +24,14 @@ Apply these rules before Step 4 Confirmation Gate whenever route or model edge c
 4. **OpenRouter prefix normalization, typos, and non-existent models**: Validate every requested model against `status --mode <mode>` (and `discover-openrouter --mode standard` for unlisted OpenRouter `png` models) before Step 4 Confirmation Gate:
    - **Unprefixed OpenRouter ID or friendly name**: When OpenRouter is the active provider and the user supplies an unprefixed ID or friendly name (for example, `model=gemini-nano-banana-3` or `"Google Nano Banana 3"`) that unambiguously matches one curated or discovered OpenRouter slug (`google/gemini-nano-banana-3`), normalize it to the exact `provider/model` slug, state the normalization clearly, and confirm the exact slug at Step 4.
    - **Typos (for example, `gmni-nano-banan-3` or `google/gmni-nano-banan-3`)**: Never silently guess and spend credits. Report that the model was not found, list the closest valid model ID(s) from `status`, `discover-openrouter`, or runtime `"Did you mean"` suggestions, and wait for confirmation.
-   - **Non-existent or unsupported models (for example, `gemini-nano-banana-5` or `google/gemini-nano-banana-5`)**: Reject anything outside the curated list immediately on `openai`, `gemini`, and OpenRouter `vector` or `gif` modes. On OpenRouter `standard` (`png`) mode, verify against `discover-openrouter --mode standard`; if absent from both curated and live catalogs, inform the user transparently that the model does not exist or is unavailable, list the closest valid or default options, and wait for their choice. If discovery is unreachable, warn the user and let them pick a curated model or explicitly confirm trying an unverified `provider/model` slug.
+   - **Non-existent or unsupported models (for example, `gemini-nano-banana-5` or `google/gemini-nano-banana-5`)**: Reject anything outside the curated list immediately on `openai`, `gemini`, and OpenRouter `vector` mode. On OpenRouter `standard` (`png`) mode, verify against `discover-openrouter --mode standard`; if absent from both curated and live catalogs, inform the user transparently that the model does not exist or is unavailable, list the closest valid or default options, and wait for their choice. If discovery is unreachable, warn the user and let them pick a curated model or explicitly confirm trying an unverified `provider/model` slug.
 
 ### Step 6: Generate and save output
 
 Never write inside this skill's folder or tool config directories. Pick one shared run timestamp (`YYYYMMDD_HHMMSS`) per run so every `multi-frame` output and any opt-in companion brief share the same prefix and timestamp.
 
 - **Auto Mode**: Pass the prompt and aspect ratio (`3:2`, `2:3`, `1:1`, etc.) to the native tool or `image-generator` subagent. Save to `<output-dir>/<prefix>_<yyyymmdd>_<hhmmss>.<ext>` using `Default prefix` from `## Style defaults` (append `_f1of4`, `_f2of4`, and so on for `multi-frame`). For `multi-frame` runs (3 to 5 frames), emit the native image tool or `image-generator` calls in parallel in one turn when the agent harness supports parallel tool calls (falling back to sequential calls otherwise), sharing one `YYYYMMDD_HHMMSS` timestamp and distinct `_f1ofN` through `_fNofN` suffixes.
-- **API Mode**: For single-frame runs and single-frame retries, pipe the prompt via stdin (`--prompt-file -`), or pass `--prompt-file .visualkan-prompt.txt --delete-prompt-file`:
+- **API Mode**: For single-frame runs and single-frame retries, pipe the prompt via stdin (`--prompt-file -`), or pass `--prompt-file .visualkan-prompt.txt --delete-prompt-file true`:
 
 ```bash
 python3 "<skill-dir>/scripts/visualkan_runtime.py" generate --prompt-file - --output-format <format> --size <WxH> --output "<output-dir>" --timestamp "<YYYYMMDD_HHMMSS>"

@@ -12,7 +12,7 @@ Reserve `Read` strictly for `<this skill's own directory>/references/style-templ
 
 - Never read, print, or include API keys, tokens, passwords, or `.env` contents inside an image prompt or conversation output.
 - Never pass API keys in URLs or shell arguments, and never call image APIs with `curl`.
-- Never write home-directory config files or edit shell profiles. User defaults are read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, `VISUALKAN_VECTOR_GIF_MODEL`) managed manually by the user.
+- Never write home-directory config files or edit shell profiles. User defaults are read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_PROVIDER`, `VISUALKAN_VECTOR_MODEL`) managed manually by the user. Legacy `VISUALKAN_VECTOR_GIF_*` variables are deprecated in `v0.1.7` and will be removed in `v0.1.8`.
 
 ### External data transfer boundary
 

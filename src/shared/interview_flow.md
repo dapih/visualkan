@@ -26,7 +26,7 @@ Run a calm, step-by-step wizard instead of dumping all 8 or 9 options at once. A
 
 **Wizard step A (Style & Canvas)**:
 1. **Style options** (if listed in `## Style defaults`: `variant`, `device`, `theme`, `fidelity`, or `layout`; always ask `device` before `size` on `visualkan-mockup`).
-2. **Output format**: `png` (default), `svg`, `gif`, or `animated-gif`. In Auto Mode, warn that native image tools typically return raster PNG or WebP rather than SVG or GIF, and offer API Mode or `png`.
+2. **Output format**: `png` (default) or `svg`. In Auto Mode, warn that native image tools typically return raster PNG or WebP rather than SVG, and offer API Mode, opt-in LLM-authored SVG via `sanitize-svg`, or `png`.
 3. **Size and orientation**: Style or Device default, Landscape (`1536x1024`), Portrait (`1024x1536`), or Square (`1024x1024`).
 
 **Wizard step B (Feel, Scope & Output)**:
@@ -39,7 +39,7 @@ If more than 6 unset items exist (for example, `visualkan-mockup` with zero pre-
 
 **Conditional items (ask only when relevant, never unconditionally)**:
 - **Output text language**: Defaults to input language; ask only for bilingual input or explicit override.
-- **Generation route**: Ask or pause on route, provider, or model only when the user explicitly requests Auto Mode, API Mode, a provider, or a model; when `svg`, `gif`, or `animated-gif` is selected in Auto Mode; or when API Mode has multiple configured keys without an env override (otherwise use the platform or env default and confirm it at Step 4). Follow `### Route and model resolution rules` in all route and model edge cases.
+- **Generation route**: Ask or pause on route, provider, or model only when the user explicitly requests Auto Mode, API Mode, a provider, or a model; when `svg` is selected in Auto Mode; or when API Mode has multiple configured keys without an env override (otherwise use the platform or env default and confirm it at Step 4). Follow `### Route and model resolution rules` in all route and model edge cases.
 
 ### Step 2: Part 2 adaptive brainstorming
 
