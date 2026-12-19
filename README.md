@@ -225,7 +225,7 @@ Pick your AI agent below and run its steps.
 <details>
 <summary>Gemini CLI</summary>
 
-As of June 18, 2026, Google has officially ended Gemini CLI and urges customers to switch to Antigravity CLI. Visualkan also supports Antigravity, which has replaced Gemini CLI. Please see skills installation instructions for Antigravity.
+As of June 18, 2026, Google ended individual and consumer access (free, Google AI Pro, and Google AI Ultra) for Gemini CLI in favor of Antigravity CLI (`agy`). Enterprise/Standard licenses and paid API-key or Vertex AI users retain access. See [docs/installation.md](docs/installation.md#gemini-cli) for Gemini CLI setup, or use the Antigravity instructions above.
 
 </details>
 
@@ -280,7 +280,7 @@ If you prefer to install skills globally, you can run `npx` command from any dir
 
 ### Option C: Manual folder copy
 
-Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your AI agent's skills directory. Most AI agents like Codex, Claude Code, Antigravity, OpenCode and many others can recognize and execute any skill stored in `~/.agents/skills/` (Linux, WSL, and MacOS), `C:\Users\<your-windows-username>\.agents\skills\` (Windows), or `<your-project-root>/.agents/skills` (project specific) directory. See [Installation and configuration](docs/installation.md) for the skills folder path of each tool.
+Clone or download this repository and copy any `skills/visualkan-<style>/` folder into your AI agent's skills directory. For tools that read the shared `.agents/skills/` convention (such as Antigravity, Gemini CLI, OpenCode, and Hermes Agent, plus project-scoped paths), you can copy into `<your-project-root>/.agents/skills/` or use each agent's own global skills folder listed in [Installation and configuration](docs/installation.md#supported-ai-agents) (for example `~/.claude/skills/`, `~/.codex/skills/`, `~/.cursor/skills/`, `~/.gemini/config/skills/`, or `~/.pi/agent/skills/`).
 
 ### Verify your installation
 
@@ -353,7 +353,7 @@ Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in im
     1. Press the **Windows** key or click on the search box on the taskbar and type `env`.
     2. Open **Edit environment variables for your account**.
     3. Under **User variables**, click **New**.
-    4. Enter `OPENAI_API_KEY` (if you have an OpenAI paid subscription), `GEMINI_API_KEY` (if you have a Google AI paid subscription), or `OPENROUTER_API_KEY` (if you have signed up for OpenRouter service) as **Variable name**.
+    4. Enter `OPENAI_API_KEY` (billed via your OpenAI API platform account), `GEMINI_API_KEY` (Google AI Studio API billing or free tier where available), or `OPENROUTER_API_KEY` (OpenRouter pay-as-you-go API account) as **Variable name**. Note that API billing is separate from consumer ChatGPT or Google AI subscriptions.
     5. Paste your key as **Variable value** and click **OK** on every dialog.
     6. Close and reopen your terminal and AI agent.
 
@@ -398,21 +398,13 @@ When you use OpenRouter for standard `png` images, Visualkan can fetch the live 
 | Provider | API key variable | Models | Default |
 | --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
-| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
+| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
 
 For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes), your AI agent can also write deterministic SVG directly and validate it with the runtime's `sanitize-svg` guard.
 
-### GIF and animated GIF (`gif` and `animated-gif` in `gif` mode)
-
-| Provider | API key variable | Models | Default |
-| --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
-| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `google/gemini-nano-banana-3` |
-
 > [!NOTE]
-> Few image models generate native SVG or GIF files. As of December 12, 2026, OpenRouter offers limited native support for both formats, so Visualkan separates `vector` and `gif` modes and disables live model discovery for both. In OpenRouter, `vector` mode (`svg`) defaults to `recraft/recraft-v4.1-vector`, while `gif` mode (`gif` and `animated-gif`) defaults to `google/gemini-nano-banana-3` and excludes `recraft/recraft-v4.1-vector`. Native Auto Mode tools output raster PNG or WebP images rather than SVG or animated GIF.
+> Visualkan supports `png` (`standard` mode) and `svg` (`vector` mode). Animated GIF and static GIF output were removed in `v0.1.7`. OpenRouter live model discovery is disabled for `vector` mode, which defaults to `recraft/recraft-v4.1-vector`. Native Auto Mode tools typically output raster PNG or WebP images rather than SVG.
 
 ### Optional default provider and model overrides
 
@@ -422,16 +414,18 @@ Set these read-only environment variables manually if you want a custom default 
 | --- | --- | --- | --- |
 | `VISUALKAN_STANDARD_PROVIDER` | `standard` (`png`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
 | `VISUALKAN_STANDARD_MODEL` | `standard` (`png`) | Default model for that provider | Curated `png` model or OpenRouter `provider/model` slug (for example, `black-forest-labs/flux-3-1-image`) |
-| `VISUALKAN_VECTOR_GIF_PROVIDER` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
-| `VISUALKAN_VECTOR_GIF_MODEL` | `vector` (`svg`), `gif` (`gif`, `animated-gif`) | Default model for that provider | Curated `vector` or `gif` model (for example, `google/gemini-nano-banana-3`) |
+| `VISUALKAN_VECTOR_PROVIDER` | `vector` (`svg`) | Preferred API provider | `openai`, `gemini`, or `openrouter` |
+| `VISUALKAN_VECTOR_MODEL` | `vector` (`svg`) | Default model for that provider | Curated `vector` model (for example, `recraft/recraft-v4.1-vector`) |
+
+Legacy `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` are deprecated in `v0.1.7` (stderr warning fallback for `vector` mode) and will be removed in `v0.1.8`.
 
 See [Step 4 of Installation and configuration](docs/installation.md#step-4-configure-default-provider-and-model-overrides-optional) for step-by-step instructions and examples on setting default providers and models for your AI agent on Windows, macOS, and Linux.
 
 ## Scope and limitations
 
 - **Share files, code, or URLs in chat first.** Visualkan reads only content already shared in your conversation, such as text you paste or files you ask your AI agent to read first. This boundary keeps skills from scanning your workspace or reading files like `.env`. If you pass only a file path, the skill pauses and asks you to share the content. See [the FAQ](docs/faq.md#can-visualkan-read-my-project-files-codebase-or-urls) for examples.
-- **Per-image billing in API Mode.** Your provider bills each generated image call, and `multi-frame` runs send 3 to 5 concurrent calls through `batch-generate` after validating every prompt. The Step 4 confirmation plan always displays the call count before prompt construction or generation begins. OpenAI supports `--quality draft`, which maps to `medium`, for cheaper iteration before `--quality high`. If a batch fails partway through, finished frames remain on disk so you only retry failed frames. On quota or credit errors, Visualkan keeps your brief intact and waits for you to switch providers manually rather than switching billing accounts automatically.
-- **Strict vector and GIF format checks.** When you request `svg`, `gif`, or `animated-gif`, the runtime inspects the returned bytes, counts GIF image descriptor frames for `animated-gif`, and sanitizes SVG XML with `sanitize_svg`. If the output does not match the requested format, the runtime stops rather than saving a mislabeled or static file. Live OpenRouter model discovery stays disabled for `vector` and `gif` runs.
+- **Per-image billing in API Mode.** Your provider bills each generated image call, and `multi-frame` runs send 3 to 5 concurrent calls through `batch-generate` after validating every prompt. The Step 4 confirmation plan always displays the call count before prompt construction or generation begins. `--quality` supports `draft`, `standard`, and `high` (default): OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`; OpenRouter forwards `quality` and `size`; Gemini ignores `--quality` with a stderr note. If a batch fails partway through, finished frames remain on disk so you only retry failed frames. On quota or credit errors, Visualkan keeps your brief intact and waits for you to switch providers manually rather than switching billing accounts automatically.
+- **Strict vector and PNG format checks.** When you request `png` or `svg`, the runtime inspects actual magic bytes and markup headers (stripping leading XML comments up to 8 KB), rejects SVG/HTML bytes for `png`, rejects mismatched extensions, and sanitizes SVG XML with strict allowlist checks in `sanitize_svg`. Live OpenRouter model discovery stays disabled for `vector` runs.
 - **No persistent config writes.** Visualkan never writes config files in your home directory or edits shell profiles. It reads custom defaults only from environment variables that you manage.
 
 ## Documentation
@@ -446,7 +440,7 @@ See [Step 4 of Installation and configuration](docs/installation.md#step-4-confi
 | [Architecture](docs/architecture.md) | Build pipeline (`src/` to `skills/`), standalone skill layout, and runtime flow |
 | [Security](docs/security.md) | Threat model, external HTTPS endpoints, SSRF and SVG guards, and audit remediations |
 | [Troubleshooting](docs/troubleshooting.md) | Fixes for hidden skills, Windows Python issues, key errors, and format mismatches |
-| [FAQ](docs/faq.md) | Answers about Python, API keys, vector and GIF models, pricing, and data privacy |
+| [FAQ](docs/faq.md) | Answers about Python, API keys, vector models, pricing, and data privacy |
 | [Changelog](CHANGELOG.md) | Release notes and version history |
 
 ## Contributing and support

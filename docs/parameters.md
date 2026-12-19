@@ -24,14 +24,14 @@ Shorthand:
 
 | Parameter | Values and default | What it controls | Prompt examples |
 |---|---|---|---|
-| Output format | `png` (default), `svg`, `gif`, `animated-gif` | Saved file type and generation mode (`standard`, `vector`, or `gif`) | `as svg` or `format=svg` |
+| Output format | `png` (default), `svg` | Saved file type and generation mode (`standard` or `vector`) | `as svg` or `format=svg` |
 | Size and orientation | Style or device default, `landscape` (`1536x1024`), `portrait` (`1024x1536`), `square` (`1024x1024`), or custom `WxH` (`256` to `4096`) | Image aspect ratio and pixel dimensions | `portrait` or `size=1024x1536` |
 | Draw feel | `sketch`, `normal` (default), `polished` | Line character, finish level, and texture | `rough sketch` or `draw_feel=polished` |
 | Information density | `simple` (3 to 4 sections), `moderate` (5 to 7 sections; default except presentation), `detailed` (8 to 12 sections) | Number of content sections and detail depth | `detailed` or `density=simple` |
 | Frame mode | `single` (default), `multi-frame` (3 to 5 frames; mode depends on style) | Single image or a 3 to 5 frame series generated concurrently under one timestamp (`batch-generate` in API Mode, or parallel native calls in Auto Mode when supported) | `in 4 frames` or `frames=multi-frame` |
 | Output language | Any language (defaults to your input language) | Text language for labels inside the image, set during the interview rather than a CLI flag | `with English labels` or `language=Japanese` |
 | Output | `image only` (default), `image + markdown brief` | Saves a sibling `<prefix>_<timestamp>.md` brief with YAML frontmatter metadata (created date, style, AI agent, route, models) plus outputs, prompt, referenced file names only, parameters table, visual spec, and final prompts | `save markdown brief` or `output=image+brief` |
-| Generation route and quality | Auto Mode (default on supported AI agents; switchable per run) or API Mode (`openai`, `gemini`, or `openrouter` plus model ID); OpenAI adds `draft` or `high` quality | Which image backend runs and OpenAI iteration quality | `use API Mode with OpenAI gpt-image-2.6-sunburst` or `provider=openai, quality=draft` |
+| Generation route and quality | Auto Mode (default on supported AI agents; switchable per run) or API Mode (`openai`, `gemini`, or `openrouter` plus model ID); quality `draft`, `standard`, or `high` (default) | Which image backend runs and generation quality (OpenAI `draft`=`low`, `standard`=`medium`, `high`=`high`; forwarded to OpenRouter; ignored with a note on Gemini) | `use API Mode with OpenAI gpt-image-2.6-sunburst` or `provider=openai, quality=draft` |
 
 ## Style-specific parameters and examples
 

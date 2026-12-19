@@ -49,28 +49,26 @@ Use these fixes for common installation, environment, and image generation error
 
 **Cause.** OpenRouter model IDs require a `provider/model` prefix (for example `google/gemini-nano-banana-3`, not `gemini-nano-banana-3`), or the model name contains a typo or does not exist.
 
-**Fix.** Confirm the suggested `provider/model` slug, run `status --mode <standard|vector|gif>` to view curated IDs, or run `discover-openrouter --mode standard` for unlisted OpenRouter `png` models.
+**Fix.** Confirm the suggested `provider/model` slug, run `status --mode <standard|vector>` to view curated IDs, or run `discover-openrouter --mode standard` for unlisted OpenRouter `png` models.
 
-## Provider returned PNG or single-frame GIF instead of SVG or animated GIF
+## Provider returned wrong format instead of SVG or PNG
 
-**Symptom.** You requested `svg`, `gif`, or `animated-gif`, and Visualkan stopped with `Requested SVG output, but the provider returned "png" data instead` or rejected a 1-frame GIF for `animated-gif`.
+**Symptom.** You requested `svg` or `png`, and Visualkan stopped with `Requested SVG output, but the provider returned "png" data instead` or rejected SVG/HTML markup returned for a `png` request.
 
-**Cause.** The model returned a raster PNG payload or a static 1-frame GIF without animation frames, and Visualkan refuses to save a mislabeled or non-animated file.
+**Cause.** The model returned bytes that did not match the requested format, and Visualkan refuses to save a mislabeled file or write unsanitized SVG/HTML into a `.png` file.
 
 **Fix:**
 - For `svg` on OpenRouter, use the `vector` default `recraft/recraft-v4.1-vector`. For `diagram`, `structured` mindmap, and `mockup` wireframes, you can also let your AI agent write SVG and pass it through `sanitize-svg`.
-- For `gif` or `animated-gif` on OpenRouter, use the `gif` default `google/gemini-nano-banana-3` or `openai/gpt-image-2.6-sunburst`. Do not set `VISUALKAN_VECTOR_GIF_MODEL` to `recraft/recraft-v4.1-vector` when running `gif` mode.
 - If Auto Mode's built-in tool returns PNG or WebP, switch to API Mode or select `png`.
 
-## OpenRouter model rejected in SVG or GIF mode
+## OpenRouter model rejected in SVG (`vector`) mode
 
 **Symptom.** Passing a custom or discovered OpenRouter model fails with `Dynamic discovery is disabled for this mode`.
 
-**Fix.** Live OpenRouter discovery is disabled for `vector` (`svg`) and `gif` (`gif`, `animated-gif`) modes:
-- `vector` (`svg`) permits `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, and `openai/gpt-image-2.6-sunburst`.
-- `gif` (`gif`, `animated-gif`) permits `google/gemini-nano-banana-3` and `openai/gpt-image-2.6-sunburst`.
+**Fix.** Live OpenRouter discovery is disabled for `vector` (`svg`) mode, which permits:
+- `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, and `openai/gpt-image-2.6-sunburst`.
 
-Pick a permitted model for the chosen mode or switch output format to `png` to use any OpenRouter image model.
+Pick a permitted model for `vector` mode or switch output format to `png` to use any OpenRouter image model.
 
 ## Prompt rejected by the quality gate (`validate-prompt`, `generate`, or `batch-generate`)
 

@@ -136,13 +136,13 @@ Every skill asks for your output format in Part 1:
 
 - `png` (default). Standard raster image (`standard` mode).
 - `svg`. Static vector XML file (`vector` mode).
-- `gif`. Still GIF image (`gif` mode).
-- `animated-gif`. Animated GIF image (`gif` mode), verified to contain at least 2 frames.
+
+Animated GIF and static GIF output were removed in `v0.1.7`.
 
 ### Auto Mode vs. API Mode
 
-- **Auto Mode (Antigravity, Gemini CLI, Codex CLI, ChatGPT Desktop).** Uses your AI agent's built-in image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) and runs `multi-frame` calls in parallel when supported. No model selection, API key, or Python setup is required. To switch to API Mode for a run, install Python 3.10 or later, set the provider API key, and specify the route or model in your prompt, Part 1, or Step 4. If you pick `svg`, `gif`, or `animated-gif` in Auto Mode, the skill warns that built-in tools typically return PNG or WebP images and offers switching to API Mode or `png`.
-- **API Mode (Claude Code, OpenCode, Cursor, Pi, and other AI agents).** Runs automatically when your AI agent has no built-in image tool, or on request in Auto Mode agents. It invokes `scripts/visualkan_runtime.py` (`status --mode <standard|vector|gif>`), reads OS setup and discovery commands from `references/api-models.md`, and calls your configured provider (`generate` for single frames or `batch-generate` for concurrent `multi-frame` runs).
+- **Auto Mode (Antigravity, Codex CLI, ChatGPT Desktop, and enterprise/API-key Gemini CLI).** Uses your AI agent's built-in image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) and runs `multi-frame` calls in parallel when supported. No model selection, API key, or Python setup is required. To switch to API Mode for a run, install Python 3.10 or later, set the provider API key, and specify the route or model in your prompt, Part 1, or Step 4. If you pick `svg` in Auto Mode, the skill warns that built-in tools typically return PNG or WebP images and offers switching to API Mode, opt-in LLM-authored SVG, or `png`.
+- **API Mode (Claude Code, OpenCode, Cursor, Pi, and other AI agents).** Runs automatically when your AI agent has no built-in image tool, or on request in Auto Mode agents. It invokes `scripts/visualkan_runtime.py` (`status --mode <standard|vector>`), reads OS setup and discovery commands from `references/api-models.md`, and calls your configured provider (`generate` for single frames or `batch-generate` for concurrent `multi-frame` runs).
 - **LLM-written SVG.** For `diagram`, `structured` mindmaps, and `mockup` wireframes when `svg` is chosen, your AI agent can write deterministic SVG directly and save it through `visualkan_runtime.py sanitize-svg` for exact labels at zero API cost.
 
 ### Standard image generation models (`png` in `standard` mode)
@@ -164,19 +164,11 @@ After you pick a model, Visualkan asks if you want to make it your default. If y
 | Provider | Environment variable | Models | Default |
 | --- | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
-| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
+| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
 
-### GIF and animated GIF (`gif` and `animated-gif` in `gif` mode)
-
-| Provider | Environment variable | Models | Default |
-| --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
-| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `google/gemini-nano-banana-3` |
-
 > [!NOTE]
-> `recraft/recraft-v4.1-vector` is reserved for `vector` (`svg`) mode and is rejected in `gif` mode because it generates SVG XML rather than raster GIF frames. Live OpenRouter discovery is disabled for both `vector` and `gif` modes. The `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` environment variables apply to both `vector` and `gif` modes.
+> Live OpenRouter discovery is disabled for `vector` mode. The `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` environment variables apply to `vector` (`svg`) mode (legacy `VISUALKAN_VECTOR_GIF_*` emits a deprecation warning in `v0.1.7` and will be removed in `v0.1.8`).
 
 ## Output files and cost control
 
@@ -188,12 +180,12 @@ Filenames follow `<prefix>_<yyyymmdd>_<hhmmss>.<ext>`, such as `whiteboard_20261
 
 When you choose `image + markdown brief`, Visualkan writes one `<prefix>_<yyyymmdd>_<hhmmss>.md` file per run in the same directory, linking every `_fXofY` image filename on multi-frame runs. The brief stores run metadata (`created_at`, `style`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`) in double-quoted YAML frontmatter and keeps outputs, your prompt, referenced file names only, the parameters table, visual specification, and final image prompts in the Markdown body. Using a shared `--timestamp` keeps frames and the brief aligned, and `write-brief` enforces exclusive `"xb"` creation and basename-only file lists when Python 3.10 or later is installed, falling back to native `Write` in Auto Mode when Python is absent.
 
-The runtime runs `validate-prompt` before calling an API, inspects actual magic bytes, GIF frame counts, or `<svg>` XML headers before saving, and stops rather than writing a mislabeled or static file.
+The runtime runs `validate-prompt` before calling an API, inspects actual magic bytes and markup headers (stripping leading XML comments up to 8 KB) before saving, rejects SVG/HTML bytes for `png`, and stops rather than writing a mislabeled file.
 
 ### Cost and privacy notes
 
 - **Auto Mode.** Uses your existing AI agent subscription with no extra API charges.
-- **API Mode.** Charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), shown in the Step 4 Confirmation Gate before running. OpenAI supports `--quality draft` (`medium`) for lower-cost iteration alongside `--quality high` (default).
+- **API Mode.** Charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), shown in the Step 4 Confirmation Gate before running. `--quality` supports `draft`, `standard`, and `high` (default): OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`; OpenRouter forwards `quality` and `size`; Gemini ignores `--quality` with a stderr note.
 - **Manual failure recovery.** Visualkan never silently auto-switches between Auto Mode and API Mode or across API providers. If Auto Mode hits a quota limit or an API call returns `402` or `429`, Visualkan keeps your Step 3 Content Analysis and Step 5 prompts intact and asks you to confirm a manual route switch before retrying Step 6.
 - **Prompt hygiene.** API Mode supports `--prompt-file -` (stdin) and `--delete-prompt-file` so temporary prompt files do not stay in your workspace.
 - **OpenRouter routing.** When you use OpenRouter, it forwards your approved prompt to the third-party model provider matching the chosen model slug.

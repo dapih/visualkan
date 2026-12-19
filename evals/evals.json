@@ -190,23 +190,23 @@
     },
     {
       "id": 10,
-      "name": "diagram-svg-and-gif-mode-routing",
+      "name": "diagram-vector-svg-mode-routing",
       "skill": "visualkan-diagram",
-      "focus": "Separate vector (SVG) and gif (GIF/animated-gif) mode routing",
-      "prompt": "/visualkan-diagram Render a clean sequence diagram of webhook signature verification (Sender -> Webhook Endpoint -> HMAC Verifier -> Queue) in animated-gif format via OpenRouter, or svg if static vector is preferred",
+      "focus": "Vector (SVG) mode routing, sanitize-svg verification, and rejection of removed GIF formats",
+      "prompt": "/visualkan-diagram Render a clean sequence diagram of webhook signature verification (Sender -> Webhook Endpoint -> HMAC Verifier -> Queue) in svg format via OpenRouter",
       "settings": {
-        "output_format": "animated-gif",
-        "mode": "gif",
+        "output_format": "svg",
+        "mode": "vector",
         "provider": "openrouter",
-        "model": "google/gemini-nano-banana-3",
+        "model": "recraft/recraft-v4.1-vector",
         "size": "1024x1024"
       },
-      "expected_output": "Routes svg to vector mode (OpenRouter default recraft/recraft-v4.1-vector, flat vector prompt modifiers, sanitize_svg verification) and routes gif/animated-gif to gif mode (OpenRouter default google/gemini-nano-banana-3, never recraft/recraft-v4.1-vector, animated-gif keyframe loop cues, and multi-frame GIF verification). In Auto Mode, warns that native image tools typically output raster PNG/WebP rather than native SVG or animated GIF.",
+      "expected_output": "Routes svg to vector mode (OpenRouter default recraft/recraft-v4.1-vector, flat vector prompt modifiers, sanitize_svg verification, dynamic discovery disabled). Notes Auto Mode raster limitation when svg is chosen and offers API Mode, opt-in LLM-authored SVG via sanitize-svg, or png.",
       "assertions": [
-        "Maps animated-gif and gif to gif mode with OpenRouter default google/gemini-nano-banana-3",
-        "Never selects recraft/recraft-v4.1-vector for gif or animated-gif",
-        "Maps svg to vector mode with OpenRouter default recraft/recraft-v4.1-vector and sanitize_svg check",
-        "Notes Auto Mode raster limitation when svg or animated-gif is chosen"
+        "Maps svg to vector mode with OpenRouter default recraft/recraft-v4.1-vector",
+        "Applies flat solid-fill vector modifiers with no paper grain or shadows",
+        "Validates output with sanitize_svg and disables OpenRouter dynamic discovery for vector mode",
+        "Notes Auto Mode raster limitation when svg is chosen"
       ]
     },
     {

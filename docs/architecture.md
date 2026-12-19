@@ -51,7 +51,7 @@ flowchart TD
   route -->|API Mode| gate{"Word floor, headers, zero brackets?"}
   route -->|LLM SVG| svg_guard("sanitize-svg XML guard")
   gate -->|Fail| fix("UserError before network call")
-  gate -->|Pass| api["Hardcoded HTTPS endpoint (120s timeout; batch-generate threaded)"]
+  gate -->|Pass| api["Hardcoded HTTPS endpoint (per-model timeout; batch-generate threaded)"]
   native --> save["visualkan-output/<prefix>_<timestamp>[_fXofY].<ext>"]
   api --> save
   svg_guard --> save
@@ -63,13 +63,13 @@ flowchart TD
 
 `scripts/visualkan_runtime.py` exposes seven subcommands:
 
-- `status [--mode standard|vector|gif]`. Prints non-secret key availability, active environment overrides, and curated models. Legacy `--mode vector-gif` normalizes to `vector`.
-- `discover-openrouter [--mode standard]`. Fetches and sanitizes live OpenRouter image models for `standard` (`png`) runs only; disabled for `vector` and `gif`.
+- `status [--mode standard|vector]`. Prints non-secret key availability, active environment overrides, and curated models. Legacy `--mode vector-gif` normalizes to `vector` with a deprecation warning in `v0.1.7`.
+- `discover-openrouter [--mode standard]`. Fetches and sanitizes live OpenRouter image models for `standard` (`png`) runs only; disabled for `vector`.
 - `validate-prompt --prompt-file PATH|- [--variant NAME]`. Checks the 300-word floor, line-start required headers including `|` aliases such as `SECTIONS|NUMBERED SECTIONS`, and unresolved `[...]` template brackets, while allowing literal quoted `"[Image]"` and `"[Photo]"`.
-- `generate --prompt-file PATH|- [options]`. Validates the prompt, provider, model, `--device` from `style.json` (rejected on non-mockup skills), `--size` (`256` to `4096` mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), `--timestamp YYYYMMDD_HHMMSS`, and `--quality` (`draft` maps to OpenAI `"medium"`, `high` to `"high"`). It also accepts `--delete-prompt-file` and `--frame XofY` (`_fXofY` filename tag), and inspects magic bytes and GIF frame counts (`count_gif_frames` requires at least 2 frames for `animated-gif`) before exclusive `"xb"` file creation.
-- `batch-generate --input-file PATH|- [options]`. Reads a JSON batch `{"frames": [{"frame": "1ofN", "prompt": "..."}, ...]}` of 1 to 10 frames, auto-assigning `1ofN..NofN` when `"frame"` is omitted. It rejects duplicate frame tags, validates every prompt before starting any worker, runs concurrent provider requests using `ThreadPoolExecutor` with `--max-workers` capped at `1` to `5`, and serializes `"xb"` writes with `threading.Lock()` under one `--timestamp`. Completed frames stay on disk after partial failures so you only retry failed frames.
-- `sanitize-svg`. Reads LLM-written SVG from stdin or a file, applies `sanitize_svg()`, supports `--timestamp YYYYMMDD_HHMMSS`, and writes exclusively to the validated output directory. `sanitize_svg()` blocks `DOCTYPE` and `ENTITY`, `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`, `on*` attributes, `javascript:`, `vbscript:`, `data:text/html`, `data:image/svg+xml`, and external `<image>` or `<use>` `https://` URLs.
-- `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths from `outputs` and `context.files` to basenames only, renders double-quoted YAML frontmatter metadata and the Markdown body (`<prefix>_<timestamp>.md`), and writes it exclusively with `"xb"` to the validated output directory.
+- `generate --prompt-file PATH|- [options]`. Validates the prompt, provider, model, `--device` from `style.json` (rejected on non-mockup skills), `--size` (`256` to `4096` mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), `--timestamp YYYYMMDD_HHMMSS` (calendar-validated), and `--quality` (`draft`, `standard`, `high`; OpenAI maps `draft` to `"low"`, `standard` to `"medium"`, `high` to `"high"`; forwarded to OpenRouter; ignored with a stderr note on Gemini). Accepts strict `--delete-prompt-file [true|false]` (deletes only on success) and `--frame XofY` (`1 <= X <= Y`), inspects magic bytes and markup headers (up to 8 KB, stripping leading XML comments), rejects SVG/HTML bytes for `png`, and writes exclusively with `"xb"`.
+- `batch-generate --input-file PATH|- [options]`. Reads a JSON batch `{"frames": [{"frame": "1ofN", "prompt": "..."}, ...]}` of 1 to 10 frames, auto-assigning `1ofN..NofN` when `"frame"` is omitted. It rejects duplicate `(idx, total)` frame tags and mixed totals, validates every prompt before starting any worker, runs concurrent provider requests using `ThreadPoolExecutor` with `--max-workers` capped at `1` to `5`, catches worker exceptions so succeeded frames always print and stay on disk, and serializes `"xb"` writes with `threading.Lock()` under one `--timestamp`.
+- `sanitize-svg`. Reads LLM-written SVG from stdin or a file, applies strict allowlist `sanitize_svg()`, supports `--timestamp YYYYMMDD_HHMMSS` and strict `--delete-input-file [true|false]`, and writes exclusively to the validated output directory. `sanitize_svg()` strips UTF-8 BOM, rejects `DOCTYPE` and `ENTITY`, blocks `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`, `<feImage>`, `<video>`, `<audio>`, `<canvas>`, `<handler>`, `<listener>`, `on*` attributes, unsafe inline `style` and presentation `url(...)` values, and any URI outside `#id` or `data:image/(png|jpeg|webp|gif);base64,`.
+- `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths and Windows drive prefixes to basenames only, renders double-quoted YAML frontmatter metadata, dynamic backtick fences, code-span outputs (no Markdown links), neutralized HTML in notes/specs, and writes it exclusively with `"xb"` to the validated output directory.
 
 On vision-capable AI agents that support subagents, Step 7b may delegate image inspection to a fresh read-only vision subagent given only the saved image paths and the Step 3 `Sections`, `Relationships`, and `Exact text` checklist. This keeps high-resolution image tokens out of the main chat context and falls back to single-agent inspection when subagents are unavailable. Localized post-generation edits or programmatic patches load `references/post-edit-guide.md` on demand via progressive disclosure.
 
@@ -77,6 +77,6 @@ On vision-capable AI agents that support subagents, Step 7b may delegate image i
 
 You configure user defaults manually with read-only environment variables:
 - `VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` apply to `standard` (`png`).
-- `VISUALKAN_VECTOR_GIF_PROVIDER` and `VISUALKAN_VECTOR_GIF_MODEL` apply to both `vector` (`svg`) and `gif` (`gif`, `animated-gif`).
+- `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` apply to `vector` (`svg`). Legacy `VISUALKAN_VECTOR_GIF_*` variables emit a deprecation warning in `v0.1.7` and will be removed in `v0.1.8`.
 
 Visualkan writes no persistent config files in your home directory, and API keys stay in environment variables (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`).

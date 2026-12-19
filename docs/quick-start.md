@@ -21,7 +21,7 @@ If you prefer installing from inside your AI agent or installing all six skills 
 
 ## 2. Check your generation mode
 
-- If you use Antigravity, Gemini CLI, Codex CLI, or ChatGPT Desktop, you are ready. Auto Mode uses your AI agent's built-in image generator with no API key.
+- If you use Antigravity, Codex CLI, ChatGPT Desktop, or enterprise/API-key Gemini CLI, you are ready. Auto Mode uses your AI agent's built-in image generator with no API key. Note that consumer/individual Gemini CLI tiers ended on June 18, 2026 in favor of Antigravity CLI (`agy`).
 - If you use Claude Code, OpenCode, Cursor, or another AI agent without a built-in image tool, set one API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) as an environment variable before starting your AI agent. See [Installation and configuration](installation.md#image-generation-setup).
 
 ## 3. Start the skill
@@ -41,7 +41,7 @@ The skill runs a short step-by-step wizard (never dumping every setting at once)
 In AI agents with interactive tabs, your AI agent shows up to 3 unanswered questions per turn (or asks 1 focused question at a time in plain text). For example, Turn 1 covers Canvas and Format:
 
 ```text
-1. Output format: png (Recommended), svg, gif, animated-gif
+1. Output format: png (Recommended), svg
 2. Size and orientation: Landscape 1536x1024 (Recommended), Portrait 1024x1536, Square 1024x1024
 ```
 
@@ -99,4 +99,4 @@ It then prints a structured summary. On vision-capable AI agents, it also checks
 ## Next steps
 
 - Visualize an existing Markdown document or codebase by asking your AI agent to read the file first, then running `/visualkan-diagram` or `/visualkan-infographic`.
-- Read the [User guide](user-guide.md) and [Parameters reference](parameters.md) to explore all six styles, `theme`, `fidelity`, `layout`, and output language options. Those guides also cover companion Markdown briefs, SVG and GIF output, style-aware `multi-frame` modes, switching from Auto Mode to API Mode, and OpenRouter model discovery.
+- Read the [User guide](user-guide.md) and [Parameters reference](parameters.md) to explore all six styles, `theme`, `fidelity`, `layout`, and output language options. Those guides also cover companion Markdown briefs, SVG output, style-aware `multi-frame` modes, switching from Auto Mode to API Mode, and OpenRouter model discovery.

@@ -10,10 +10,11 @@ Install Visualkan into your AI agent and set up image generation. You can instal
 |---|---|---|---|
 | Claude Code | `claude-code` | `.claude/skills/` | `~/.claude/skills/` |
 | Antigravity | `antigravity` | `.agents/skills/` | `~/.gemini/config/skills/` |
-| Gemini CLI | `gemini-cli` | `.agents/skills/` | `~/.gemini/skills/` |
+| Gemini CLI (Enterprise / API key) | `gemini-cli` | `.agents/skills/` | `~/.gemini/skills/` |
 | Codex CLI and ChatGPT Desktop | `codex` | `.codex/skills/` | `~/.codex/skills/` |
 | Cursor | `cursor` | `.cursor/skills/` | `~/.cursor/skills/` |
 | OpenCode | `opencode` | `.agents/skills/` | `~/.config/opencode/skills/` |
+| Pi (`pi-coding-agent`) | `pi` | `.pi/skills/` | `~/.pi/agent/skills/` |
 | OpenClaw | `openclaw` | `skills/` | `~/.openclaw/skills/` |
 | Hermes Agent | `hermes-agent` | `.agents/skills/` | `~/.hermes/skills/` |
 | Windsurf | `windsurf` | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
@@ -56,6 +57,8 @@ Follow the numbered steps for your AI agent below.
 3. Restart Codex so it reloads your skills folder.
 
 ### Gemini CLI
+
+As of June 18, 2026, Google ended individual and consumer access (free, Google AI Pro, and Google AI Ultra) for Gemini CLI in favor of Antigravity CLI (`agy`). Enterprise/Standard licenses and paid API-key or Vertex AI users retain access.
 
 1. Run Gemini CLI's built-in installer in your terminal:
    ```bash
@@ -109,7 +112,7 @@ Target a specific AI agent or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.6
+npx skills add dapih/visualkan#v0.1.7
 ```
 
 Update an existing installation later:
@@ -132,7 +135,7 @@ Visualkan supports two modes for creating images.
 
 ### Auto Mode (no API key or Python needed)
 
-Antigravity, Gemini CLI, Codex CLI, and ChatGPT Desktop include built-in image generation. Visualkan uses Auto Mode in those AI agents by default.
+Antigravity, Codex CLI, ChatGPT Desktop, and enterprise/API-key Gemini CLI include built-in image generation. Visualkan uses Auto Mode in those AI agents by default.
 
 - No API key is needed.
 - No Python installation is needed.
@@ -254,14 +257,14 @@ Edit `~/.bashrc` (or `~/.zshrc` if you use zsh):
 
 When you run in API Mode without naming a provider or model, Visualkan checks these optional read-only environment variables first, then falls back to the first API key found in the order `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`.
 
-Visualkan never writes config files or edits shell profiles. You manage all four variables manually:
+Visualkan never writes config files or edits shell profiles. You manage all four variables manually (legacy `VISUALKAN_VECTOR_GIF_*` variables are deprecated in `v0.1.7` and will be removed in `v0.1.8`):
 
 | Environment variable | Applies to formats | Purpose | Valid values |
 |---|---|---|---|
 | `VISUALKAN_STANDARD_PROVIDER` | `png` | Default API provider | `openai`, `gemini`, `openrouter` |
 | `VISUALKAN_STANDARD_MODEL` | `png` | Default model for that provider | Any curated `png` model, or any OpenRouter `provider/model` slug |
-| `VISUALKAN_VECTOR_GIF_PROVIDER` | `svg`, `gif`, `animated-gif` | Default API provider | `openai`, `gemini`, `openrouter` |
-| `VISUALKAN_VECTOR_GIF_MODEL` | `svg`, `gif`, `animated-gif` | Default model for that provider | Curated model valid for the chosen mode (`recraft/recraft-v4.1-vector` is `svg`-only and rejected in `gif` mode; `google/gemini-nano-banana-3` and `openai/gpt-image-2.6-sunburst` work across both `vector` and `gif` on OpenRouter) |
+| `VISUALKAN_VECTOR_PROVIDER` | `svg` | Default API provider | `openai`, `gemini`, `openrouter` |
+| `VISUALKAN_VECTOR_MODEL` | `svg` | Default model for that provider | Curated `vector` model (`recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` on OpenRouter; `gemini-nano-banana-3` on Gemini) |
 
 > [!TIP]
 > Always set the matching provider variable together with a model variable. For example, if `OPENAI_API_KEY` is set alongside `OPENROUTER_API_KEY`, setting `VISUALKAN_STANDARD_MODEL` to an OpenRouter slug without setting `VISUALKAN_STANDARD_PROVIDER="openrouter"` causes OpenAI to reject the OpenRouter model name.
@@ -306,15 +309,15 @@ $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
    ```
 2. Reopen your AI agent if it is already running.
 
-##### Example B: Vector and GIF defaults with OpenRouter and Nano Banana 3
+##### Example B: Vector (`svg`) defaults with OpenRouter and Recraft V4.1 Vector
 
-Leaving `VISUALKAN_VECTOR_GIF_MODEL` unset lets Visualkan pick `recraft/recraft-v4.1-vector` automatically for `svg` and `google/gemini-nano-banana-3` for `gif` and `animated-gif` on OpenRouter. Set both variables below only if you want one model across both modes, and do not set `recraft/recraft-v4.1-vector` if you run `gif` or `animated-gif`:
+Leaving `VISUALKAN_VECTOR_MODEL` unset lets Visualkan pick `recraft/recraft-v4.1-vector` automatically for `svg` on OpenRouter. Set both variables below only if you want a custom default vector model:
 
 **Windows PowerShell (current window only):**
 
 ```powershell
-$env:VISUALKAN_VECTOR_GIF_PROVIDER = "openrouter"
-$env:VISUALKAN_VECTOR_GIF_MODEL = "google/gemini-nano-banana-3"
+$env:VISUALKAN_VECTOR_PROVIDER = "openrouter"
+$env:VISUALKAN_VECTOR_MODEL = "recraft/recraft-v4.1-vector"
 ```
 
 **Windows (permanent across restarts):**
@@ -322,24 +325,24 @@ $env:VISUALKAN_VECTOR_GIF_MODEL = "google/gemini-nano-banana-3"
 1. Press the **Windows** key and type `env`.
 2. Click **Edit environment variables for your account**.
 3. Under **User variables**, click **New**.
-4. Set **Variable name** to `VISUALKAN_VECTOR_GIF_PROVIDER` and **Variable value** to `openrouter`, then click **OK**.
+4. Set **Variable name** to `VISUALKAN_VECTOR_PROVIDER` and **Variable value** to `openrouter`, then click **OK**.
 5. Click **New** again under **User variables**.
-6. Set **Variable name** to `VISUALKAN_VECTOR_GIF_MODEL` and **Variable value** to `google/gemini-nano-banana-3`, then click **OK**.
+6. Set **Variable name** to `VISUALKAN_VECTOR_MODEL` and **Variable value** to `recraft/recraft-v4.1-vector`, then click **OK**.
 7. Click **OK** to close the **Environment Variables** window.
 8. Close and reopen your terminal and AI agent.
 
 **macOS (`~/.zshrc`):**
 
 ```bash
-echo 'export VISUALKAN_VECTOR_GIF_PROVIDER="openrouter"' >> ~/.zshrc
-echo 'export VISUALKAN_VECTOR_GIF_MODEL="google/gemini-nano-banana-3"' >> ~/.zshrc
+echo 'export VISUALKAN_VECTOR_PROVIDER="openrouter"' >> ~/.zshrc
+echo 'export VISUALKAN_VECTOR_MODEL="recraft/recraft-v4.1-vector"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
 **Linux (`~/.bashrc`):**
 
 ```bash
-echo 'export VISUALKAN_VECTOR_GIF_PROVIDER="openrouter"' >> ~/.bashrc
-echo 'export VISUALKAN_VECTOR_GIF_MODEL="google/gemini-nano-banana-3"' >> ~/.bashrc
+echo 'export VISUALKAN_VECTOR_PROVIDER="openrouter"' >> ~/.bashrc
+echo 'export VISUALKAN_VECTOR_MODEL="recraft/recraft-v4.1-vector"' >> ~/.bashrc
 source ~/.bashrc
 ```

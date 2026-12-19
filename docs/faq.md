@@ -6,13 +6,13 @@ Find answers to common questions about installing, configuring, and running Visu
 
 ## Do I need Python installed?
 
-Only if you use API Mode, or run `sanitize-svg` for LLM-written SVG output. You do not need Python to install Visualkan skills, and you do not need Python in Auto Mode on Antigravity, Gemini CLI, Codex CLI, or ChatGPT Desktop. Companion Markdown briefs use `visualkan_runtime.py write-brief` when Python is installed and fall back to native `Write` in Auto Mode when Python is absent.
+Only if you use API Mode, or run `sanitize-svg` for LLM-written SVG output. You do not need Python to install Visualkan skills, and you do not need Python in Auto Mode on Antigravity, Codex CLI, ChatGPT Desktop, or enterprise/API-key Gemini CLI. Companion Markdown briefs use `visualkan_runtime.py write-brief` when Python is installed and fall back to native `Write` in Auto Mode when Python is absent.
 
 AI agents do not install Python automatically. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install Python 3.10 or later from [python.org/downloads](https://www.python.org/downloads/). Visualkan's script uses only the Python standard library, so no `pip install` steps are needed.
 
 ## Do I need an API key to use Visualkan?
 
-No, if you use Antigravity, Gemini CLI, Codex CLI, or ChatGPT Desktop. Those AI agents use Auto Mode, which calls the agent's built-in image tool at no extra API charge. You only need an API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) in AI agents without a built-in image tool, such as Claude Code, OpenCode, Cursor, or Pi, or when you want to pick a specific API model.
+No, if you use Antigravity, Codex CLI, ChatGPT Desktop, or enterprise/API-key Gemini CLI. Those AI agents use Auto Mode, which calls the agent's built-in image tool at no extra API charge. You only need an API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) in AI agents without a built-in image tool, such as Claude Code, OpenCode, Cursor, or Pi, or when you want to pick a specific API model.
 
 ## Can I install just one style instead of all six?
 
@@ -41,24 +41,23 @@ Yes. All six skills include an output language step during the interview rather 
 
 - **OpenAI.** Start with the default `gpt-image-2.6-sunburst`.
 - **Gemini.** Start with the default `gemini-nano-banana-3`. Google AI Studio often provides a free tier to try.
-- **OpenRouter.** Start with `bytedance-seed/seedream-5-5` for `png` (`standard` mode), `recraft/recraft-v4.1-vector` for `svg` (`vector` mode), or `google/gemini-nano-banana-3` for `gif` and `animated-gif` (`gif` mode). Use OpenRouter's live discovery during the interview for `png` if you want to compare prices and newer models.
+- **OpenRouter.** Start with `bytedance-seed/seedream-5-5` for `png` (`standard` mode) or `recraft/recraft-v4.1-vector` for `svg` (`vector` mode). Use OpenRouter's live discovery during the interview for `png` if you want to compare prices and newer models.
 
 ## How much does generating an image cost?
 
-- **Auto Mode.** Included in your Antigravity, Gemini, ChatGPT, or Codex plan.
-- **API Mode.** OpenAI, Google, and OpenRouter bill per image at their current rates. Running `multi-frame` mode validates every prompt before spending credits and runs 3 to 5 calls concurrently (`batch-generate` in API Mode, or parallel native calls in Auto Mode when supported). The Confirmation Gate always shows the call count before any prompt is constructed. On OpenAI, you can iterate at lower cost using `--quality draft` (`medium`) before rendering a final `--quality high` image. OpenRouter live discovery displays per-model pricing before you choose.
+- **Auto Mode.** Included in your Antigravity, ChatGPT, Codex, or enterprise Gemini plan.
+- **API Mode.** OpenAI, Google, and OpenRouter bill per image or token at their current API rates (separate from consumer chat subscriptions). Running `multi-frame` mode validates every prompt before spending credits and runs 3 to 5 calls concurrently (`batch-generate` in API Mode, or parallel native calls in Auto Mode when supported). The Confirmation Gate always shows the call count before any prompt is constructed. `--quality` supports `draft`, `standard`, and `high` (default): OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`; OpenRouter forwards `quality` and `size`; Gemini ignores `--quality` with a stderr note. OpenRouter live discovery displays per-model pricing before you choose.
 
 ## What data leaves my machine when I use API Mode?
 
 Visualkan sends only the constructed visual prompt to the chosen provider's HTTPS endpoint (`api.openai.com`, `generativelanguage.googleapis.com`, or `openrouter.ai`). Skills use only content shared in conversation, skip secrets and `.env` values, and require your approval on the exact endpoint, model, and call count in the Confirmation Gate before building or sending any prompt. When you choose OpenRouter, it routes the prompt to the third-party provider hosting that model.
 
-## Can Visualkan generate SVG vector files and animated GIFs?
+## Can Visualkan generate SVG vector files or animated GIFs?
 
-Yes. Pick `svg`, `gif`, or `animated-gif` during Part 1 of the interview:
+Visualkan supports `png` and `svg` only. Animated GIF and static GIF output were removed in `v0.1.7`.
 
-- **`svg` (`vector` mode).** Routes OpenRouter to `recraft/recraft-v4.1-vector` by default and strips unsafe XML with `sanitize_svg`. For `diagram`, `structured` mindmaps, and `mockup` wireframes, your AI agent can also write deterministic SVG and save it through `visualkan_runtime.py sanitize-svg` at zero API cost.
-- **`gif` and `animated-gif` (`gif` mode).** Routes OpenRouter to `google/gemini-nano-banana-3` by default. `recraft/recraft-v4.1-vector` is excluded because it outputs SVG rather than GIF frames. For `animated-gif`, the runtime counts GIF image descriptor blocks with `count_gif_frames` and rejects single-frame static GIFs.
-- **Auto Mode note.** Built-in AI agent image tools usually output raster PNG or WebP images. If you pick `svg`, `gif`, or `animated-gif` in Auto Mode, Visualkan warns you and offers switching to API Mode or `png`.
+- **`svg` (`vector` mode).** Routes OpenRouter to `recraft/recraft-v4.1-vector` by default and strips unsafe XML/CSS/URIs with strict allowlist checks in `sanitize_svg`. For `diagram`, `structured` mindmaps, and `mockup` wireframes, your AI agent can also write deterministic SVG and save it through `visualkan_runtime.py sanitize-svg` at zero API cost.
+- **Auto Mode note.** Built-in AI agent image tools usually output raster PNG or WebP images. If you pick `svg` in Auto Mode, Visualkan warns you and offers switching to API Mode, opt-in LLM-authored SVG, or `png`.
 
 ## Can I switch between Auto Mode and API Mode?
 
@@ -73,7 +72,7 @@ Visualkan never silently auto-switches providers or billing accounts, because th
 
 - **Images.** Saved in `<workspace>/visualkan-output/` when a workspace is open, or in the output folder you approve during confirmation when no workspace is open. Files follow `<prefix>_<yyyymmdd>_<hhmmss>.<ext>`, or `<prefix>_<yyyymmdd>_<hhmmss>_fXofY.<ext>` for `--frame` series runs and single-frame retries.
 - **Companion Markdown briefs.** When you choose `image + markdown brief`, Visualkan writes one `<prefix>_<yyyymmdd>_<hhmmss>.md` file per run in the same folder, listing every frame filename on multi-frame runs. It stores run metadata (`created_at`, `style`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`) in double-quoted YAML frontmatter, and keeps outputs, your prompt, referenced file names only, the parameters table, visual spec, and final prompts in the Markdown body.
-- **Default model preferences.** Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_GIF_PROVIDER`, and `VISUALKAN_VECTOR_GIF_MODEL`) that you manage outside Visualkan. `VISUALKAN_VECTOR_GIF_*` applies to both `vector` and `gif` modes; avoid setting `VISUALKAN_VECTOR_GIF_MODEL` to `recraft/recraft-v4.1-vector` if you also generate `gif` or `animated-gif` on OpenRouter.
+- **Default model preferences.** Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_PROVIDER`, and `VISUALKAN_VECTOR_MODEL`) that you manage outside Visualkan. Legacy `VISUALKAN_VECTOR_GIF_*` variables emit a deprecation warning in `v0.1.7` and will be removed in `v0.1.8`.
 
 ## How do I update or uninstall Visualkan?
 
