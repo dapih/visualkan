@@ -2,6 +2,11 @@
 
 Use this template structure to build the prompt. Replace every bracketed instruction with specific details from your Content Analysis, and remove all unquoted brackets before generating.
 
+> Authoring notes:
+> - **Crowding cap**: Keep `<=12` primary nodes per frame and `<=15` words per node label; split dense systems into `multi-frame` progressive builds (3 to 5 frames recommended, up to 10 runtime max).
+> - **6 connector-routing rules**: (1) Use orthogonal or straight routes with clear entry/exit ports; (2) Avoid crossing arrows (reposition nodes or add a bridge hop); (3) Never run a line behind text labels; (4) Keep parallel arrows evenly spaced with distinct arrowheads; (5) Place edge labels on open whitespace beside the segment; (6) Match line style (solid, dashed, dotted) to a single consistent meaning.
+> - **SVG output mode**: When `format` is `svg`, use flat solid fills, crisp closed geometric paths, uniform strokes, and zero paper grain, smudges, gradients, or drop shadows.
+
 ```text
 Create a clear, accurate technical diagram explaining [topic]. Every box, arrow, and label must remain unambiguous and readable at every draw level.
 
@@ -35,6 +40,7 @@ CONNECTIONS:
 - Label: "[exact edge, transition, or message label]"
 - Color: [specific color]
 - [If sketch: hand-drawn marker lines with crisp two-stroke arrowheads, fully traceable from source to target. If normal: straight or orthogonal routing. If polished: precise orthogonal routing with rounded bends and uniform arrowheads.]
+- Apply the 6 connector-routing rules above (clean ports, minimal crossings, clear labels, consistent line meaning).
 
 LEGEND/KEY (optional — include only if line styles, arrowheads, or node colors carry distinct meaning):
 - [Compact legend box explaining line or color conventions.]

@@ -1,27 +1,176 @@
 {
+  "schema_version": 2,
   "providers_order": ["openai", "gemini", "openrouter"],
   "providers": {
     "openai": {
       "label": "OpenAI",
       "env": "OPENAI_API_KEY",
       "keys_at": "platform.openai.com",
-      "endpoint": "https://api.openai.com/v1/images/generations"
+      "url_template": "https://api.openai.com/v1/images/generations"
     },
     "gemini": {
       "label": "Gemini",
       "env": "GEMINI_API_KEY",
       "keys_at": "aistudio.google.com/apikey",
-      "endpoint_template": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+      "url_template": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     },
     "openrouter": {
       "label": "OpenRouter",
       "env": "OPENROUTER_API_KEY",
       "keys_at": "openrouter.ai/keys",
-      "endpoint": "https://openrouter.ai/api/v1/images",
+      "url_template": "https://openrouter.ai/api/v1/images",
       "discovery_endpoints": [
         "https://openrouter.ai/api/v1/models?output_modalities=image",
         "https://openrouter.ai/api/v1/images/models"
       ]
+    }
+  },
+  "catalog": {
+    "gpt-image-2.6-sunburst": {
+      "label": "GPT Image 2.6 Sunburst",
+      "provider": "openai",
+      "formats": ["png", "svg"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.04-0.12",
+      "strength_tag": "sharp text and structured layouts",
+      "weakness_tag": "slower at high quality",
+      "as_of": "2026-12-19"
+    },
+    "gpt-image-2.6-flare": {
+      "label": "GPT Image 2.6 Flare",
+      "provider": "openai",
+      "formats": ["png", "svg"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "low",
+      "est_usd_1k_range": "~$0.02-0.06",
+      "strength_tag": "fast drafts and quick iteration",
+      "weakness_tag": "less dense label precision",
+      "as_of": "2026-12-19"
+    },
+    "gemini-nano-banana-3": {
+      "label": "Gemini Nano Banana 3",
+      "provider": "gemini",
+      "formats": ["png", "svg"],
+      "quality_tiers": [],
+      "timeout_seconds": 300,
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.04-0.10",
+      "strength_tag": "strong reasoning and diagram fidelity",
+      "weakness_tag": "no quality tier flag",
+      "as_of": "2026-12-19"
+    },
+    "gemini-nano-banana-2.1": {
+      "label": "Gemini Nano Banana 2.1",
+      "provider": "gemini",
+      "formats": ["png"],
+      "quality_tiers": [],
+      "cost_tier": "low",
+      "est_usd_1k_range": "~$0.02-0.05",
+      "strength_tag": "fast raster generation",
+      "weakness_tag": "png only, older text rendering",
+      "as_of": "2026-12-19"
+    },
+    "bytedance-seed/seedream-5-5": {
+      "label": "Seedream 5.5",
+      "provider": "openrouter",
+      "formats": ["png"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "low",
+      "est_usd_1k_range": "~$0.03-0.05",
+      "strength_tag": "balanced editorial polish and cost",
+      "weakness_tag": "raster png only",
+      "as_of": "2026-12-19"
+    },
+    "black-forest-labs/flux-3-1-image": {
+      "label": "FLUX 3.1 Image",
+      "provider": "openrouter",
+      "formats": ["png"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.04-0.08",
+      "strength_tag": "clean lighting and visual depth",
+      "weakness_tag": "weaker on tiny table text",
+      "as_of": "2026-12-19"
+    },
+    "recraft/recraft-v4.1-flash-v2": {
+      "label": "Recraft V4.1 Flash V2",
+      "provider": "openrouter",
+      "formats": ["png"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "low",
+      "est_usd_1k_range": "~$0.02-0.04",
+      "strength_tag": "fast flat graphic design",
+      "weakness_tag": "raster only on flash variant",
+      "as_of": "2026-12-19"
+    },
+    "recraft/recraft-v4.1-vector": {
+      "label": "Recraft V4.1 Vector",
+      "provider": "openrouter",
+      "formats": ["png", "svg"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.04-0.08",
+      "strength_tag": "native clean SVG vector paths",
+      "weakness_tag": "avoid photorealistic textures",
+      "as_of": "2026-12-19"
+    },
+    "sourceful/riverflow-v2.6-pro": {
+      "label": "Riverflow V2.6 Pro",
+      "provider": "openrouter",
+      "formats": ["png"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "timeout_seconds": 300,
+      "cost_tier": "high",
+      "est_usd_1k_range": "~$0.08-0.16",
+      "strength_tag": "high-detail typography and composition",
+      "weakness_tag": "higher latency and cost",
+      "as_of": "2026-12-19"
+    },
+    "qwen/qwen-image-2.1-pro": {
+      "label": "Qwen Image 2.1 Pro",
+      "provider": "openrouter",
+      "formats": ["png"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "low",
+      "est_usd_1k_range": "~$0.02-0.05",
+      "strength_tag": "strong multilingual label rendering",
+      "weakness_tag": "raster png only",
+      "as_of": "2026-12-19"
+    },
+    "google/gemini-nano-banana-3": {
+      "label": "Nano Banana 3",
+      "provider": "openrouter",
+      "formats": ["png", "svg"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "timeout_seconds": 300,
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.05-0.12",
+      "strength_tag": "strong reasoning via OpenRouter",
+      "weakness_tag": "longer timeout, intermediary hop",
+      "as_of": "2026-12-19"
+    },
+    "openai/gpt-image-2.6-sunburst": {
+      "label": "GPT Image 2.6 Sunburst",
+      "provider": "openrouter",
+      "formats": ["png", "svg"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.05-0.14",
+      "strength_tag": "sharp text via OpenRouter",
+      "weakness_tag": "intermediary markup over direct API",
+      "as_of": "2026-12-19"
+    },
+    "microsoft/mai-image-2.7": {
+      "label": "MAI-Image-2.7",
+      "provider": "openrouter",
+      "formats": ["png"],
+      "quality_tiers": ["draft", "standard", "high"],
+      "cost_tier": "medium",
+      "est_usd_1k_range": "~$0.03-0.07",
+      "strength_tag": "clean enterprise diagram aesthetic",
+      "weakness_tag": "raster png only",
+      "as_of": "2026-12-19"
     }
   },
   "modes": {
@@ -30,29 +179,29 @@
       "openai": {
         "default": "gpt-image-2.6-sunburst",
         "models": [
-          {"id": "gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"},
-          {"id": "gpt-image-2.6-flare", "label": "GPT Image 2.6 Flare"}
+          "gpt-image-2.6-sunburst",
+          "gpt-image-2.6-flare"
         ]
       },
       "gemini": {
         "default": "gemini-nano-banana-3",
         "models": [
-          {"id": "gemini-nano-banana-3", "label": "Gemini Nano Banana 3", "timeout_seconds": 300},
-          {"id": "gemini-nano-banana-2.1", "label": "Gemini Nano Banana 2.1"}
+          "gemini-nano-banana-3",
+          "gemini-nano-banana-2.1"
         ]
       },
       "openrouter": {
         "default": "bytedance-seed/seedream-5-5",
         "models": [
-          {"id": "bytedance-seed/seedream-5-5", "label": "Seedream 5.5"},
-          {"id": "black-forest-labs/flux-3-1-image", "label": "FLUX 3.1 Image"},
-          {"id": "recraft/recraft-v4.1-flash-v2", "label": "Recraft V4.1 Flash V2"},
-          {"id": "recraft/recraft-v4.1-vector", "label": "Recraft V4.1 Vector"},
-          {"id": "sourceful/riverflow-v2.6-pro", "label": "Riverflow V2.6 Pro", "timeout_seconds": 300},
-          {"id": "qwen/qwen-image-2.1-pro", "label": "Qwen Image 2.1 Pro"},
-          {"id": "google/gemini-nano-banana-3", "label": "Nano Banana 3", "timeout_seconds": 300},
-          {"id": "openai/gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"},
-          {"id": "microsoft/mai-image-2.7", "label": "MAI-Image-2.7"}
+          "bytedance-seed/seedream-5-5",
+          "black-forest-labs/flux-3-1-image",
+          "recraft/recraft-v4.1-flash-v2",
+          "recraft/recraft-v4.1-vector",
+          "sourceful/riverflow-v2.6-pro",
+          "qwen/qwen-image-2.1-pro",
+          "google/gemini-nano-banana-3",
+          "openai/gpt-image-2.6-sunburst",
+          "microsoft/mai-image-2.7"
         ]
       }
     },
@@ -61,22 +210,22 @@
       "openai": {
         "default": "gpt-image-2.6-sunburst",
         "models": [
-          {"id": "gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"},
-          {"id": "gpt-image-2.6-flare", "label": "GPT Image 2.6 Flare"}
+          "gpt-image-2.6-sunburst",
+          "gpt-image-2.6-flare"
         ]
       },
       "gemini": {
         "default": "gemini-nano-banana-3",
         "models": [
-          {"id": "gemini-nano-banana-3", "label": "Gemini Nano Banana 3", "timeout_seconds": 300}
+          "gemini-nano-banana-3"
         ]
       },
       "openrouter": {
         "default": "recraft/recraft-v4.1-vector",
         "models": [
-          {"id": "recraft/recraft-v4.1-vector", "label": "Recraft V4.1 Vector"},
-          {"id": "google/gemini-nano-banana-3", "label": "Nano Banana 3", "timeout_seconds": 300},
-          {"id": "openai/gpt-image-2.6-sunburst", "label": "GPT Image 2.6 Sunburst"}
+          "recraft/recraft-v4.1-vector",
+          "google/gemini-nano-banana-3",
+          "openai/gpt-image-2.6-sunburst"
         ]
       }
     }

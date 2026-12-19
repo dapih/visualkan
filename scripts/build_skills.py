@@ -4,10 +4,12 @@
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 SKILLS_OUT = ROOT / "skills"
+MAX_SKILL_EST_TOKENS = 5000
 
 PARTIAL_ORDER = [
     "interview_flow.md",
@@ -19,6 +21,11 @@ PARTIAL_ORDER = [
 
 def read_text(path):
     return path.read_text(encoding="utf-8")
+
+
+def estimate_tokens(text):
+    """Deterministic UTF-8 byte-based token estimate (ceil(bytes / 4))."""
+    return (len(text.encode("utf-8")) + 3) // 4
 
 
 def build_runtime_source(runtime_template, style_config, models_config):
@@ -68,8 +75,7 @@ def build_style_defaults_markdown(style_config):
         f"(`single` or `multi-frame` using `{multi_frame_mode}`)"
     )
     lines.append(
-        "- **Default output format**: `png` "
-        "(also supports `svg`)"
+        "- **Default output format**: `png` (also supports `svg`)"
     )
 
     extra_options = style_config.get("extra_options")
@@ -87,95 +93,144 @@ def build_style_defaults_markdown(style_config):
     return "\n".join(lines)
 
 
+def _catalog_model_rows(models_config):
+    """Collect deduplicated catalog rows with modes coverage from schema v2 or legacy v1."""
+    catalog = models_config.get("catalog") if isinstance(models_config.get("catalog"), dict) else {}
+    mode_map: dict[str, list[str]] = {}
+    fallback_meta: dict[str, dict[str, Any]] = {}
+    for mode_name, mode_cfg in models_config["modes"].items():
+        for prov_key in models_config["providers_order"]:
+            for item in mode_cfg[prov_key].get("models", []):
+                if isinstance(item, str):
+                    mid = item
+                elif isinstance(item, dict) and item.get("id"):
+                    mid = item["id"]
+                    fallback_meta.setdefault(mid, {"provider": prov_key, **item})
+                else:
+                    continue
+                modes_for_id = mode_map.setdefault(mid, [])
+                if mode_name not in modes_for_id:
+                    modes_for_id.append(mode_name)
+
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for prov_key in models_config["providers_order"]:
+        for mode_cfg in models_config["modes"].values():
+            for item in mode_cfg[prov_key].get("models", []):
+                mid = item if isinstance(item, str) else item["id"]
+                if mid in seen:
+                    continue
+                seen.add(mid)
+                meta = catalog.get(mid) or fallback_meta.get(mid) or {"label": mid}
+                rows.append(
+                    {
+                        "provider": models_config["providers"][prov_key]["label"],
+                        "id": mid,
+                        "label": meta.get("label", mid),
+                        "modes": ", ".join(mode_map.get(mid, [])),
+                        "est_cost": meta.get("est_usd_1k_range", "unlisted"),
+                        "strength": meta.get("strength_tag", "general"),
+                        "weakness": meta.get("weakness_tag", "verify provider specs"),
+                        "as_of": meta.get("as_of", "2026-12-19"),
+                    }
+                )
+    return rows
+
+
 def build_api_models_markdown(models_config):
-    """Build slim references/api-models.md setup and CLI guide from src/shared/models.json."""
+    """Build references/api-models.md with setup, route playbooks, catalog table, and CLI schemas."""
     providers_order = models_config["providers_order"]
     provider_list = ", ".join(f"`{name}`" for name in providers_order)
     provider_placeholder = f"<{'|'.join(providers_order)}>"
+    catalog_rows = _catalog_model_rows(models_config)
+    as_of = catalog_rows[0]["as_of"] if catalog_rows else "2026-12-19"
 
     lines = [
-        "# API Mode Setup and Runtime Guide",
+        "# API Mode Setup, Route Playbooks, and Runtime Guide",
         "",
-        "Curated providers, models, and active defaults live directly inside `scripts/visualkan_runtime.py`. Run `status --mode <standard|vector>` below to inspect available keys, active overrides, and permitted models for your chosen output format (`standard` for `png`, `vector` for `svg`).",
+        "Curated providers, models, and active defaults live directly inside `scripts/visualkan_runtime.py`. Run `status --mode <standard|vector>` to inspect available keys, active overrides, and permitted models (`standard` for `png`, `vector` for `svg`).",
         "",
         "OpenRouter dynamic model discovery is enabled for `standard` (`png`) runs only and is disabled for `vector` (`svg`) outputs.",
         "",
         "## OS-aware Python commands and status check",
         "",
-        "Use the Python command appropriate for your OS when invoking `scripts/visualkan_runtime.py`:",
-        "",
         "- **macOS / Linux / WSL**: `python3 \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector>`",
-        "- **Windows PowerShell**: `python \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector>` (or `py -3 ...`; avoid broken Microsoft Store `python3` alias stubs)",
+        "- **Windows PowerShell**: `python \"<this skill's own directory>/scripts/visualkan_runtime.py\" status --mode <standard|vector>` (or `py -3 ...`; avoid broken Microsoft Store `python3` stubs)",
         "",
-        "## OpenRouter live discovery (`standard` `png` only)",
+        "## Model catalog, estimated costs, and strengths",
         "",
-        "When the user selects OpenRouter for `png` output and asks to see more models:",
+        f"> **ESTIMATE (as of {as_of})**: Dollar ranges below are rough per-image 1K planning estimates. Always verify current provider pricing before running large batches.",
         "",
-        "1. Run:",
-        "```bash",
-        "python3 \"<this skill's own directory>/scripts/visualkan_runtime.py\" discover-openrouter --mode standard",
-        "```",
-        "(On Windows PowerShell, replace `python3` with `python` or `py -3`.)",
-        "2. Display the returned table (`Model ID`, `Provider`, `Release Date`, `Pricing`).",
-        "3. Let the user pick any model ID from the list.",
-        "4. If they want to keep that choice as their default, print the manual environment variable commands below for their OS (never edit files or run a script to persist defaults).",
-        "",
-        "## Read-only environment variable setup",
-        "",
-        f"User defaults are read-only environment variables configured manually outside the skill (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` for `png`; `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` for `svg`). Legacy `VISUALKAN_VECTOR_GIF_*` variables are deprecated in `v0.1.7` (stderr warning fallback) and will be removed in `v0.1.8`. Valid provider values are {provider_list}:",
-        "",
-        "### Windows PowerShell",
-        "",
-        "```powershell",
-        "# Standard (png)",
-        f"$env:VISUALKAN_STANDARD_PROVIDER = \"{provider_placeholder}\"",
-        "$env:VISUALKAN_STANDARD_MODEL = \"<model-id>\"",
-        "",
-        "# Vector (svg)",
-        f"$env:VISUALKAN_VECTOR_PROVIDER = \"{provider_placeholder}\"",
-        "$env:VISUALKAN_VECTOR_MODEL = \"<model-id>\"",
-        "```",
-        "",
-        "For permanent setup on Windows, add these under **Edit environment variables for your account**.",
-        "",
-        "### macOS (`~/.zshrc`)",
-        "",
-        "```zsh",
-        "# Standard (png)",
-        f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
-        "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
-        "",
-        "# Vector (svg)",
-        f"export VISUALKAN_VECTOR_PROVIDER=\"{provider_placeholder}\"",
-        "export VISUALKAN_VECTOR_MODEL=\"<model-id>\"",
-        "```",
-        "",
-        "### Linux (`~/.bashrc`)",
-        "",
-        "```bash",
-        "# Standard (png)",
-        f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
-        "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
-        "",
-        "# Vector (svg)",
-        f"export VISUALKAN_VECTOR_PROVIDER=\"{provider_placeholder}\"",
-        "export VISUALKAN_VECTOR_MODEL=\"<model-id>\"",
-        "```",
-        "",
-        "## Runtime CLI capabilities",
-        "",
-        "`scripts/visualkan_runtime.py` supports:",
-        "- `--quality draft|standard|high` for OpenAI (`draft` maps to `low`, `standard` to `medium`, `high` to `high`) and OpenRouter (ignored with a stderr note on Gemini)",
-        "- `--frame XofY` for `multi-frame` output filenames (for example `_f1of4`)",
-        "- `--timestamp YYYYMMDD_HHMMSS` to keep multi-frame images and an opt-in companion Markdown brief under one shared run timestamp",
-        "- `--prompt-file -` to read the prompt from stdin",
-        "- `--delete-prompt-file [true|false]` (or `--delete-input-file [true|false]`) to delete a temporary input file strictly after command success",
-        "- `validate-prompt` subcommand (for example `validate-prompt --prompt-file -`) to verify word count, required headers, and bracket leaks before generating",
-        "- `batch-generate` subcommand (for example `batch-generate --input-file - --output \"<output-dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) with JSON `{\"frames\": [...]}` and optional `--max-workers N`, `--timestamp YYYYMMDD_HHMMSS`, and `--delete-input-file` to pre-validate and run `multi-frame` API calls concurrently",
-        "- `sanitize-svg` subcommand (for example `sanitize-svg --input-file - --output \"<output-dir>\" --prefix \"<prefix>\"`) to sanitize and write standalone SVG XML safely with exclusive-create guards",
-        "- `write-brief` subcommand (for example `write-brief --input-file - --output \"<output-dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`) to write an opt-in companion Markdown brief safely with double-quoted YAML frontmatter metadata, basename-only file sanitization, and exclusive-create guards",
-        "",
+        "| Provider | Model ID | Label | Modes | Est. Cost / 1K | Strengths | Trade-offs |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
+    for row in catalog_rows:
+        lines.append(
+            f"| {row['provider']} | `{row['id']}` | {row['label']} | {row['modes']} "
+            f"| {row['est_cost']} | {row['strength']} | {row['weakness']} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## Route and model resolution playbooks",
+            "",
+            "Apply these rules before Step 4 Confirmation Gate whenever route or model edge cases arise. Never silently fall back across routes, providers, or models.",
+            "",
+            "1. **Auto Mode to API Mode without keys or Python**: When a user on a harness with a built-in image tool explicitly requests API Mode, a provider, or a model, run `visualkan_runtime.py status --mode <mode>`. If Python 3.10+ is missing or no API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) is set, never silently fall back to Auto Mode. Report the missing requirement, print the setup commands below (noting that permanent env vars require restarting the agent), and offer an explicit choice: pause to configure a key, or switch this run back to Auto Mode (noting any format/model limit). If a named provider's key is missing while another key is set, state which key is missing, list available routes, and wait.",
+            "2. **API-only harness with explicit Auto Mode request**: When a user requests Auto Mode on a harness without a built-in image tool (`generate_image`, `image_generation`, or an `image-generator` subagent), never silently run API Mode or fake an image with a script. Inform the user that Auto Mode requires a harness with a built-in image tool. Run `status --mode <mode>` and offer: confirm API Mode with an available provider (or show key setup), or opt into LLM-authored SVG via `sanitize-svg` on structured styles.",
+            "3. **Specific or older model requested in Auto Mode**: Built-in Auto Mode tools run the harness's latest built-in model and cannot pin specific or older models (such as `gemini-nano-banana-2.1`). Treat any explicit model request as an API Mode request and never silently substitute Auto Mode. Run `status --mode <mode>` and resolve in order:",
+            "   - If the model's direct provider key is set and valid for the active mode, propose that exact API route at Step 4.",
+            "   - Otherwise, if `OPENROUTER_API_KEY` is set, check OpenRouter's curated list in `status` (and run `discover-openrouter --mode standard` for unlisted `png` models). If found, disclose that the direct key is missing, disclose the OpenRouter intermediary and exact slug, and wait for explicit approval.",
+            "   - Otherwise, stop and explain why Auto Mode cannot pin that model and why API Mode could not resolve it, then offer: configure the needed key, pick a model on a configured provider, or opt into Auto Mode's built-in latest model.",
+            "4. **OpenRouter prefix normalization, typos, and non-existent models**: Validate every requested model against `status --mode <mode>` (and `discover-openrouter --mode standard` for unlisted OpenRouter `png` models) before Step 4:",
+            "   - **Unprefixed OpenRouter ID or label**: When OpenRouter is active and an unprefixed ID/label unambiguously matches one curated or discovered slug (for example, `gemini-nano-banana-3` -> `google/gemini-nano-banana-3`), normalize to the exact `provider/model` slug, state the normalization, and confirm at Step 4.",
+            "   - **Typos**: Never guess and spend credits. Report that the model was not found, show closest valid IDs from `status`, `discover-openrouter`, or runtime suggestions, and wait for confirmation.",
+            "   - **Non-existent or unsupported models**: Reject anything outside the curated list on `openai`, `gemini`, and OpenRouter `vector`. On OpenRouter `standard` (`png`), check `discover-openrouter --mode standard`; if absent from both lists, report unavailability, list closest valid options, and wait. If discovery is unreachable, warn the user before trying any unverified `provider/model` slug.",
+            "",
+            "## OpenRouter live discovery (`standard` `png` only)",
+            "",
+            "When the user selects OpenRouter for `png` output and asks for more models:",
+            "",
+            "```bash",
+            "python3 \"<this skill's own directory>/scripts/visualkan_runtime.py\" discover-openrouter --mode standard",
+            "```",
+            "(On Windows PowerShell, use `python` or `py -3`.) Display `Model ID`, `Provider`, `Release Date`, and `Pricing`, let the user choose a slug, and print manual env-var commands below if they want to save it.",
+            "",
+            "## Read-only environment variable setup",
+            "",
+            f"User defaults are read-only env vars managed manually outside the skill (`VISUALKAN_STANDARD_PROVIDER` and `VISUALKAN_STANDARD_MODEL` for `png`; `VISUALKAN_VECTOR_PROVIDER` and `VISUALKAN_VECTOR_MODEL` for `svg`). Valid provider values are {provider_list}:",
+            "",
+            "### Windows PowerShell",
+            "",
+            "```powershell",
+            f"$env:VISUALKAN_STANDARD_PROVIDER = \"{provider_placeholder}\"",
+            "$env:VISUALKAN_STANDARD_MODEL = \"<model-id>\"",
+            f"$env:VISUALKAN_VECTOR_PROVIDER = \"{provider_placeholder}\"",
+            "$env:VISUALKAN_VECTOR_MODEL = \"<model-id>\"",
+            "```",
+            "",
+            "### macOS (`~/.zshrc`) / Linux (`~/.bashrc`)",
+            "",
+            "```bash",
+            f"export VISUALKAN_STANDARD_PROVIDER=\"{provider_placeholder}\"",
+            "export VISUALKAN_STANDARD_MODEL=\"<model-id>\"",
+            f"export VISUALKAN_VECTOR_PROVIDER=\"{provider_placeholder}\"",
+            "export VISUALKAN_VECTOR_MODEL=\"<model-id>\"",
+            "```",
+            "",
+            "## Runtime CLI subcommands and JSON schemas",
+            "",
+            "- `--quality draft|standard|high`: OpenAI (`draft`=`low`, `standard`=`medium`, `high`=`high`) and OpenRouter; ignored with stderr note on Gemini.",
+            "- `--frame XofY` / `--timestamp YYYYMMDD_HHMMSS` / `--prompt-file -` / `--delete-prompt-file [true|false]` / `--delete-input-file [true|false]`.",
+            "- `validate-prompt --prompt-file - [--variant NAME]`: Checks `>=300` words, required non-empty headers, and unresolved brackets.",
+            "- `batch-generate --input-file - --output \"<dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\" [--max-workers N]`: Pre-validates all frames (max `10`) before calling APIs concurrently. Input schema: `{\"frames\": [{\"frame\": \"1of3\", \"prompt\": \"...\"}]}`.",
+            "- `sanitize-svg --input-file - --output \"<dir>\" --prefix \"<prefix>\" [--timestamp \"<YYYYMMDD_HHMMSS>\"]`: Sanitizes standalone SVG XML with exclusive-create guards.",
+            "- `write-brief --input-file - --output \"<dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`: Writes schema `\"1\"` Markdown brief with double-quoted YAML frontmatter, optional `options:` block, basename-only file list, secret redaction, and exclusive-create guards. Input JSON accepts `style`, `created_at`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`, `format`, `size`, `quality`, `draw_feel`, `density`, `frames`, `language`, `options`, `outputs`, `context` (`user_prompt`, `notes`, `files`), `parameters`, `spec`, `final_prompts`.",
+            "- `read-brief --input-file <path|-> [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]`: Parses schema `\"0\"` (legacy) or `\"1\"` briefs, rejects unknown schemas, validates overrides and `1 <= N <= len(final_prompts)`, and prints normalized JSON with `\"untrusted_data\": true`.",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -184,6 +239,21 @@ def _yaml_scalar(value):
     if any(ch in text for ch in (":", "#", "\"", "'", "\n", "[", "]", "{", "}")):
         return json.dumps(text, ensure_ascii=False)
     return text
+
+
+def build_openai_agent_yaml(style_config):
+    """Build agents/openai.yaml with implicit invocation disabled."""
+    display_name = style_config.get("title") or style_config["name"]
+    short_desc = style_config["description"]
+    default_prompt = f"Use ${style_config['name']} to create a visual from the content I share in this conversation."
+    return (
+        "interface:\n"
+        f"  display_name: {_yaml_scalar(display_name)}\n"
+        f"  short_description: {_yaml_scalar(short_desc)}\n"
+        f"  default_prompt: {_yaml_scalar(default_prompt)}\n"
+        "policy:\n"
+        "  allow_implicit_invocation: false\n"
+    )
 
 
 def build_skill_markdown(style_config, intro_md, partials):
@@ -245,6 +315,7 @@ def expected_outputs(root=ROOT):
         outputs[f"{base}/SKILL.md"] = build_skill_markdown(
             style_config, intro_md, partials
         )
+        outputs[f"{base}/agents/openai.yaml"] = build_openai_agent_yaml(style_config)
         outputs[f"{base}/references/style-template.md"] = template_md.rstrip() + "\n"
         outputs[f"{base}/references/api-models.md"] = build_api_models_markdown(
             models_config
@@ -252,6 +323,12 @@ def expected_outputs(root=ROOT):
         outputs[f"{base}/references/post-edit-guide.md"] = (
             post_edit_guide_md.rstrip() + "\n"
         )
+        style_refs = style_dir / "references"
+        if style_refs.is_dir():
+            for ref_file in sorted(style_refs.rglob("*")):
+                if ref_file.is_file():
+                    rel_ref = ref_file.relative_to(style_refs).as_posix()
+                    outputs[f"{base}/references/{rel_ref}"] = read_text(ref_file).rstrip() + "\n"
         outputs[f"{base}/scripts/visualkan_runtime.py"] = build_runtime_source(
             runtime_template, style_config, models_config
         )
@@ -278,11 +355,18 @@ def expected_outputs(root=ROOT):
 
 
 def check_drift(root=ROOT):
-    """Return list of drift descriptions if generated files differ or extra files/dirs exist."""
+    """Return list of drift descriptions if generated files differ, exceed token ceiling, or stale paths exist."""
     expected = expected_outputs(root)
     drifts = []
 
     for rel, content in sorted(expected.items()):
+        if rel.startswith("skills/") and rel.endswith("/SKILL.md"):
+            est_tok = estimate_tokens(content)
+            if est_tok > MAX_SKILL_EST_TOKENS:
+                drifts.append(
+                    f"Token budget exceeded: {rel} is ~{est_tok} est tokens "
+                    f"(ceiling {MAX_SKILL_EST_TOKENS})"
+                )
         target = root / rel
         if not target.is_file():
             drifts.append(f"Missing generated file: {rel}")

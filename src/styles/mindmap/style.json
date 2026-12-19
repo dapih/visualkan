@@ -7,17 +7,16 @@
   "default_density": "moderate",
   "multi_frame_mode": "progressive-build",
   "prefix": "mindmap",
-  "default_variant": "colorful",
-  "extra_option": {
-    "name": "variant",
-    "choices": ["colorful", "structured"],
-    "default": "colorful"
-  },
   "extra_options": [
     {
       "name": "variant",
       "choices": ["colorful", "structured"],
       "default": "colorful"
+    },
+    {
+      "name": "theme",
+      "choices": ["light", "dark"],
+      "default": "light"
     }
   ],
   "variants": {

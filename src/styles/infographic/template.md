@@ -3,58 +3,54 @@
 Use this template structure to build the prompt. Replace every bracketed instruction with specific details from your Content Analysis, and remove all unquoted brackets before generating.
 
 > Authoring notes:
-> - `draw-level` changes line style lightly on infographics; keep typography crisp and legible across `sketch`, `normal`, and `polished`.
-> - Fitting `detailed` density (8 to 12 sections) onto a single `1024x1536` frame risks small text—prefer `moderate` (5 to 7 sections) or split across `multi-frame` progressive builds when content is dense.
-> - Use `NUMBERED SECTIONS:` for `numbered-steps` or `timeline` layouts, and `SECTIONS:` for non-sequential `comparison` or `summary-cards` layouts (remove the unused header before generating).
+> - **Lazy reference loading**: Read `<skill-dir>/references/layouts/<layout>.md` for the chosen layout (`numbered-steps`, `comparison`, `timeline`, `summary-cards`, `bento-grid`, `comparison-matrix`, `hierarchical-layers`, `funnel`, `circular-flow`, `dense-modules`) and `<skill-dir>/references/styles/<visual_style>.md` for the chosen style (`editorial-clean`, `craft-handmade`, `morandi-journal`, `blueprint-tech`, `bold-graphic`, `aged-academia`, `ikea-manual`, `retro-grid`). Skip the style file when `visual_style` is `custom`.
+> - **Orientation defaults**: Prefer Landscape `1536x1024` for `timeline`, `comparison`, and `comparison-matrix` (and wide `bento-grid`); Portrait `1024x1536` fits vertical stacks, `numbered-steps`, `funnel`, `hierarchical-layers`, and `dense-modules`.
+> - **Crowding cap**: Keep each section at `<=20` words. For `detailed` density (8 to 12 real sections) with longer notes, split across `multi-frame` progressive builds (3 to 5 frames recommended, up to 10 runtime max).
+> - **Headers**: Use `NUMBERED SECTIONS:` for `numbered-steps`, `timeline`, `funnel`, or `circular-flow` when ordered, and `SECTIONS:` for `comparison`, `comparison-matrix`, `summary-cards`, `bento-grid`, `hierarchical-layers`, or `dense-modules` (remove the unused header before generating).
+> - **Chart Beautify data integrity**: Copy every number, percentage, date, unit, and axis range verbatim from traced input; keep bars, slices, and funnel widths proportional to real values only (otherwise draw equal-width schematic steps); start bar axes at zero; never fabricate benchmarks, deltas, or trend lines.
+> - **SVG output mode**: When `format` is `svg`, use flat solid fills, crisp closed paths, clean geometric icons, and zero paper grain, smudges, gradients, or drop shadows.
 
 ```text
-Create a [If sketch: hand-drawn notebook infographic where every section stays ordered and legible. If normal: clean, well-organized editorial infographic suitable for an article or report. If polished: publication-grade graphic infographic with crisp geometry and clear hierarchy.]
+Create a [If sketch: hand-drawn notebook infographic where every section stays ordered and legible. If normal: clean, well-organized editorial infographic suitable for an article or report. If polished: publication-grade graphic infographic with crisp geometry and clear hierarchy.] applying the chosen `visual_style` and `theme` (`light` or `dark`).
 
-CANVAS: [Portrait or landscape] layout with a [color] background. [If sketch: visible paper grain and slightly uneven hand-ruled margins. If normal: flat, clean background. If polished: clean background with subtle editorial texture or soft gradient.]
+CANVAS: [Portrait or landscape] layout with a [theme-matched light or dark canvas color from references/styles/<visual_style>.md, or custom palette]. [If sketch: subtle paper grain and hand-ruled margins (flat solid fill in svg mode). If normal: flat, clean background. If polished: crisp editorial background with balanced outer margins.]
 
 HEADER: "[Title]" in large, bold typography at the top, with "[Subtitle]" in lighter weight below. [If sketch: hand-lettered title above a drawn banner or double underline. If normal: bold sans-serif title over a clean colored band. If polished: tight typographic lockup with balanced spacing and geometric header block.]
 
-COLOR PALETTE: Use a cohesive palette of named colors with hex codes where helpful (such as slate blue #4A6FA5, warm taupe #B8A898, olive green #6B7F3B, charcoal #3D3D3D, and cream #F5F0E8). [If sketch: limit to 3 or 4 pen colors. If normal: use consistent color grouping across related sections. If polished: use refined tonal contrast and deliberate accent highlights.]
+COLOR PALETTE: Use the cohesive palette from the selected `visual_style` (or custom user palette), adapted cleanly for `light` or `dark` theme contrast with exact named colors and hex codes. [If sketch: limit to 3 or 4 pen colors. If normal: consistent color grouping across sections. If polished: refined tonal contrast and deliberate accent highlights.]
 
-LAYOUT: [Choose one layout archetype — `numbered-steps`, `comparison`, `timeline`, or `summary-cards` — and describe the grid or flow structure:]
-- [If numbered-steps: vertical or two-column grid with sequential numbered badges flowing top-to-bottom or in a serpentine path.]
-- [If comparison: side-by-side columns or split matrix with aligned row criteria and a clear central divider.]
-- [If timeline: vertical or horizontal chronological spine with dated milestone nodes alternating or stacked cleanly.]
-- [If summary-cards: modular card grid grouped by theme with distinct accent headers and equal whitespace gutters.]
+LAYOUT: Apply the selected layout archetype (`numbered-steps`, `comparison`, `timeline`, `summary-cards`, `bento-grid`, `comparison-matrix`, `hierarchical-layers`, `funnel`, `circular-flow`, or `dense-modules`) matching the exact spatial zones and reading path in `references/layouts/<layout>.md`.
 
 NUMBERED SECTIONS:
-[Use for `numbered-steps` or `timeline`; remove if using `SECTIONS:` below. For each numbered section, specify:]
-- Number badge or date marker: [If sketch: hand-drawn circle with number/date inside. If normal: filled circle with number/date set inside. If polished: sharp geometric badge.]
+[Use for ordered layouts; remove if using `SECTIONS:` below. For each numbered section, specify:]
+- Number badge, stage label, or date marker
 - "[Section Title]" in bold [font style] and [color] at [explicit spatial position]
-- [Specific icon or visual illustration description]
-- Content formatted as: [concise bullet points / milestone note / stat callout]
-- Container: [If sketch: hand-drawn box with slightly uneven corners. If normal: clean rounded rectangle. If polished: card container with subtle drop shadow or colored accent bar.]
+- [Specific concrete icon or visual illustration]
+- Concise copy (`<=20` words): [exact traced text]
+- Container: [If sketch: hand-drawn box. If normal: clean rounded card. If polished: crisp card with subtle accent bar.]
 
 SECTIONS:
-[Use for `comparison` or `summary-cards`; remove if using `NUMBERED SECTIONS:` above. For each comparison column or summary card, specify:]
-- "[Section / Card / Column Title]" in bold [font style] and [color] at [explicit spatial position]
-- [Specific icon or visual illustration description]
-- Content formatted as: [aligned comparison rows / concise summary bullets / category highlights]
-- Container: [If sketch: hand-drawn card or column divider. If normal: clean rounded card or column panel. If polished: sharp card container with colored accent bar and balanced padding.]
+[Use for non-sequential/matrix/bento/layered layouts; remove if using `NUMBERED SECTIONS:` above. For each section, card, layer, row, or column, specify:]
+- "[Section / Card / Column / Layer Title]" in bold [font style] and [color] at [explicit spatial position]
+- [Specific concrete icon or visual illustration]
+- Concise copy (`<=20` words per block, `<=8` words per matrix cell): [exact traced text]
+- Container: [If sketch: hand-drawn panel or column divider. If normal: clean card or table band. If polished: sharp geometric container with aligned gutters.]
 
 ICONS AND ILLUSTRATIONS (optional — omit if text hierarchy alone is clearer):
-- Style: [If sketch: pen-drawn line illustrations with visible strokes. If normal: clean flat-design icons. If polished: crisp duotone or isometric flat icons, never hand-drawn.]
-- [Describe every section's icon specifically and note consistent sizing.]
+- Style matching `visual_style` (flat vector paths in `svg` mode), sized consistently across peer sections.
 
 FLOW AND CONNECTIONS:
-- [Describe numbered progression, timeline spine, comparison alignment cues, or directional arrows linking sections.]
-- Connector style: [If sketch: hand-drawn arrows with slight wobble and handwritten labels. If normal: straight arrows or clean dividers. If polished: thin precision lines, dotted connectors, or sharp directional arrows.]
+- [Directional progression, timeline spine, matrix hairlines, funnel drop flow, or clockwise circular arcs matching the layout.]
+- Connector style: [If sketch: neat hand-drawn arrows. If normal: straight arrows or clean dividers. If polished: thin precision lines or crisp arrowheads.]
 
-DATA CALLOUTS (optional — include only when traced metrics or highlight stats exist; omit if none):
-- [Any traced figures or highlight boxes, formatted cleanly: If sketch: large hand-written figure inside a drawn circle. If normal: clean metric box. If polished: editorial callout card.]
+DATA CALLOUTS (optional — include only when traced metrics exist; omit if none):
+- [Exact traced numbers, units, and labels; obey Chart Beautify rules above — zero invented stats, zero-baseline bar axes, proportional geometry only for real values.]
 
-FOOTER (optional — include only when source attribution or a closing takeaway is traced; omit if none):
+FOOTER (optional — include only when source attribution or closing takeaway is traced; omit if none):
 - [Short source attribution or takeaway bar at the bottom.]
 
 TYPOGRAPHY:
-- Headers: [If sketch: bold hand-lettering. If normal: bold sans-serif. If polished: bold geometric sans-serif with tight tracking.]
-- Body: [If sketch: neat, legible hand-printing. If normal: clean sans-serif. If polished: crisp sans-serif with generous line spacing.]
-- Keep every label sharp and readable at all draw levels.
+- Voice matching `visual_style` across header and body levels, crisp and horizontal at all draw levels and sizes.
 
-OVERALL FEEL: Clear, authoritative, and visually balanced with intentional whitespace. [If sketch: like an organized visual notebook spread. If normal: like a strong figure in an internal report. If polished: like a museum or editorial poster.]
+OVERALL FEEL: Clear, authoritative, and visually balanced with generous whitespace, honoring the selected `visual_style`, `layout`, and `theme`.
 ```

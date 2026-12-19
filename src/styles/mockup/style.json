@@ -7,21 +7,22 @@
   "device_sizes": {
     "mobile": "1024x1536",
     "tablet": "1024x1536",
+    "tablet-landscape": "1536x1024",
     "desktop": "1536x1024"
   },
   "default_density": "moderate",
   "multi_frame_mode": "user-flow",
   "prefix": "mockup",
-  "extra_option": {
-    "name": "device",
-    "choices": ["mobile", "desktop", "tablet"],
-    "default": "mobile"
-  },
   "extra_options": [
     {
       "name": "device",
-      "choices": ["mobile", "desktop", "tablet"],
+      "choices": ["mobile", "tablet", "tablet-landscape", "desktop"],
       "default": "mobile"
+    },
+    {
+      "name": "platform",
+      "choices": ["auto", "ios", "android", "web", "desktop"],
+      "default": "auto"
     },
     {
       "name": "fidelity",
@@ -35,7 +36,7 @@
     }
   ],
   "required_headers": [
-    "BACKGROUND",
+    "CANVAS|BACKGROUND",
     "DEVICE FRAME",
     "SCREEN CONTENTS",
     "SPACING AND LAYOUT",

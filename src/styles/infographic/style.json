@@ -10,8 +10,39 @@
   "extra_options": [
     {
       "name": "layout",
-      "choices": ["numbered-steps", "comparison", "timeline", "summary-cards"],
+      "choices": [
+        "numbered-steps",
+        "comparison",
+        "timeline",
+        "summary-cards",
+        "bento-grid",
+        "comparison-matrix",
+        "hierarchical-layers",
+        "funnel",
+        "circular-flow",
+        "dense-modules"
+      ],
       "default": "numbered-steps"
+    },
+    {
+      "name": "visual_style",
+      "choices": [
+        "editorial-clean",
+        "craft-handmade",
+        "morandi-journal",
+        "blueprint-tech",
+        "bold-graphic",
+        "aged-academia",
+        "ikea-manual",
+        "retro-grid",
+        "custom"
+      ],
+      "default": "editorial-clean"
+    },
+    {
+      "name": "theme",
+      "choices": ["light", "dark"],
+      "default": "light"
     }
   ],
   "required_headers": [
