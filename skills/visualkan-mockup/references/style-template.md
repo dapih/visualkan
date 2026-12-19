@@ -1,19 +1,22 @@
 ### Mockup style template
 
-Use this template structure to build the prompt for the selected device (`mobile`, `desktop`, or `tablet`), fidelity (`wireframe` or `hi-fi`), and theme (`light` or `dark`). Replace every bracketed instruction with specific details from your Content Analysis, and remove all unquoted brackets before generating. Keep literal quoted wireframe placeholder labels such as `"[Image]"` or `"[Photo]"` intact when needed.
+Use this template structure to build the prompt for the selected device (`mobile`, `tablet`, `tablet-landscape`, or `desktop`), platform (`auto`, `ios`, `android`, `web`, or `desktop`), fidelity (`wireframe` or `hi-fi`), and theme (`light` or `dark`). Replace every bracketed instruction with specific details from your Content Analysis, and remove all unquoted brackets before generating. Keep literal quoted wireframe placeholder labels such as `"[Image]"` or `"[Photo]"` intact when needed.
 
-> Authoring note (`user-flow` multi-frame): When generating a `multi-frame` user flow, render 3 to 5 connected screens across frames that share the same device frame, fidelity, color palette, theme, and navigation state (highlighting the active tab or next step per screen).
+> Authoring notes:
+> - **`user-flow` multi-frame**: Render 3 to 5 connected screens (up to 10 runtime max) sharing device frame, platform chrome, fidelity, palette, theme, and active navigation state across frames.
+> - **Negative constraints**: No lorem ipsum or garbled filler words; no clipped navigation bars, overlapping buttons, or broken status icons; no distorted device aspect ratios; keep text horizontal and legible.
+> - **SVG output mode**: When `format` is `svg`, use flat solid fills, clean closed UI rectangles/vectors, and zero paper grain, smudges, or drop shadows.
 
 ```text
 Create a [If wireframe + sketch: hand-drawn wireframe. If wireframe + normal: clean mid-fidelity wireframe. If wireframe + polished: crisp high-precision Figma-style wireframe. If hi-fi: high-fidelity UI mockup with realistic visual polish] of [content description].
 
-BACKGROUND: [If theme = light: clean pure white (#FFFFFF) (with subtle dot-grid paper texture if sketch, faint alignment grid if normal, or pure white if polished). If theme = dark: deep neutral canvas (#0F172A or #111827) framing the device cleanly without harsh glare.]
+CANVAS: [If theme = light: clean pure white (#FFFFFF) (with subtle dot-grid paper texture if sketch, faint alignment grid if normal, or pure white if polished). If theme = dark: deep neutral canvas (#0F172A or #111827) framing the device cleanly without harsh glare.]
 
 DEVICE FRAME:
-[Select the chosen device and platform hint:]
-- Mobile: A modern [iOS (Dynamic Island / rounded corners / bottom home indicator) or Android (punch-hole camera / status bar / gesture bar)] smartphone outline centered on the canvas.
-- Desktop: A clean [web browser window (traffic-light or window controls, tab strip, URL bar "https://app.example.com") or native desktop app window frame] centered on the canvas.
-- Tablet: A modern tablet frame in [portrait or landscape orientation as requested] centered on the canvas with thin bezels and subtle home/gesture indicator.
+[Select the chosen device and platform chrome:]
+- Mobile (`1024x1536`): Modern smartphone outline centered on canvas. For `platform = ios` (or `auto`): Dynamic Island, rounded corners, bottom home indicator. For `platform = android`: punch-hole camera, Material status icons, gesture bar.
+- Tablet (`1024x1536` portrait) / Tablet-landscape (`1536x1024` landscape): Modern tablet bezel centered on canvas with platform-matched status bar and gesture bar (or clean split-pane layout on `tablet-landscape`).
+- Desktop (`1536x1024`): Clean browser window for `platform = web` (tab strip, URL bar `"https://app.example.com"`, window controls) or native OS window chrome for `platform = desktop` (menu/title bar matching macOS or Windows feel).
 [If sketch: drawn with dark gray marker lines and slightly uneven corners. If normal: clean medium-gray lines with subtle drop shadow. If polished: crisp border (#999999 on light, #334155 on dark) with refined shadow.]
 
 All UI components sit INSIDE the device frame.

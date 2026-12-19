@@ -2,12 +2,14 @@
 
 Use this template structure to build the prompt. Replace every bracketed instruction with specific details from your Content Analysis, and remove all unquoted brackets before generating.
 
-> Authoring note (`slide-deck` multi-frame): When generating a `multi-frame` deck, each frame should focus on one clear narrative beat while keeping title placement, color palette, theme (`dark`/`light`), and typography consistent across all slides.
+> Authoring notes:
+> - **`slide-deck` multi-frame**: Each frame focuses on one clear narrative beat (3 to 5 frames recommended, up to 10 runtime max) sharing title placement, color palette, theme (`dark`/`light`), and typography across all slides.
+> - **SVG output mode**: When `format` is `svg`, use flat solid fills, clean closed vector shapes, and zero paper grain, vignetting gradients, or drop shadows.
 
 ```text
 Create a visually striking keynote presentation slide explaining [topic]. The composition should be bold, focused, and immediately scannable.
 
-CANVAS: Widescreen format applying the chosen theme (`dark`, `light`, or `auto` matched to the topic's tone):
+CANVAS: Landscape slide (`3:2` default at `1536x1024`; use `16:9` widescreen only when explicitly requested) applying the chosen theme (`dark`, `light`, or `auto` matched to the topic's tone):
 - [If dark: deep charcoal, midnight navy, or obsidian background (#0F172A / #111827) with high-contrast light text and luminous accents.]
 - [If light: crisp off-white, alabaster, or warm paper background (#F8FAFC / #FFFFFF) with deep ink text and clean saturated accents.]
 - [If auto: pick dark for bold keynotes/technical launches or light for executive/editorial clarity, and name exact colors.]

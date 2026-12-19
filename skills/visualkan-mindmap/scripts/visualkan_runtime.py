@@ -30,8 +30,8 @@ from pathlib import Path
 from typing import Any
 
 # BEGIN_BAKED_CONFIG
-STYLE_CONFIG = {'name': 'visualkan-mindmap', 'style_key': 'mindmap', 'title': 'Visualkan Mindmap', 'description': 'Turn hierarchical topics, concepts, and taxonomies into colorful organic or structured XMind-style mind maps via an interactive interview.', 'default_size': '1536x1024', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'mindmap', 'default_variant': 'colorful', 'extra_option': {'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}, 'extra_options': [{'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}], 'variants': {'colorful': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'TYPOGRAPHY', 'OVERALL FEEL']}, 'structured': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'LAYOUT RULES', 'TYPOGRAPHY', 'OVERALL FEEL']}}}
-MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3', 'timeout_seconds': 300}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': [{'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro', 'timeout_seconds': 300}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3', 'timeout_seconds': 300}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}]}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3', 'timeout_seconds': 300}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3', 'timeout_seconds': 300}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
+STYLE_CONFIG = {'name': 'visualkan-mindmap', 'style_key': 'mindmap', 'title': 'Visualkan Mindmap', 'description': 'Turn hierarchical topics, concepts, and taxonomies into colorful organic or structured XMind-style mind maps via an interactive interview.', 'default_size': '1536x1024', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'mindmap', 'extra_options': [{'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}, {'name': 'theme', 'choices': ['light', 'dark'], 'default': 'light'}], 'variants': {'colorful': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'TYPOGRAPHY', 'OVERALL FEEL']}, 'structured': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'LAYOUT RULES', 'TYPOGRAPHY', 'OVERALL FEEL']}}}
+MODELS_CONFIG = {'schema_version': 2, 'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'url_template': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'url_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'url_template': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'catalog': {'gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.12', 'strength_tag': 'sharp text and structured layouts', 'weakness_tag': 'slower at high quality', 'as_of': '2026-12-19'}, 'gpt-image-2.6-flare': {'label': 'GPT Image 2.6 Flare', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.06', 'strength_tag': 'fast drafts and quick iteration', 'weakness_tag': 'less dense label precision', 'as_of': '2026-12-19'}, 'gemini-nano-banana-3': {'label': 'Gemini Nano Banana 3', 'provider': 'gemini', 'formats': ['png', 'svg'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.10', 'strength_tag': 'strong reasoning and diagram fidelity', 'weakness_tag': 'no quality tier flag', 'as_of': '2026-12-19'}, 'gemini-nano-banana-2.1': {'label': 'Gemini Nano Banana 2.1', 'provider': 'gemini', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'fast raster generation', 'weakness_tag': 'png only, older text rendering', 'as_of': '2026-12-19'}, 'bytedance-seed/seedream-5-5': {'label': 'Seedream 5.5', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.03-0.05', 'strength_tag': 'balanced editorial polish and cost', 'weakness_tag': 'raster png only', 'as_of': '2026-12-19'}, 'black-forest-labs/flux-3-1-image': {'label': 'FLUX 3.1 Image', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.08', 'strength_tag': 'clean lighting and visual depth', 'weakness_tag': 'weaker on tiny table text', 'as_of': '2026-12-19'}, 'recraft/recraft-v4.1-flash-v2': {'label': 'Recraft V4.1 Flash V2', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.04', 'strength_tag': 'fast flat graphic design', 'weakness_tag': 'raster only on flash variant', 'as_of': '2026-12-19'}, 'recraft/recraft-v4.1-vector': {'label': 'Recraft V4.1 Vector', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.08', 'strength_tag': 'native clean SVG vector paths', 'weakness_tag': 'avoid photorealistic textures', 'as_of': '2026-12-19'}, 'sourceful/riverflow-v2.6-pro': {'label': 'Riverflow V2.6 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'timeout_seconds': 300, 'cost_tier': 'high', 'est_usd_1k_range': '~$0.08-0.16', 'strength_tag': 'high-detail typography and composition', 'weakness_tag': 'higher latency and cost', 'as_of': '2026-12-19'}, 'qwen/qwen-image-2.1-pro': {'label': 'Qwen Image 2.1 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'strong multilingual label rendering', 'weakness_tag': 'raster png only', 'as_of': '2026-12-19'}, 'google/gemini-nano-banana-3': {'label': 'Nano Banana 3', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'timeout_seconds': 300, 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.05-0.12', 'strength_tag': 'strong reasoning via OpenRouter', 'weakness_tag': 'longer timeout, intermediary hop', 'as_of': '2026-12-19'}, 'openai/gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.05-0.14', 'strength_tag': 'sharp text via OpenRouter', 'weakness_tag': 'intermediary markup over direct API', 'as_of': '2026-12-19'}, 'microsoft/mai-image-2.7': {'label': 'MAI-Image-2.7', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.03-0.07', 'strength_tag': 'clean enterprise diagram aesthetic', 'weakness_tag': 'raster png only', 'as_of': '2026-12-19'}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': ['bytedance-seed/seedream-5-5', 'black-forest-labs/flux-3-1-image', 'recraft/recraft-v4.1-flash-v2', 'recraft/recraft-v4.1-vector', 'sourceful/riverflow-v2.6-pro', 'qwen/qwen-image-2.1-pro', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst', 'microsoft/mai-image-2.7']}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3']}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': ['recraft/recraft-v4.1-vector', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst']}}}}
 # END_BAKED_CONFIG
 
 PROMPT_MIN_WORDS = 300
@@ -51,7 +51,6 @@ MAX_BATCH_WORKERS = 5
 DEFAULT_BATCH_WORKERS = 5
 
 OUTPUT_FORMATS = ("png", "svg")
-AUTO_MODE_PLATFORMS = ("Antigravity", "Gemini CLI", "Codex / ChatGPT Desktop")
 VALID_MODES = ("standard", "vector")
 MODE_ENV_VARS = {
     "standard": {
@@ -62,10 +61,6 @@ MODE_ENV_VARS = {
         "provider": "VISUALKAN_VECTOR_PROVIDER",
         "model": "VISUALKAN_VECTOR_MODEL",
     },
-}
-LEGACY_VECTOR_ENV_VARS = {
-    "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
-    "model": "VISUALKAN_VECTOR_GIF_MODEL",
 }
 STANDARD_ASPECTS = (
     ("3:2", 3 / 2),
@@ -93,9 +88,31 @@ SECRET_TOKEN_RE = re.compile(
     r"(?i)\bBearer\s+\S+|sk-[A-Za-z0-9._-]{8,}|AIza[A-Za-z0-9_-]{10,}"
 )
 TEMPLATE_BRACKET_RE = re.compile(
-    r"\[(?:If\s+(?:sketch|normal|polished)\b|For each\b|Describe\b|Select\b"
+    r"\[(?:If\s+(?:sketch|normal|polished|wireframe|hi-fi|dark|light|auto|numbered-steps|comparison|timeline|summary-cards)\b"
+    r"|For each\b|Describe\b|Select\b|Insert\b|TODO\b|Your\b|Placeholder\b|Fill\b|Add\b|Replace\b|TBD\b"
     r"|chosen orientation\b|Title\b|Subtitle\b|color\b|explicit\b|exact\b)[^\]]*\]",
     re.IGNORECASE,
+)
+ALL_CAPS_HEADER_RE = re.compile(r"^[A-Z][A-Z0-9 /&-]{1,40}(?:\s*\([^)\n]*\))?\s*:")
+BRIEF_SCHEMA_VERSION = "1"
+SUPPORTED_BRIEF_SCHEMAS = ("0", "1")
+BRIEF_TOP_LEVEL_KEYS = (
+    "format",
+    "size",
+    "quality",
+    "draw_feel",
+    "density",
+    "frames",
+    "language",
+)
+BRIEF_OPTION_KEYS = (
+    "variant",
+    "device",
+    "platform",
+    "fidelity",
+    "theme",
+    "layout",
+    "visual_style",
 )
 
 BLOCKED_SVG_TAGS = {
@@ -170,23 +187,10 @@ def _env_str(env, key):
 
 
 def _get_mode_env(mode, kind, env, warn=True):
-    """Read mode env var, falling back to deprecated VISUALKAN_VECTOR_GIF_* for vector in v0.1.7."""
+    """Read mode env var value and its variable name."""
+    del warn
     primary_name = MODE_ENV_VARS[mode][kind]
-    primary_val = _env_str(env, primary_name)
-    if primary_val:
-        return primary_val, primary_name
-    if mode == "vector":
-        legacy_name = LEGACY_VECTOR_ENV_VARS[kind]
-        legacy_val = _env_str(env, legacy_name)
-        if legacy_val:
-            if warn:
-                print(
-                    f"Warning: {legacy_name} is deprecated; use {primary_name} instead. "
-                    "Legacy fallback will be removed in v0.1.8.",
-                    file=sys.stderr,
-                )
-            return legacy_val, legacy_name
-    return "", primary_name
+    return _env_str(env, primary_name), primary_name
 
 
 def _redact_secrets(text, secrets=()):
@@ -215,16 +219,49 @@ def get_models_config():
         raise UserError(f"Could not load model registry {models_path.name}: {err}") from None
 
 
+def _provider_url(cfg, provider, model=None):
+    """Resolve provider endpoint URL from schema v2 url_template or legacy endpoint fields."""
+    prov_cfg = cfg["providers"][provider]
+    template = (
+        prov_cfg.get("url_template")
+        or prov_cfg.get("endpoint_template")
+        or prov_cfg.get("endpoint")
+    )
+    if not isinstance(template, str) or not template:
+        raise UserError(f'Provider "{provider}" has no configured endpoint URL.')
+    if "{model}" in template:
+        safe_model = validate_model_slug(model)
+        return template.format(model=safe_model)
+    return template
+
+
+def _mode_models(cfg, mode, provider):
+    """Return normalized model entry dicts for mode/provider across v2 catalog and legacy v1 schemas."""
+    catalog = cfg.get("catalog") if isinstance(cfg.get("catalog"), dict) else {}
+    raw_models = cfg["modes"][mode][provider].get("models", [])
+    entries: list[dict[str, Any]] = []
+    for item in raw_models:
+        if isinstance(item, str):
+            meta = catalog.get(item)
+            if isinstance(meta, dict):
+                entry = {"id": item, **meta}
+            else:
+                entry = {"id": item, "label": item}
+            entries.append(entry)
+        elif isinstance(item, dict) and item.get("id"):
+            model_id = item["id"]
+            meta = catalog.get(model_id)
+            if isinstance(meta, dict):
+                entry = {**meta, **item}
+            else:
+                entry = dict(item)
+            entries.append(entry)
+    return entries
+
+
 def normalize_mode(mode, warn=True):
-    """Normalize legacy mode aliases and validate against VALID_MODES."""
-    if mode == "vector-gif":
-        if warn:
-            print(
-                'Warning: --mode vector-gif is deprecated; use --mode vector instead. '
-                "Legacy alias will be removed in v0.1.8.",
-                file=sys.stderr,
-            )
-        return "vector"
+    """Validate mode against VALID_MODES."""
+    del warn
     if mode not in VALID_MODES:
         choices = ", ".join(VALID_MODES)
         raise UserError(f'Unknown mode "{mode}". Choose one of: {choices}.')
@@ -256,7 +293,7 @@ def suggest_models(mode, provider, requested, models_config=None, limit=3):
     mode = normalize_mode(mode)
     if provider not in cfg["providers"]:
         return []
-    entries = cfg["modes"][mode][provider]["models"]
+    entries = _mode_models(cfg, mode, provider)
     needle = requested.strip().lower()
 
     exact = []
@@ -299,8 +336,8 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
 
     validate_model_slug(model)
     mode_cfg = cfg["modes"][mode]
-    mode_entry = mode_cfg[provider]
-    curated_ids = {item["id"] for item in mode_entry["models"]}
+    mode_entries = _mode_models(cfg, mode, provider)
+    curated_ids = {item["id"] for item in mode_entries}
 
     if provider in ("openai", "gemini"):
         if model not in curated_ids:
@@ -315,7 +352,7 @@ def validate_model_for_mode(mode, provider, model, models_config=None):
 
     if not mode_cfg.get("allow_openrouter_discovery", False):
         if model not in curated_ids:
-            allowed = ", ".join(item["id"] for item in mode_entry["models"])
+            allowed = ", ".join(item["id"] for item in mode_entries)
             suggestions = suggest_models(mode, provider, model, cfg)
             hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
             raise UserError(
@@ -373,11 +410,10 @@ def resolve_provider(requested, mode, env, models_config=None):
         f"  {providers[name]['env'].ljust(20)} # from {providers[name]['keys_at']}"
         for name in order
     )
-    auto_list = ", ".join(AUTO_MODE_PLATFORMS)
     raise UserError(
         "No API image generation key found. Set one of:\n"
         f"{key_lines}\n"
-        f"In {auto_list}, Auto Mode uses the agent harness's own image tool with no key required."
+        "On agent harnesses with a built-in image generation tool, Auto Mode works with no API key required."
     )
 
 
@@ -467,6 +503,11 @@ def required_headers_for_style(style_config, variant=None):
     variants = style_config.get("variants")
     if variants:
         chosen = variant or style_config.get("default_variant")
+        if chosen is None:
+            for opt in style_config.get("extra_options") or []:
+                if isinstance(opt, dict) and opt.get("name") == "variant":
+                    chosen = opt.get("default")
+                    break
         if chosen not in variants:
             allowed = ", ".join(variants)
             raise UserError(f'Unknown variant "{chosen}". Choose one of: {allowed}.')
@@ -477,23 +518,49 @@ def required_headers_for_style(style_config, variant=None):
 
 
 def prompt_gaps(prompt, style_config, variant=None):
-    """Check prompt word count, required style headers, and unresolved template brackets."""
+    """Check prompt word count, required headers, empty sections, and unresolved template brackets."""
     gaps = []
     words = len(prompt.split())
     if words < PROMPT_MIN_WORDS:
         gaps.append(f"only {words} words, and a prompt needs at least {PROMPT_MIN_WORDS}")
     required = required_headers_for_style(style_config, variant=variant)
     missing = []
+    empty = []
+    lines = prompt.splitlines()
     for header in required:
         alts = [re.escape(part.strip()) for part in header.split("|") if part.strip()]
         if not alts:
             continue
-        pattern = rf"(?m)^(?:{'|'.join(alts)})(?:\s*\([^)\n]*\))?\s*:"
-        if not re.search(pattern, prompt):
+        pattern = re.compile(rf"^(?:{'|'.join(alts)})(?:\s*\([^)\n]*\))?\s*:(.*)$")
+        match_idx = None
+        rest = ""
+        for idx, line in enumerate(lines):
+            m = pattern.match(line)
+            if m:
+                match_idx = idx
+                rest = m.group(1).strip()
+                break
+        if match_idx is None:
             missing.append(header)
+            continue
+        has_content = bool(rest)
+        if not has_content:
+            for nxt in lines[match_idx + 1 :]:
+                stripped_line = nxt.strip()
+                if not stripped_line:
+                    continue
+                if ALL_CAPS_HEADER_RE.match(nxt):
+                    break
+                has_content = True
+                break
+        if not has_content:
+            empty.append(header)
     if missing:
         plural = "s" if len(missing) > 1 else ""
         gaps.append(f"missing section{plural}: {', '.join(missing)}")
+    if empty:
+        plural = "s" if len(empty) > 1 else ""
+        gaps.append(f"empty section{plural}: {', '.join(empty)}")
     stripped = re.sub(r'"[^"\n]*"', "", prompt)
     unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
     if unresolved:
@@ -887,7 +954,7 @@ def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getadd
 def _model_timeout_seconds(cfg, mode, provider, model):
     """Look up optional per-model timeout_seconds from models.json."""
     try:
-        entries = cfg["modes"][mode][provider]["models"]
+        entries = _mode_models(cfg, mode, provider)
     except (KeyError, TypeError):
         return GENERATE_TIMEOUT_SECONDS
     for item in entries:
@@ -911,7 +978,7 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         api_key = _env_str(env, cfg["providers"]["openai"]["env"])
         if not api_key:
             raise UserError("OPENAI_API_KEY is not set.")
-        endpoint = cfg["providers"]["openai"]["endpoint"]
+        endpoint = _provider_url(cfg, "openai")
         return post_json(
             endpoint,
             {
@@ -934,8 +1001,7 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
                 f"Note: Gemini does not support --quality; ignoring --quality {quality}.",
                 file=sys.stderr,
             )
-        safe_model = validate_model_slug(model)
-        endpoint = cfg["providers"]["gemini"]["endpoint_template"].format(model=safe_model)
+        endpoint = _provider_url(cfg, "gemini", model=model)
         format_note = (
             " Output valid standalone SVG XML (<svg ...>...</svg>)."
             if output_format == "svg"
@@ -969,7 +1035,7 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         api_key = _env_str(env, cfg["providers"]["openrouter"]["env"])
         if not api_key:
             raise UserError("OPENROUTER_API_KEY is not set.")
-        endpoint = cfg["providers"]["openrouter"]["endpoint"]
+        endpoint = _provider_url(cfg, "openrouter")
         return post_json(
             endpoint,
             {
@@ -1352,12 +1418,13 @@ def build_status_report(mode, env, style_config=None, models_config=None):
         lines.append(f"  {name.ljust(12)} {p['label'].ljust(12)} {state}{default_tag}")
 
         mode_entry = cfg["modes"][mode][name]
+        mode_models = _mode_models(cfg, mode, name)
         use_override = bool(env_model) and name == selected_provider
         active_model = env_model if use_override else mode_entry["default"]
-        for item in mode_entry["models"]:
+        for item in mode_models:
             marker = "*" if item["id"] == active_model else " "
             lines.append(f"    {marker} {item['id']} ({item['label']})")
-        if use_override and env_model not in {m["id"] for m in mode_entry["models"]}:
+        if use_override and env_model not in {m["id"] for m in mode_models}:
             lines.append(f"    * {env_model} (from {model_env_name})")
 
     discovery_state = (
@@ -1565,50 +1632,78 @@ def _yaml_double_quoted(value):
     return json.dumps(_clean_yaml_scalar(value), ensure_ascii=False)
 
 
+def _extract_brief_field(payload, parameters, key):
+    """Read a structured brief metadata field from payload or parameters dict."""
+    val = payload.get(key)
+    if val is None or val == "":
+        val = parameters.get(key)
+    if val is None or val == "":
+        return None
+    return _clean_yaml_scalar(_redact_secrets(val))
+
+
 def format_brief_markdown(payload, style_config=None):
-    """Render a structured companion Markdown brief from a validated JSON payload."""
+    """Render a structured companion Markdown brief (schema 1) from a validated JSON payload."""
     if not isinstance(payload, dict):
         raise UserError("Brief payload must be a JSON object.")
 
     style = (
-        _clean_yaml_scalar(payload.get("style") or (style_config or {}).get("name") or "visualkan")
+        _clean_yaml_scalar(_redact_secrets(payload.get("style") or (style_config or {}).get("name") or "visualkan"))
         or "visualkan"
     )
     created_at = (
         _clean_yaml_scalar(
-            payload.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            _redact_secrets(
+                payload.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            )
         )
         or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     )
-    agent_harness = _clean_yaml_scalar(payload.get("agent_harness") or "unknown") or "unknown"
-    llm_model = _clean_yaml_scalar(payload.get("llm_model") or "unknown") or "unknown"
-    route = _clean_yaml_scalar(payload.get("route") or "unknown") or "unknown"
-    provider = _clean_yaml_scalar(payload.get("provider") or "none") or "none"
-    image_model = _clean_yaml_scalar(payload.get("image_model") or "unknown") or "unknown"
+    agent_harness = _clean_yaml_scalar(_redact_secrets(payload.get("agent_harness") or "unknown")) or "unknown"
+    llm_model = _clean_yaml_scalar(_redact_secrets(payload.get("llm_model") or "unknown")) or "unknown"
+    route = _clean_yaml_scalar(_redact_secrets(payload.get("route") or "unknown")) or "unknown"
+    provider = _clean_yaml_scalar(_redact_secrets(payload.get("provider") or "none")) or "none"
+    image_model = _clean_yaml_scalar(_redact_secrets(payload.get("image_model") or "unknown")) or "unknown"
 
     outputs = _sanitize_basename_list(payload.get("outputs"))
     raw_context = payload.get("context")
     context: dict[str, Any] = raw_context if isinstance(raw_context, dict) else {}
-    user_prompt = str(context.get("user_prompt") or payload.get("user_prompt") or "").strip()
-    context_notes = str(context.get("notes") or "").strip()
+    user_prompt = _redact_secrets(str(context.get("user_prompt") or payload.get("user_prompt") or "").strip())
+    context_notes = _redact_secrets(str(context.get("notes") or "").strip())
     context_files = _sanitize_basename_list(
         context.get("files") if "files" in context else payload.get("context_files")
     )
-    parameters = payload.get("parameters") if isinstance(payload.get("parameters"), dict) else {}
-    spec = str(payload.get("spec") or "").strip()
+    parameters: dict[str, Any] = (
+        payload["parameters"] if isinstance(payload.get("parameters"), dict) else {}
+    )
+    spec = _redact_secrets(str(payload.get("spec") or "").strip())
 
     raw_prompts = payload.get("final_prompts")
-    final_prompts = []
+    final_prompts: list[str] = []
     if isinstance(raw_prompts, list):
-        final_prompts = [str(p).strip() for p in raw_prompts if isinstance(p, str) and p.strip()]
+        final_prompts = [
+            _redact_secrets(str(p).strip())
+            for p in raw_prompts
+            if isinstance(p, str) and p.strip()
+        ]
     elif isinstance(payload.get("final_prompt"), str) and payload["final_prompt"].strip():
-        final_prompts = [payload["final_prompt"].strip()]
+        final_prompts = [_redact_secrets(payload["final_prompt"].strip())]
 
     if not (user_prompt or spec or final_prompts):
         raise UserError("Brief payload must include user_prompt, spec, or final_prompts.")
 
+    raw_options = payload.get("options") if isinstance(payload.get("options"), dict) else {}
+    options: dict[str, str] = {}
+    for opt_key in BRIEF_OPTION_KEYS:
+        val = raw_options.get(opt_key)
+        if val is None or val == "":
+            val = _extract_brief_field(payload, parameters, opt_key)
+        if val is not None and val != "":
+            options[opt_key] = _clean_yaml_scalar(_redact_secrets(val))
+
     lines = [
         "---",
+        f"brief_schema: {_yaml_double_quoted(BRIEF_SCHEMA_VERSION)}",
         f"created_at: {_yaml_double_quoted(created_at)}",
         f"style: {_yaml_double_quoted(style)}",
         f"agent_harness: {_yaml_double_quoted(agent_harness)}",
@@ -1616,13 +1711,25 @@ def format_brief_markdown(payload, style_config=None):
         f"route: {_yaml_double_quoted(route)}",
         f"provider: {_yaml_double_quoted(provider)}",
         f"image_model: {_yaml_double_quoted(image_model)}",
-        "---",
-        "",
-        "# Visualkan run brief",
-        "",
-        "## Outputs",
-        "",
     ]
+    for top_key in BRIEF_TOP_LEVEL_KEYS:
+        top_val = _extract_brief_field(payload, parameters, top_key)
+        if top_val:
+            lines.append(f"{top_key}: {_yaml_double_quoted(top_val)}")
+    if options:
+        lines.append("options:")
+        for opt_key, opt_val in options.items():
+            lines.append(f"  {opt_key}: {_yaml_double_quoted(opt_val)}")
+    lines.extend(
+        [
+            "---",
+            "",
+            "# Visualkan run brief",
+            "",
+            "## Outputs",
+            "",
+        ]
+    )
     if outputs:
         for name in outputs:
             lines.append(f"- {_escape_inline_code(name)}")
@@ -1646,7 +1753,7 @@ def format_brief_markdown(payload, style_config=None):
     if parameters:
         lines.extend(["| Parameter | Value |", "| --- | --- |"])
         for key, val in parameters.items():
-            lines.append(f"| {_escape_inline_code(key)} | {_escape_inline_code(val)} |")
+            lines.append(f"| {_escape_inline_code(key)} | {_escape_inline_code(_redact_secrets(val))} |")
     else:
         lines.append("None recorded.")
 
@@ -1669,6 +1776,190 @@ def format_brief_markdown(payload, style_config=None):
         lines.extend([final_fence, ""])
 
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _parse_yaml_scalar(raw):
+    """Parse a double-quoted JSON scalar, single-quoted string, or bare scalar."""
+    text = raw.strip()
+    if not text:
+        return ""
+    if text.startswith('"') and text.endswith('"'):
+        try:
+            decoded = json.loads(text)
+            return decoded if isinstance(decoded, str) else str(decoded)
+        except json.JSONDecodeError:
+            return text[1:-1]
+    if text.startswith("'") and text.endswith("'"):
+        return text[1:-1].replace("''", "'")
+    return text
+
+
+def _extract_fenced_block(section_text):
+    """Extract the first fenced code block body from Markdown text, supporting variable backtick lengths."""
+    lines = section_text.splitlines()
+    i = 0
+    while i < len(lines):
+        m = re.match(r"^(`{3,})[^\n]*$", lines[i].strip())
+        if m:
+            fence = m.group(1)
+            body_lines: list[str] = []
+            i += 1
+            while i < len(lines):
+                if lines[i].strip() == fence:
+                    return "\n".join(body_lines).strip()
+                body_lines.append(lines[i])
+                i += 1
+            return "\n".join(body_lines).strip()
+        i += 1
+    return ""
+
+
+def _split_markdown_sections(body, level=2):
+    """Split Markdown body by heading level (## or ###), ignoring headings inside fences."""
+    marker = "#" * level + " "
+    sections: dict[str, list[str]] = {}
+    current_name: str | None = None
+    in_fence = False
+    fence_str = ""
+    for line in body.splitlines():
+        stripped = line.strip()
+        if not in_fence:
+            fm = re.match(r"^(`{3,})[^\n]*$", stripped)
+            if fm:
+                in_fence = True
+                fence_str = fm.group(1)
+        elif stripped == fence_str:
+            in_fence = False
+            fence_str = ""
+        if not in_fence and line.startswith(marker) and not line.startswith("#" * (level + 1)):
+            current_name = line[len(marker) :].strip()
+            sections[current_name] = []
+            continue
+        if current_name is not None:
+            sections[current_name].append(line)
+    return {k: "\n".join(v).strip() for k, v in sections.items()}
+
+
+def _strip_inline_code_cell(cell):
+    text = cell.strip()
+    m = re.fullmatch(r"(`+)(.*)\1", text)
+    if m:
+        return m.group(2).strip()
+    return text
+
+
+def _parse_bullet_code_items(text):
+    items: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("- "):
+            continue
+        val = _strip_inline_code_cell(stripped[2:].strip())
+        if val and val.lower() not in ("none", "none recorded"):
+            items.append(val)
+    return items
+
+
+def parse_brief_markdown(text):
+    """Parse a Visualkan companion Markdown brief (legacy schema 0 or schema 1)."""
+    if not isinstance(text, str) or not text.strip():
+        raise UserError("Brief content is empty.")
+    normalized = text.replace("\r\n", "\n").lstrip("\ufeff")
+    if not normalized.startswith("---\n"):
+        raise UserError("Brief is missing opening YAML frontmatter delimiter ('---').")
+
+    end_idx = normalized.find("\n---\n", 4)
+    if end_idx == -1:
+        if normalized.endswith("\n---"):
+            end_idx = len(normalized) - 4
+            body = ""
+        else:
+            raise UserError("Brief is missing closing YAML frontmatter delimiter ('---').")
+    else:
+        body = normalized[end_idx + 5 :]
+
+    fm_text = normalized[4:end_idx]
+    frontmatter: dict[str, Any] = {}
+    in_options = False
+    for line in fm_text.splitlines():
+        if not line.strip():
+            continue
+        if in_options and line.startswith("  ") and ":" in line:
+            opt_key, opt_val = line.strip().split(":", 1)
+            frontmatter.setdefault("options", {})[opt_key.strip()] = _parse_yaml_scalar(opt_val)
+            continue
+        in_options = False
+        if ":" not in line:
+            continue
+        key, raw_val = line.split(":", 1)
+        clean_key = key.strip()
+        if clean_key == "options" and not raw_val.strip():
+            frontmatter["options"] = {}
+            in_options = True
+            continue
+        frontmatter[clean_key] = _parse_yaml_scalar(raw_val)
+
+    raw_schema = frontmatter.get("brief_schema")
+    brief_schema = str(raw_schema).strip() if raw_schema is not None and str(raw_schema).strip() else "0"
+    if brief_schema not in SUPPORTED_BRIEF_SCHEMAS:
+        raise UserError(
+            f'Unsupported brief_schema "{brief_schema}". Supported schemas: {", ".join(SUPPORTED_BRIEF_SCHEMAS)}.'
+        )
+
+    sections = _split_markdown_sections(body, level=2)
+    outputs = _parse_bullet_code_items(sections.get("Outputs", ""))
+
+    context_subs = _split_markdown_sections(sections.get("Context input", ""), level=3)
+    user_prompt = _extract_fenced_block(context_subs.get("User prompt", ""))
+    if user_prompt == "(none)":
+        user_prompt = ""
+    context_notes = context_subs.get("Context notes", "").strip()
+    referenced_files = _parse_bullet_code_items(
+        context_subs.get("Referenced files (names only)", "")
+    )
+
+    parameters: dict[str, str] = {}
+    for line in sections.get("Parameters", "").splitlines():
+        stripped = line.strip()
+        if not (stripped.startswith("|") and stripped.endswith("|")):
+            continue
+        cols = [c.strip() for c in stripped[1:-1].split("|")]
+        if len(cols) != 2:
+            continue
+        if cols[0].lower() == "parameter" and cols[1].lower() == "value":
+            continue
+        if set(cols[0].replace("-", "").strip()) == set() and set(cols[1].replace("-", "").strip()) == set():
+            continue
+        parameters[_strip_inline_code_cell(cols[0])] = _strip_inline_code_cell(cols[1])
+
+    spec = sections.get("Visual specification", "").strip()
+    if spec == "None recorded.":
+        spec = ""
+
+    final_prompts: list[str] = []
+    if "Final image prompts" in sections:
+        frame_subs = _split_markdown_sections(sections["Final image prompts"], level=3)
+        for frame_body in frame_subs.values():
+            extracted = _extract_fenced_block(frame_body)
+            if extracted and extracted != "(none)":
+                final_prompts.append(extracted)
+    elif "Final image prompt" in sections:
+        extracted = _extract_fenced_block(sections["Final image prompt"])
+        if extracted and extracted != "(none)":
+            final_prompts.append(extracted)
+
+    return {
+        "untrusted_data": True,
+        "brief_schema": brief_schema,
+        "frontmatter": frontmatter,
+        "outputs": outputs,
+        "user_prompt": user_prompt,
+        "context_notes": context_notes,
+        "referenced_files": referenced_files,
+        "parameters": parameters,
+        "spec": spec,
+        "final_prompts": final_prompts,
+    }
 
 
 def _delete_temp_file_on_success(should_delete, path_obj):
@@ -1738,6 +2029,66 @@ def cmd_write_brief(flags, stdin=None):
     _write_exclusive_bytes(out_path, markdown_text.encode("utf-8"))
     print(out_path.resolve().as_posix())
     _delete_temp_file_on_success(delete_input_file, input_path)
+
+
+def cmd_read_brief(flags, stdin=None):
+    """Parse a companion Markdown brief and apply optional rerun/override flags."""
+    _validate_allowed_flags(
+        flags, {"input-file", "style", "model", "size", "format", "language", "regenerate"}
+    )
+    input_file = _require_str_flag(flags, "input-file")
+    raw_text = _read_prompt_input(input_file, stdin=stdin)
+    parsed = parse_brief_markdown(raw_text)
+
+    overrides: dict[str, Any] = {}
+    for key in ("style", "model", "language"):
+        val = _optional_str_flag(flags, key)
+        if val is not None:
+            overrides[key] = val
+
+    raw_size = _optional_str_flag(flags, "size")
+    if raw_size is not None:
+        overrides["size"] = resolve_size(raw_size, STYLE_CONFIG or {})
+
+    raw_format = _optional_str_flag(flags, "format")
+    if raw_format is not None:
+        format_to_mode(raw_format)
+        overrides["format"] = raw_format
+
+    raw_regen = _optional_str_flag(flags, "regenerate")
+    regen_frame = None
+    if raw_regen is not None:
+        if not raw_regen.isascii() or not raw_regen.isdigit():
+            raise UserError(f'--regenerate must be a positive integer frame number, got "{raw_regen}".')
+        regen_frame = int(raw_regen)
+        total_frames = len(parsed["final_prompts"])
+        if regen_frame < 1 or regen_frame > total_frames:
+            raise UserError(
+                f"--regenerate {regen_frame} is out of range; brief contains {total_frames} prompt(s)."
+            )
+        overrides["regenerate"] = regen_frame
+
+    fm = parsed["frontmatter"]
+    params = parsed["parameters"]
+    settings: dict[str, Any] = {
+        "style": overrides.get("style") or fm.get("style") or params.get("style"),
+        "model": overrides.get("model") or fm.get("image_model") or params.get("image_model"),
+        "size": overrides.get("size") or fm.get("size") or params.get("size"),
+        "format": overrides.get("format") or fm.get("format") or params.get("format"),
+        "language": overrides.get("language") or fm.get("language") or params.get("language"),
+        "quality": fm.get("quality") or params.get("quality"),
+        "draw_feel": fm.get("draw_feel") or params.get("draw_feel"),
+        "density": fm.get("density") or params.get("density"),
+        "frames": fm.get("frames") or params.get("frames"),
+        "options": fm.get("options") if isinstance(fm.get("options"), dict) else {},
+    }
+    parsed["overrides"] = overrides
+    parsed["settings"] = settings
+    if regen_frame is not None:
+        parsed["regenerate_frame"] = regen_frame
+        parsed["selected_prompt"] = parsed["final_prompts"][regen_frame - 1]
+
+    print(json.dumps(parsed, indent=2, ensure_ascii=False))
 
 
 def _fetch_and_prepare_image(
@@ -2060,6 +2411,7 @@ RUNTIME_USAGE = """visualkan runtime
   python <this file> validate-prompt --prompt-file PATH|- [--variant NAME]
   python <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
+  python <this file> read-brief --input-file PATH|- [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]
   python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [options]
   python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
 """
@@ -2081,6 +2433,8 @@ def main(argv):
         cmd_sanitize_svg(flags)
     elif command == "write-brief":
         cmd_write_brief(flags)
+    elif command == "read-brief":
+        cmd_read_brief(flags)
     elif command == "generate":
         cmd_generate(flags)
     elif command == "batch-generate":

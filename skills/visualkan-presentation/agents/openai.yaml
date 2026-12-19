@@ -1,0 +1,6 @@
+interface:
+  display_name: Visualkan Presentation
+  short_description: Turn topics, summaries, and architectures into high-impact keynote presentation slides via an interactive interview.
+  default_prompt: Use $visualkan-presentation to create a visual from the content I share in this conversation.
+policy:
+  allow_implicit_invocation: false

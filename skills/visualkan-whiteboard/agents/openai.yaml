@@ -1,0 +1,6 @@
+interface:
+  display_name: Visualkan Whiteboard
+  short_description: Turn topics, notes, Mermaid diagrams, and code summaries into hand-drawn whiteboard visual explanations via an interactive interview.
+  default_prompt: Use $visualkan-whiteboard to create a visual from the content I share in this conversation.
+policy:
+  allow_implicit_invocation: false

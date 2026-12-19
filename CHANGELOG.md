@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.8 | 2026-12-19 | `models.json` schema v2 with catalog metadata, legacy `VISUALKAN_VECTOR_GIF_*`/`vector-gif` removal, orthogonal infographic expansion (10 layouts x 8 styles + `custom`), `mockup` `tablet-landscape` + `platform`, `whiteboard`/`mindmap` dark themes, brief schema `"1"` + `read-brief` CLI, `>=30%` SKILL.md token cut, `agents/openai.yaml`, and 24 behavioral evals |
 | 0.1.7 | 2026-12-19 | Security/reliability hardening (P0-01 to P0-09), removal of GIF/animated-GIF output, env-var rename to VISUALKAN_VECTOR_*, DNS-pinned SSRF checks, bounded retries, CI pinning, and 80+ tests |
 | 0.1.6 | 2026-12-16 | YAML frontmatter metadata in companion Markdown briefs and on-demand surgical post-edit guide |
 | 0.1.5 | 2026-12-14 | 1-3 turn wizard interview, OpenRouter default switched to bytedance-seed/seedream-5-5, and transparent route/model resolution with Did-you-mean hints |
@@ -10,6 +11,16 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.8
+
+Workflow polish, `models.json` schema v2, curated orthogonal `visualkan-infographic` expansion, `read-brief` rerun CLI, `>=30%` `SKILL.md` token reduction, and expanded evals.
+
+- **Schema v2 model registry and legacy cleanup**: Upgraded `src/shared/models.json` to `"schema_version": 2` with normalized `url_template` fields and a deduplicated `"catalog"` carrying formats, quality tiers, cost estimates (`as_of: 2026-12-19`), strengths, and trade-offs. Removed deprecated `VISUALKAN_VECTOR_GIF_*` env-var fallbacks and `--mode vector-gif` alias. Replaced hardcoded Auto Mode platform lists with capability-based tool detection.
+- **Curated orthogonal `visualkan-infographic` expansion**: Expanded `visualkan-infographic` to 10 non-overlapping layouts (`numbered-steps`, `comparison`, `timeline`, `summary-cards`, `bento-grid`, `comparison-matrix`, `hierarchical-layers`, `funnel`, `circular-flow`, `dense-modules`) paired with 8 lazy-loaded visual styles (`editorial-clean`, `craft-handmade`, `morandi-journal`, `blueprint-tech`, `bold-graphic`, `aged-academia`, `ikea-manual`, `retro-grid`, plus `custom`) and `light`/`dark` themes under `references/layouts/` and `references/styles/`. Added Chart Beautify data-integrity rules and landscape defaults for `timeline`, `comparison`, and `comparison-matrix`.
+- **Style and template upgrades**: Added `tablet-landscape` (`1536x1024`), `platform` (`auto`, `ios`, `android`, `web`, `desktop`), `CANVAS|BACKGROUND`, and negative constraints to `visualkan-mockup`; added `theme` (`light`/`dark`) to `visualkan-whiteboard` and `visualkan-mindmap` (removing duplicate `default_variant`/`extra_option` keys); added 6 connector-routing rules and crowding caps to `visualkan-diagram`; clarified `3:2`/`16:9` canvas guidance in `visualkan-presentation`; added `When NOT to use:` disambiguation to all 6 `intro.md` files and `SVG output mode` sections to all 6 templates.
+- **Brief schema `"1"`, `read-brief`, and prompt validation**: Upgraded `format_brief_markdown` to `brief_schema: "1"` with structured frontmatter, `options:` mapping, and secret redaction. Added stdlib `parse_brief_markdown` (supporting legacy schema `"0"` and `"1"`) and the `read-brief` CLI subcommand (`--style`, `--model`, `--size`, `--format`, `--language`, `--regenerate N`, `"untrusted_data": true`). Expanded `TEMPLATE_BRACKET_RE` and added empty-required-section detection in `prompt_gaps()`.
+- **Token diet, `api-models.md`, `openai.yaml`, and CI ceiling**: Slimmed shared partials to cut every generated `SKILL.md` by `>=30%` (`<=4,338` est. tokens vs `6,198` baseline) while preserving inline endpoints, OpenRouter intermediary disclosure, and `allowed-tools: Bash, Read, Write`. Moved the 4 detailed route playbooks, auto-generated `ESTIMATE` model cost/strengths table, and `read-brief`/`batch-generate`/`write-brief` schemas into `references/api-models.md`. Emitted `agents/openai.yaml` (`allow_implicit_invocation: false`) per skill, enforced a `5,000` est-token ceiling in `build_skills.py --check`, expanded `evals/evals.json` to 24 cases, and expanded pytest coverage.
 
 ### v0.1.7
 

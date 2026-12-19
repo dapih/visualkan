@@ -1,0 +1,6 @@
+interface:
+  display_name: Visualkan Infographic
+  short_description: Turn text-heavy content, processes, and comparisons into structured editorial infographics via an interactive interview.
+  default_prompt: Use $visualkan-infographic to create a visual from the content I share in this conversation.
+policy:
+  allow_implicit_invocation: false
