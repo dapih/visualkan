@@ -9,24 +9,28 @@ installed skill runs with zero external files or third-party packages.
 import base64
 import binascii
 import difflib
+import http.client
 import ipaddress
 import json
 import os
 import re
 import socket
+import ssl
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 # BEGIN_BAKED_CONFIG
 STYLE_CONFIG = {'name': 'visualkan-mindmap', 'style_key': 'mindmap', 'title': 'Visualkan Mindmap', 'description': 'Turn hierarchical topics, concepts, and taxonomies into colorful organic or structured XMind-style mind maps via an interactive interview.', 'default_size': '1536x1024', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'mindmap', 'default_variant': 'colorful', 'extra_option': {'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}, 'extra_options': [{'name': 'variant', 'choices': ['colorful', 'structured'], 'default': 'colorful'}], 'variants': {'colorful': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'TYPOGRAPHY', 'OVERALL FEEL']}, 'structured': {'required_headers': ['CANVAS', 'CENTER NODE', 'MAIN BRANCHES', 'SUB-BRANCHES', 'COLORS', 'LAYOUT RULES', 'TYPOGRAPHY', 'OVERALL FEEL']}}}
-MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': [{'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro'}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}]}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}, 'gif': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3'}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'google/gemini-nano-banana-3', 'models': [{'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3'}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
+MODELS_CONFIG = {'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'endpoint': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'endpoint_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'endpoint': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3', 'timeout_seconds': 300}, {'id': 'gemini-nano-banana-2.1', 'label': 'Gemini Nano Banana 2.1'}]}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': [{'id': 'bytedance-seed/seedream-5-5', 'label': 'Seedream 5.5'}, {'id': 'black-forest-labs/flux-3-1-image', 'label': 'FLUX 3.1 Image'}, {'id': 'recraft/recraft-v4.1-flash-v2', 'label': 'Recraft V4.1 Flash V2'}, {'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'sourceful/riverflow-v2.6-pro', 'label': 'Riverflow V2.6 Pro', 'timeout_seconds': 300}, {'id': 'qwen/qwen-image-2.1-pro', 'label': 'Qwen Image 2.1 Pro'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3', 'timeout_seconds': 300}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'microsoft/mai-image-2.7', 'label': 'MAI-Image-2.7'}]}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': [{'id': 'gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}, {'id': 'gpt-image-2.6-flare', 'label': 'GPT Image 2.6 Flare'}]}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': [{'id': 'gemini-nano-banana-3', 'label': 'Gemini Nano Banana 3', 'timeout_seconds': 300}]}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': [{'id': 'recraft/recraft-v4.1-vector', 'label': 'Recraft V4.1 Vector'}, {'id': 'google/gemini-nano-banana-3', 'label': 'Nano Banana 3', 'timeout_seconds': 300}, {'id': 'openai/gpt-image-2.6-sunburst', 'label': 'GPT Image 2.6 Sunburst'}]}}}}
 # END_BAKED_CONFIG
 
 PROMPT_MIN_WORDS = 300
@@ -34,6 +38,8 @@ DEFAULT_OUTPUT_DIR = "visualkan-output"
 TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
 GENERATE_TIMEOUT_SECONDS = 120
 DISCOVERY_TIMEOUT_SECONDS = 15
+MAX_HTTP_RETRIES = 2
+MAX_RETRY_AFTER_SECONDS = 30.0
 MAX_JSON_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 50 * 1024 * 1024
 MAX_IMAGE_REDIRECTS = 3
@@ -43,22 +49,22 @@ MAX_BATCH_FRAMES = 10
 MAX_BATCH_WORKERS = 5
 DEFAULT_BATCH_WORKERS = 5
 
-OUTPUT_FORMATS = ("png", "svg", "gif", "animated-gif")
+OUTPUT_FORMATS = ("png", "svg")
 AUTO_MODE_PLATFORMS = ("Antigravity", "Gemini CLI", "Codex / ChatGPT Desktop")
-VALID_MODES = ("standard", "vector", "gif")
+VALID_MODES = ("standard", "vector")
 MODE_ENV_VARS = {
     "standard": {
         "provider": "VISUALKAN_STANDARD_PROVIDER",
         "model": "VISUALKAN_STANDARD_MODEL",
     },
     "vector": {
-        "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
-        "model": "VISUALKAN_VECTOR_GIF_MODEL",
+        "provider": "VISUALKAN_VECTOR_PROVIDER",
+        "model": "VISUALKAN_VECTOR_MODEL",
     },
-    "gif": {
-        "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
-        "model": "VISUALKAN_VECTOR_GIF_MODEL",
-    },
+}
+LEGACY_VECTOR_ENV_VARS = {
+    "provider": "VISUALKAN_VECTOR_GIF_PROVIDER",
+    "model": "VISUALKAN_VECTOR_GIF_MODEL",
 }
 STANDARD_ASPECTS = (
     ("3:2", 3 / 2),
@@ -69,18 +75,22 @@ STANDARD_ASPECTS = (
     ("3:4", 3 / 4),
 )
 QUALITY_MAP_OPENAI = {
-    "draft": "medium",
+    "draft": "low",
     "standard": "medium",
     "high": "high",
 }
 
 MODEL_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+)?$")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-FRAME_RE = re.compile(r"\d+of\d+")
+FRAME_RE = re.compile(r"([1-9]\d*)of([1-9]\d*)")
 TIMESTAMP_RE = re.compile(r"^\d{8}_\d{6}$")
 PRICING_NUM_RE = re.compile(r"^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$")
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CTRL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+UNICODE_LINE_SEP_RE = re.compile(r"[\u0085\u2028\u2029]")
+SECRET_TOKEN_RE = re.compile(
+    r"(?i)\bBearer\s+\S+|sk-[A-Za-z0-9._-]{8,}|AIza[A-Za-z0-9_-]{10,}"
+)
 TEMPLATE_BRACKET_RE = re.compile(
     r"\[(?:If\s+(?:sketch|normal|polished)\b|For each\b|Describe\b|Select\b"
     r"|chosen orientation\b|Title\b|Subtitle\b|color\b|explicit\b|exact\b)[^\]]*\]",
@@ -99,14 +109,37 @@ BLOCKED_SVG_TAGS = {
     "set",
     "animatetransform",
     "animatemotion",
+    "feimage",
+    "video",
+    "audio",
+    "canvas",
+    "handler",
+    "listener",
 }
-UNSAFE_URI_PREFIXES = (
-    "javascript:",
-    "vbscript:",
-    "data:text/html",
-    "data:image/svg+xml",
+URI_ATTRS = {"href", "src", "action", "formaction", "poster", "data"}
+PRESENTATION_URL_ATTRS = {
+    "fill",
+    "stroke",
+    "clip-path",
+    "mask",
+    "filter",
+    "marker-start",
+    "marker-mid",
+    "marker-end",
+    "cursor",
+    "shape-inside",
+    "shape-subtract",
+}
+SAFE_FRAGMENT_RE = re.compile(r"^#[A-Za-z0-9._:-]+$")
+SAFE_DATA_IMAGE_RE = re.compile(
+    r"^data:image/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$",
+    re.IGNORECASE,
 )
-EXTERNAL_URI_PREFIXES = ("http://", "https://", "//")
+SVG_LOCAL_URL_RE = re.compile(r"""^url\(\s*['"]?#[A-Za-z0-9._:-]+['"]?\s*\)$""", re.IGNORECASE)
+UNSAFE_CSS_RE = re.compile(
+    r"url\s*\(|expression\s*\(|@import|javascript:|vbscript:|behavior:|-moz-binding",
+    re.IGNORECASE,
+)
 
 MEDIA_TYPE_EXTENSIONS = {
     "image/png": "png",
@@ -127,21 +160,74 @@ class UserError(Exception):
     """Error whose message is written directly for the end user."""
 
 
+def _env_str(env, key):
+    """Return a stripped environment variable value, treating whitespace-only values as unset."""
+    if not env:
+        return ""
+    val = env.get(key)
+    return val.strip() if isinstance(val, str) else ""
+
+
+def _get_mode_env(mode, kind, env, warn=True):
+    """Read mode env var, falling back to deprecated VISUALKAN_VECTOR_GIF_* for vector in v0.1.7."""
+    primary_name = MODE_ENV_VARS[mode][kind]
+    primary_val = _env_str(env, primary_name)
+    if primary_val:
+        return primary_val, primary_name
+    if mode == "vector":
+        legacy_name = LEGACY_VECTOR_ENV_VARS[kind]
+        legacy_val = _env_str(env, legacy_name)
+        if legacy_val:
+            if warn:
+                print(
+                    f"Warning: {legacy_name} is deprecated; use {primary_name} instead. "
+                    "Legacy fallback will be removed in v0.1.8.",
+                    file=sys.stderr,
+                )
+            return legacy_val, legacy_name
+    return "", primary_name
+
+
+def _redact_secrets(text, secrets=()):
+    """Scrub active secret values and common API token patterns from error messages."""
+    redacted = str(text)
+    for secret in secrets:
+        if isinstance(secret, str):
+            raw = secret.strip()
+            if raw.lower().startswith("bearer "):
+                token = raw.split(None, 1)[1].strip()
+                if len(token) >= 6:
+                    redacted = redacted.replace(token, "[REDACTED]")
+            if len(raw) >= 6:
+                redacted = redacted.replace(raw, "[REDACTED]")
+    return SECRET_TOKEN_RE.sub("[REDACTED]", redacted)
+
+
 def get_models_config():
     """Return baked MODELS_CONFIG or load src/shared/models.json in dev mode."""
     if MODELS_CONFIG is not None:
         return MODELS_CONFIG
     models_path = Path(__file__).with_name("models.json")
-    return json.loads(models_path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(models_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise UserError(f"Could not load model registry {models_path.name}: {err}") from None
 
 
-def normalize_mode(mode):
+def normalize_mode(mode, warn=True):
     """Normalize legacy mode aliases and validate against VALID_MODES."""
-    normalized = "vector" if mode == "vector-gif" else mode
-    if normalized not in VALID_MODES:
+    if mode == "vector-gif":
+        if warn:
+            print(
+                'Warning: --mode vector-gif is deprecated; use --mode vector instead. '
+                "Legacy alias will be removed in v0.1.8.",
+                file=sys.stderr,
+            )
+        return "vector"
+    if mode not in VALID_MODES:
         choices = ", ".join(VALID_MODES)
         raise UserError(f'Unknown mode "{mode}". Choose one of: {choices}.')
-    return normalized
+    return mode
 
 
 def format_to_mode(output_format):
@@ -151,9 +237,7 @@ def format_to_mode(output_format):
         raise UserError(f'Unknown output format "{output_format}". Choose one of: {choices}.')
     if output_format == "png":
         return "standard"
-    if output_format == "svg":
-        return "vector"
-    return "gif"
+    return "vector"
 
 
 def validate_model_slug(model):
@@ -254,27 +338,26 @@ def resolve_provider(requested, mode, env, models_config=None):
     mode = normalize_mode(mode)
     order = cfg["providers_order"]
     providers = cfg["providers"]
-    provider_env_name = MODE_ENV_VARS[mode]["provider"]
 
     if requested:
         if requested not in providers:
             raise UserError(f'Unknown provider "{requested}". Choose {", ".join(order)}.')
         env_name = providers[requested]["env"]
-        if not env.get(env_name):
+        if not _env_str(env, env_name):
             raise UserError(
                 f"--provider {requested} requires {env_name}, which is not set. "
                 f"Create a key at {providers[requested]['keys_at']}."
             )
         return requested
 
-    env_provider = (env.get(provider_env_name) or "").strip()
+    env_provider, provider_env_name = _get_mode_env(mode, "provider", env)
     if env_provider:
         if env_provider not in providers:
             raise UserError(
                 f'{provider_env_name}="{env_provider}" is invalid. Choose {", ".join(order)}.'
             )
         key_name = providers[env_provider]["env"]
-        if not env.get(key_name):
+        if not _env_str(env, key_name):
             raise UserError(
                 f"{provider_env_name} selects {env_provider}, but {key_name} is not set. "
                 f"Create a key at {providers[env_provider]['keys_at']}."
@@ -282,7 +365,7 @@ def resolve_provider(requested, mode, env, models_config=None):
         return env_provider
 
     for name in order:
-        if env.get(providers[name]["env"]):
+        if _env_str(env, providers[name]["env"]):
             return name
 
     key_lines = "\n".join(
@@ -304,14 +387,14 @@ def resolve_model(mode, provider, requested=None, env=None, models_config=None):
     if requested:
         return validate_model_for_mode(mode, provider, requested, cfg)
 
-    env_vars = MODE_ENV_VARS[mode]
-    env_model = ((env or {}).get(env_vars["model"]) or "").strip()
+    env_model, model_env_name = _get_mode_env(mode, "model", env or {})
     if env_model:
+        provider_env_name = MODE_ENV_VARS[mode]["provider"]
         try:
             return validate_model_for_mode(mode, provider, env_model, cfg)
         except UserError as err:
             raise UserError(
-                f"{err} (from {env_vars['model']}; ensure {env_vars['provider']} matches)"
+                f"{err} (from {model_env_name}; ensure {provider_env_name} matches)"
             ) from None
 
     return cfg["modes"][mode][provider]["default"]
@@ -352,7 +435,7 @@ def resolve_size(size, style_config, device=None):
         if not isinstance(size, str):
             raise UserError(f'--size must look like 1536x1024, got "{size}".')
         parts = size.split("x")
-        if len(parts) != 2 or not all(p.isdigit() for p in parts):
+        if len(parts) != 2 or not all(p.isascii() and p.isdigit() for p in parts):
             raise UserError(f'--size must look like 1536x1024, got "{size}".')
         w, h = int(parts[0]), int(parts[1])
         if not (MIN_DIMENSION <= w <= MAX_DIMENSION and MIN_DIMENSION <= h <= MAX_DIMENSION):
@@ -431,8 +514,8 @@ def sanitize_prefix(prefix):
     return prefix
 
 
-def validate_output_dir(raw_output, skill_root=None):
-    """Validate and create an output directory without allowing traversal or symlinks."""
+def validate_output_dir(raw_output, skill_root=None, create=False):
+    """Validate an output directory without allowing traversal, symlinks, or .git writes."""
     if not isinstance(raw_output, str) or not raw_output.strip() or "\x00" in raw_output:
         raise UserError(f'Invalid output directory "{raw_output}".')
 
@@ -445,11 +528,14 @@ def validate_output_dir(raw_output, skill_root=None):
     for path_check in [candidate, *candidate.parents]:
         if path_check.as_posix() in ("/", "/var", "/tmp"):
             continue
-        if path_check.exists() and path_check.is_symlink():
+        if path_check.is_symlink():
             raise UserError(f'Refusing symlinked output path "{path_check}".')
 
+    if any(part.lower() == ".git" for part in candidate.parts):
+        raise UserError(f'Refusing to write inside a .git directory: "{candidate}".')
+
     resolved = candidate.resolve()
-    if ".git" in resolved.parts:
+    if any(part.lower() == ".git" for part in resolved.parts):
         raise UserError(f'Refusing to write inside a .git directory: "{resolved}".')
 
     if skill_root is not None:
@@ -457,19 +543,45 @@ def validate_output_dir(raw_output, skill_root=None):
         if resolved == root_resolved or root_resolved in resolved.parents:
             raise UserError(f'Refusing to write inside the skill directory: "{resolved}".')
 
-    resolved.mkdir(parents=True, exist_ok=True)
-    if resolved.is_symlink():
-        raise UserError(f'Refusing symlinked output directory "{resolved}".')
+    if create:
+        ensure_output_dir(resolved)
     return resolved
+
+
+def ensure_output_dir(resolved_dir):
+    """Create a pre-validated output directory and re-check it is not a symlink."""
+    if resolved_dir.is_symlink():
+        raise UserError(f'Refusing symlinked output directory "{resolved_dir}".')
+    try:
+        resolved_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        raise UserError(f'Could not create output directory "{resolved_dir}": {err}') from None
+    if resolved_dir.is_symlink():
+        raise UserError(f'Refusing symlinked output directory "{resolved_dir}".')
+    return resolved_dir
+
+
+def _parse_frame_tuple(frame):
+    """Parse and validate a frame tag into (idx, total) with 1 <= idx <= total."""
+    if not isinstance(frame, str):
+        raise UserError(f'Invalid --frame "{frame}". Expected format like 1of4.')
+    match = FRAME_RE.fullmatch(frame)
+    if not match:
+        raise UserError(f'Invalid --frame "{frame}". Expected format like 1of4.')
+    idx, total = int(match.group(1)), int(match.group(2))
+    if idx > total:
+        raise UserError(
+            f'Invalid --frame "{frame}". Frame index {idx} exceeds total {total}.'
+        )
+    return idx, total
 
 
 def validate_frame(frame):
     """Validate an optional --frame identifier like 1of4."""
     if frame is None:
         return None
-    if not isinstance(frame, str) or not FRAME_RE.fullmatch(frame):
-        raise UserError(f'Invalid --frame "{frame}". Expected format like 1of4.')
-    return frame
+    idx, total = _parse_frame_tuple(frame)
+    return f"{idx}of{total}"
 
 
 def validate_timestamp(timestamp):
@@ -480,7 +592,19 @@ def validate_timestamp(timestamp):
         raise UserError(
             f'Invalid --timestamp "{timestamp}". Expected format YYYYMMDD_HHMMSS.'
         )
+    try:
+        datetime.strptime(timestamp, TIMESTAMP_FORMAT)
+    except ValueError:
+        raise UserError(
+            f'Invalid --timestamp "{timestamp}". Expected a valid calendar date and time.'
+        ) from None
     return timestamp
+
+
+def _path_occupied(path):
+    """Return True if a path exists or is a dangling symlink."""
+    p = Path(path)
+    return p.exists() or p.is_symlink()
 
 
 def timestamped_output_path(
@@ -504,15 +628,17 @@ def timestamped_output_path(
 
 
 def assert_https_url(url):
-    """Reject non-HTTPS URLs or empty hosts to block local file reads and plain HTTP."""
+    """Reject non-HTTPS URLs, empty hosts, or embedded userinfo credentials."""
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "https" or not parsed.netloc:
         raise UserError(f'Refusing non-HTTPS URL "{url}".')
+    if parsed.username is not None or parsed.password is not None:
+        raise UserError(f'Refusing URL with embedded credentials "{url}".')
     return parsed
 
 
-def assert_public_https_url(url, resolver=socket.getaddrinfo):
-    """Ensure an HTTPS URL does not resolve to localhost, private, or link-local IPs."""
+def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
+    """Validate an HTTPS URL resolves solely to global public IP addresses."""
     parsed = assert_https_url(url)
     host = (parsed.hostname or "").lower()
     if not host or host == "localhost" or host.endswith(".localhost"):
@@ -527,22 +653,60 @@ def assert_public_https_url(url, resolver=socket.getaddrinfo):
     if not infos:
         raise UserError(f"No IP addresses resolved for {host}.")
 
+    validated_ips = []
     for info in infos:
         addr_raw = info[4][0].split("%", 1)[0]
         try:
             ip_obj = ipaddress.ip_address(addr_raw)
         except ValueError:
             raise UserError(f'Invalid resolved IP address "{addr_raw}" for {host}.') from None
-        if (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_multicast
-            or ip_obj.is_reserved
-            or ip_obj.is_unspecified
-        ):
+        check_ip = ip_obj.ipv4_mapped if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped else ip_obj
+        if not check_ip.is_global:
             raise UserError(f'Refusing non-public IP {addr_raw} for "{host}".')
+        validated_ips.append(addr_raw)
+    return parsed, validated_ips
+
+
+def assert_public_https_url(url, resolver=socket.getaddrinfo):
+    """Ensure an HTTPS URL resolves only to global public IP addresses."""
+    parsed, _ = _resolve_public_https_ips(url, resolver=resolver)
     return parsed
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to a pre-validated IP while keeping TLS SNI/cert hostname."""
+
+    def __init__(self, host, pinned_ip=None, **kwargs):
+        super().__init__(host, **kwargs)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        target_host = self._pinned_ip or self.host
+        sock = socket.create_connection((target_host, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self.sock = sock
+            self._tunnel()
+        context = self._context or ssl.create_default_context()
+        self.sock = context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    """Open HTTPS connections using DNS-pinned IP addresses populated during SSRF checks."""
+
+    def __init__(self, ip_map, **kwargs):
+        super().__init__(**kwargs)
+        self._ip_map = ip_map
+
+    def https_open(self, req):
+        hostname = (urllib.parse.urlparse(req.full_url).hostname or "").lower()
+        pinned_ip = self._ip_map.get(hostname)
+        if not pinned_ip:
+            raise UserError(f'No validated IP pinned for "{hostname}".')
+
+        def _factory(host, **kwargs):
+            return _PinnedHTTPSConnection(host, pinned_ip=pinned_ip, **kwargs)
+
+        return self.do_open(_factory, req, context=self._context)
 
 
 def _read_bounded(response, max_bytes, label):
@@ -553,6 +717,29 @@ def _read_bounded(response, max_bytes, label):
     return data
 
 
+def _parse_retry_after(headers, max_delay=MAX_RETRY_AFTER_SECONDS):
+    """Parse Retry-After seconds or HTTP-date header, clamped to [0, max_delay]."""
+    if not headers:
+        return None
+    raw = headers.get("Retry-After")
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        delay = float(text)
+    except ValueError:
+        try:
+            target = parsedate_to_datetime(text)
+            if target.tzinfo is None:
+                target = target.replace(tzinfo=timezone.utc)
+            delay = (target - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return None
+    return max(0.0, min(delay, max_delay))
+
+
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Block all HTTP redirects on authenticated API requests."""
 
@@ -561,18 +748,21 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Validate redirect targets and strip credentials when downloading image bytes."""
+    """Validate redirect targets, pin resolved IPs, and strip credentials on downloads."""
 
-    def __init__(self, resolver=socket.getaddrinfo):
+    def __init__(self, resolver=socket.getaddrinfo, ip_map=None):
         super().__init__()
         self.resolver = resolver
+        self.ip_map = ip_map if ip_map is not None else {}
         self.hops = 0
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         self.hops += 1
         if self.hops > MAX_IMAGE_REDIRECTS:
             raise UserError("Too many redirects while downloading image.")
-        assert_public_https_url(newurl, resolver=self.resolver)
+        parsed, ips = _resolve_public_https_ips(newurl, resolver=self.resolver)
+        host = (parsed.hostname or "").lower()
+        self.ip_map[host] = ips[0]
         redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
         if redirected is not None:
             for hdr in list(redirected.headers.keys()):
@@ -584,64 +774,97 @@ class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
         return redirected
 
 
-def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS):
+def _request_json(
+    method,
+    url,
+    body=None,
+    headers=None,
+    timeout=DISCOVERY_TIMEOUT_SECONDS,
+    retry_statuses=(),
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    parsed = assert_https_url(url)
+    host = parsed.hostname
+    secrets = list((headers or {}).values())
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+
+    for attempt in range(MAX_HTTP_RETRIES + 1):
+        request = urllib.request.Request(url, data=data, method=method)
+        if data is not None:
+            request.add_header("Content-Type", "application/json")
+        for key, value in (headers or {}).items():
+            request.add_header(key, value)
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
+                    "utf-8", "replace"
+                )
+            break
+        except UserError:
+            raise
+        except urllib.error.HTTPError as error:
+            if error.code in retry_statuses and attempt < MAX_HTTP_RETRIES:
+                delay = _parse_retry_after(error.headers)
+                if delay is None:
+                    delay = float(2**attempt)
+                sleep_fn(delay)
+                continue
+            try:
+                detail = error.read(1024).decode("utf-8", "replace")
+            except (OSError, http.client.HTTPException):
+                detail = ""
+            safe_detail = _redact_secrets(detail[:600], secrets)
+            raise UserError(f"{host} returned {error.code}:\n{safe_detail}") from None
+        except urllib.error.URLError as error:
+            safe_reason = _redact_secrets(error.reason, secrets)
+            raise UserError(f"{host} could not be reached: {safe_reason}") from None
+        except (TimeoutError, http.client.HTTPException, OSError) as error:
+            safe_err = _redact_secrets(error, secrets)
+            raise UserError(f"{host} request failed: {safe_err}") from None
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        safe_text = _redact_secrets(text[:300], secrets)
+        raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+
+def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time.sleep):
     """Perform an HTTPS GET request without redirects and decode a bounded JSON response."""
-    parsed = assert_https_url(url)
-    request = urllib.request.Request(url, method="GET")
-    for key, value in (headers or {}).items():
-        request.add_header(key, value)
-    host = parsed.hostname
-    opener = urllib.request.build_opener(_NoRedirectHandler())
-    try:
-        with opener.open(request, timeout=timeout) as response:
-            text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
-                "utf-8", "replace"
-            )
-    except UserError:
-        raise
-    except urllib.error.HTTPError as error:
-        detail = error.read(1024).decode("utf-8", "replace")
-        raise UserError(f"{host} returned {error.code}:\n{detail[:600]}") from None
-    except urllib.error.URLError as error:
-        raise UserError(f"{host} could not be reached: {error.reason}") from None
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        raise UserError(f"{host} returned a response that is not JSON:\n{text[:300]}") from None
+    return _request_json(
+        "GET",
+        url,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429, 502, 503, 504),
+        sleep_fn=sleep_fn,
+    )
 
 
-def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS):
-    """Perform an HTTPS POST request without redirects and decode a bounded JSON response."""
-    parsed = assert_https_url(url)
-    data = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(url, data=data, method="POST")
-    request.add_header("Content-Type", "application/json")
-    for key, value in (headers or {}).items():
-        request.add_header(key, value)
-    host = parsed.hostname
-    opener = urllib.request.build_opener(_NoRedirectHandler())
-    try:
-        with opener.open(request, timeout=timeout) as response:
-            text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
-                "utf-8", "replace"
-            )
-    except UserError:
-        raise
-    except urllib.error.HTTPError as error:
-        detail = error.read(1024).decode("utf-8", "replace")
-        raise UserError(f"{host} returned {error.code}:\n{detail[:600]}") from None
-    except urllib.error.URLError as error:
-        raise UserError(f"{host} could not be reached: {error.reason}") from None
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        raise UserError(f"{host} returned a response that is not JSON:\n{text[:300]}") from None
+def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS, sleep_fn=time.sleep):
+    """Perform an HTTPS POST request without redirects, retrying only unbilled HTTP 429."""
+    return _request_json(
+        "POST",
+        url,
+        body=body,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429,),
+        sleep_fn=sleep_fn,
+    )
 
 
 def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getaddrinfo):
-    """Download bounded image bytes from a public HTTPS URL with validated redirects."""
-    parsed = assert_public_https_url(url, resolver=resolver)
-    opener = urllib.request.build_opener(_SafeImageRedirectHandler(resolver=resolver))
+    """Download bounded image bytes from a DNS-pinned public HTTPS URL."""
+    parsed, ips = _resolve_public_https_ips(url, resolver=resolver)
+    host = (parsed.hostname or "").lower()
+    ip_map = {host: ips[0]}
+    opener = urllib.request.build_opener(
+        _SafeImageRedirectHandler(resolver=resolver, ip_map=ip_map),
+        _PinnedHTTPSHandler(ip_map),
+    )
     try:
         with opener.open(url, timeout=timeout) as response:
             return _read_bounded(response, MAX_IMAGE_BYTES, "Downloaded image")
@@ -650,7 +873,27 @@ def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getadd
     except urllib.error.HTTPError as error:
         raise UserError(f"Could not download image from {parsed.hostname} ({error.code}).") from None
     except urllib.error.URLError as error:
-        raise UserError(f"Could not download image from {parsed.hostname}: {error.reason}") from None
+        raise UserError(
+            f"Could not download image from {parsed.hostname}: {_redact_secrets(error.reason)}"
+        ) from None
+    except (TimeoutError, http.client.HTTPException, OSError) as error:
+        raise UserError(
+            f"Could not download image from {parsed.hostname}: {_redact_secrets(error)}"
+        ) from None
+
+
+def _model_timeout_seconds(cfg, mode, provider, model):
+    """Look up optional per-model timeout_seconds from models.json."""
+    try:
+        entries = cfg["modes"][mode][provider]["models"]
+    except (KeyError, TypeError):
+        return GENERATE_TIMEOUT_SECONDS
+    for item in entries:
+        if isinstance(item, dict) and item.get("id") == model:
+            val = item.get("timeout_seconds")
+            if isinstance(val, (int, float)) and val > 0:
+                return val
+    return GENERATE_TIMEOUT_SECONDS
 
 
 def call_provider(provider, model, prompt, size, output_format, env, models_config=None, quality="high"):
@@ -659,9 +902,13 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
     if quality not in QUALITY_MAP_OPENAI:
         choices = ", ".join(QUALITY_MAP_OPENAI)
         raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
-    api_format = "gif" if output_format == "animated-gif" else output_format
+    mode = format_to_mode(output_format)
+    timeout = _model_timeout_seconds(cfg, mode, provider, model)
 
     if provider == "openai":
+        api_key = _env_str(env, cfg["providers"]["openai"]["env"])
+        if not api_key:
+            raise UserError("OPENAI_API_KEY is not set.")
         endpoint = cfg["providers"]["openai"]["endpoint"]
         return post_json(
             endpoint,
@@ -670,19 +917,28 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
                 "prompt": prompt,
                 "size": size,
                 "quality": QUALITY_MAP_OPENAI[quality],
-                "output_format": api_format,
+                "output_format": output_format,
             },
-            {"Authorization": f"Bearer {env['OPENAI_API_KEY']}"},
+            {"Authorization": f"Bearer {api_key}"},
+            timeout=timeout,
         )
 
     if provider == "gemini":
+        api_key = _env_str(env, cfg["providers"]["gemini"]["env"])
+        if not api_key:
+            raise UserError("GEMINI_API_KEY is not set.")
+        if quality != "high":
+            print(
+                f"Note: Gemini does not support --quality; ignoring --quality {quality}.",
+                file=sys.stderr,
+            )
         safe_model = validate_model_slug(model)
         endpoint = cfg["providers"]["gemini"]["endpoint_template"].format(model=safe_model)
-        format_note = ""
-        if output_format == "svg":
-            format_note = " Output valid standalone SVG XML (<svg ...>...</svg>)."
-        elif output_format in ("gif", "animated-gif"):
-            format_note = f" Output format: {output_format}."
+        format_note = (
+            " Output valid standalone SVG XML (<svg ...>...</svg>)."
+            if output_format == "svg"
+            else ""
+        )
         return post_json(
             endpoint,
             {
@@ -703,20 +959,31 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
                     "imageConfig": {"aspectRatio": size_to_aspect(size)},
                 },
             },
-            headers={"x-goog-api-key": env["GEMINI_API_KEY"]},
+            headers={"x-goog-api-key": api_key},
+            timeout=timeout,
         )
 
-    endpoint = cfg["providers"]["openrouter"]["endpoint"]
-    return post_json(
-        endpoint,
-        {
-            "model": model,
-            "prompt": prompt,
-            "aspect_ratio": size_to_aspect(size),
-            "output_format": api_format,
-        },
-        {"Authorization": f"Bearer {env['OPENROUTER_API_KEY']}"},
-    )
+    if provider == "openrouter":
+        api_key = _env_str(env, cfg["providers"]["openrouter"]["env"])
+        if not api_key:
+            raise UserError("OPENROUTER_API_KEY is not set.")
+        endpoint = cfg["providers"]["openrouter"]["endpoint"]
+        return post_json(
+            endpoint,
+            {
+                "model": model,
+                "prompt": prompt,
+                "aspect_ratio": size_to_aspect(size),
+                "size": size,
+                "quality": quality,
+                "output_format": output_format,
+            },
+            {"Authorization": f"Bearer {api_key}"},
+            timeout=timeout,
+        )
+
+    choices = ", ".join(cfg["providers_order"])
+    raise UserError(f'Unknown provider "{provider}". Choose one of: {choices}.')
 
 
 def _extract_svg_from_text(text):
@@ -728,10 +995,17 @@ def _local_xml_name(tag_or_attr):
     return tag_or_attr.rsplit("}", 1)[-1].lower()
 
 
+def _normalize_css_value(value):
+    """Strip CSS comments, control characters, and backslash escapes before inspection."""
+    no_comments = re.sub(r"/\*.*?\*/", "", value, flags=re.DOTALL)
+    no_ctrl = re.sub(r"[\x00-\x1f\x7f]+", "", no_comments)
+    return no_ctrl.replace("\\", "")
+
+
 def sanitize_svg(data):
-    """Strip scripts, event handlers, foreignObject, and unsafe URIs from SVG bytes."""
+    """Strip scripts, event handlers, foreignObject, CSS/external URLs, and unsafe URIs from SVG."""
     try:
-        text = data.decode("utf-8")
+        text = data.decode("utf-8").lstrip("\ufeff")
     except UnicodeDecodeError:
         raise UserError("Returned SVG is not valid UTF-8.") from None
 
@@ -747,7 +1021,6 @@ def sanitize_svg(data):
         raise UserError("Returned XML root element is not <svg>.")
 
     def _clean_element(elem):
-        elem_name = _local_xml_name(elem.tag)
         for child in list(elem):
             if _local_xml_name(child.tag) in BLOCKED_SVG_TAGS:
                 elem.remove(child)
@@ -756,14 +1029,26 @@ def sanitize_svg(data):
 
         for attr in list(elem.attrib):
             local_attr = _local_xml_name(attr)
+            raw_val = elem.attrib[attr]
             if local_attr.startswith("on"):
                 del elem.attrib[attr]
                 continue
-            if local_attr in ("href", "src"):
-                cleaned_val = re.sub(r"[\x00-\x20]+", "", elem.attrib[attr]).lower()
-                if cleaned_val.startswith(UNSAFE_URI_PREFIXES):
+            if local_attr == "style":
+                norm_css = _normalize_css_value(raw_val)
+                if UNSAFE_CSS_RE.search(norm_css):
                     del elem.attrib[attr]
-                elif elem_name in ("image", "use") and cleaned_val.startswith(EXTERNAL_URI_PREFIXES):
+                continue
+            if local_attr in PRESENTATION_URL_ATTRS:
+                norm_css = _normalize_css_value(raw_val).strip()
+                if "url(" in norm_css.lower() and not SVG_LOCAL_URL_RE.fullmatch(norm_css):
+                    del elem.attrib[attr]
+                continue
+            if local_attr in URI_ATTRS:
+                cleaned_val = re.sub(r"[\x00-\x20]+", "", raw_val)
+                if not (
+                    SAFE_FRAGMENT_RE.fullmatch(cleaned_val)
+                    or SAFE_DATA_IMAGE_RE.fullmatch(cleaned_val)
+                ):
                     del elem.attrib[attr]
 
     _clean_element(root)
@@ -774,30 +1059,45 @@ def sanitize_svg(data):
 
 def extract_image(provider, body, output_format="png"):
     """Extract base64, raw bytes, or HTTPS download URL from provider response JSON."""
+    if not isinstance(body, dict):
+        return None
     if provider == "gemini":
-        candidates = (body or {}).get("candidates") or [{}]
-        first_candidate = candidates[0] if candidates and isinstance(candidates[0], dict) else {}
-        parts = (first_candidate.get("content") or {}).get("parts") or []
-        part = next((p for p in parts if (p.get("inlineData") or {}).get("data")), None)
+        candidates = body.get("candidates")
+        first_candidate = (
+            candidates[0] if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
+        )
+        content = first_candidate.get("content")
+        parts = content.get("parts") if isinstance(content, dict) and isinstance(content.get("parts"), list) else []
+        part = next(
+            (
+                p
+                for p in parts
+                if isinstance(p, dict)
+                and isinstance(p.get("inlineData"), dict)
+                and p["inlineData"].get("data")
+            ),
+            None,
+        )
         if part:
             inline = part["inlineData"]
             return {"b64": inline["data"], "mediaType": inline.get("mimeType")}
         if output_format == "svg":
             for item in parts:
-                text = item.get("text")
+                text = item.get("text") if isinstance(item, dict) else None
                 if isinstance(text, str):
                     svg = _extract_svg_from_text(text)
                     if svg:
                         return {"bytes": svg.encode("utf-8"), "mediaType": "image/svg+xml"}
-        block_reason = ((body or {}).get("promptFeedback") or {}).get("blockReason")
+        prompt_feedback = body.get("promptFeedback")
+        block_reason = prompt_feedback.get("blockReason") if isinstance(prompt_feedback, dict) else None
         finish_reason = first_candidate.get("finishReason")
         reason = block_reason or finish_reason
         if reason:
             raise UserError(f"Gemini blocked or stopped generation ({reason}).")
         return None
 
-    data = (body or {}).get("data") or []
-    if not data:
+    data = body.get("data")
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
         return None
     first = data[0]
     media_type = first.get("media_type")
@@ -808,113 +1108,93 @@ def extract_image(provider, body, output_format="png"):
     return None
 
 
+def _strip_leading_xml_comments(head):
+    """Iteratively strip leading whitespace and XML comments from a markup header."""
+    pos = 0
+    n = len(head)
+    while pos < n:
+        while pos < n and head[pos] in " \t\r\n\ufeff":
+            pos += 1
+        if head.startswith("<!--", pos):
+            end = head.find("-->", pos + 4)
+            if end == -1:
+                break
+            pos = end + 3
+            continue
+        break
+    return head[pos:]
+
+
 def detect_format(data, media_type=None):
-    """Detect real output format from magic bytes or SVG markup before falling back to MIME."""
+    """Detect real output format from magic bytes or markup head before falling back to MIME."""
     if data:
         for ext, magic in MAGIC_NUMBERS:
             if data[: len(magic)] == magic:
                 return ext
         if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
             return "webp"
-        head = data[:512].decode("utf-8", errors="ignore").lstrip("\ufeff \t\r\n").lower()
+        raw_head = data[:8192].decode("utf-8", errors="ignore")
+        head = _strip_leading_xml_comments(raw_head).lower()
         if head.startswith("<svg") or (
             (head.startswith("<?xml") or head.startswith("<!doctype svg")) and "<svg" in head
         ):
             return "svg"
+        if head.startswith("<!doctype html") or head.startswith("<html"):
+            return "html"
     return MEDIA_TYPE_EXTENSIONS.get(media_type, "png")
 
 
-def _skip_gif_subblocks(data, pos):
-    """Advance past a GIF sub-block sequence terminated by a zero-length block."""
-    n = len(data)
-    while pos < n:
-        block_size = data[pos]
-        pos += 1
-        if block_size == 0:
-            break
-        pos = min(pos + block_size, n)
-    return pos
-
-
-def count_gif_frames(data):
-    """Count Image Descriptor (0x2C) frames in a GIF87a/GIF89a byte stream."""
-    if not isinstance(data, (bytes, bytearray)) or len(data) < 13:
-        raise UserError("GIF data is too short or invalid.")
-    if data[:6] not in (b"GIF87a", b"GIF89a"):
-        raise UserError("Invalid GIF header; expected GIF87a or GIF89a.")
-
-    n = len(data)
-    pos = 13
-    packed_lsd = data[10]
-    if packed_lsd & 0x80:
-        pos += 3 * (1 << ((packed_lsd & 0x07) + 1))
-
-    frames = 0
-    while pos < n:
-        introducer = data[pos]
-        pos += 1
-        if introducer == 0x3B:
-            break
-        if introducer == 0x21:
-            if pos >= n:
-                break
-            pos += 1
-            pos = _skip_gif_subblocks(data, pos)
-        elif introducer == 0x2C:
-            if pos + 9 > n:
-                break
-            frames += 1
-            packed_img = data[pos + 8]
-            pos += 9
-            if packed_img & 0x80:
-                pos += 3 * (1 << ((packed_img & 0x07) + 1))
-            if pos >= n:
-                break
-            pos += 1
-            pos = _skip_gif_subblocks(data, pos)
-        else:
-            break
-    return frames
-
-
-def verify_requested_format(requested_format, actual_ext, data=None):
-    """Refuse silent extension mismatches when SVG or GIF was explicitly requested."""
+def verify_requested_format(requested_format, actual_ext, allow_raster_mismatch=False):
+    """Refuse silent extension mismatches and never save SVG/HTML bytes as PNG."""
     if requested_format == "svg" and actual_ext != "svg":
         raise UserError(
             f'Requested SVG output, but the provider returned "{actual_ext}" data instead. '
             "Try recraft/recraft-v4.1-vector on OpenRouter or Auto Mode."
         )
-    if requested_format in ("gif", "animated-gif") and actual_ext != "gif":
-        raise UserError(
-            f'Requested {requested_format} output, but the provider returned "{actual_ext}" data instead. '
-            "Switch models or use Auto Mode."
-        )
-    if requested_format == "animated-gif" and actual_ext == "gif" and data is not None:
-        if count_gif_frames(data) < 2:
+    if requested_format == "png":
+        if actual_ext in ("svg", "html"):
             raise UserError(
-                "Requested animated-gif output, but the provider returned a static single-frame GIF."
+                f'Requested PNG output, but the provider returned "{actual_ext}" markup instead.'
+            )
+        if actual_ext != "png" and not allow_raster_mismatch:
+            raise UserError(
+                f'Requested PNG output, but the provider returned "{actual_ext}" data instead.'
             )
 
 
 def _format_release_date(created):
     if isinstance(created, (int, float)) and created > 0:
-        return datetime.fromtimestamp(created, tz=timezone.utc).strftime("%Y-%m-%d")
+        try:
+            return datetime.fromtimestamp(created, tz=timezone.utc).strftime("%Y-%m-%d")
+        except (OverflowError, OSError, ValueError):
+            return "unknown"
     return "unknown"
 
 
-def _clean_cell(value):
+def _clean_md_cell(value):
+    """Format a scalar value safely for single-line Markdown table cells."""
     text = ANSI_ESCAPE_RE.sub("", str(value))
     text = CTRL_CHARS_RE.sub(" ", text)
     return text.replace("|", "/").strip()
 
 
+_clean_cell = _clean_md_cell
+
+
 def _valid_price_number(value):
-    if value in (None, "", "0", 0):
+    if value is None or value == "":
         return None
     text = str(value).strip()
     if PRICING_NUM_RE.fullmatch(text):
         return text
     return None
+
+
+def _is_zero_price(text):
+    try:
+        return float(text) == 0.0
+    except ValueError:
+        return False
 
 
 def _format_pricing(pricing):
@@ -923,15 +1203,18 @@ def _format_pricing(pricing):
     parts = []
     img_cost = _valid_price_number(pricing.get("image"))
     if img_cost is not None:
-        parts.append(f"${img_cost}/image")
+        parts.append("free" if _is_zero_price(img_cost) else f"${img_cost}/image")
     mp_cost = _valid_price_number(pricing.get("megapixel"))
     if mp_cost is not None:
-        parts.append(f"${mp_cost}/MP")
+        parts.append("free" if _is_zero_price(mp_cost) else f"${mp_cost}/MP")
     p_cost = _valid_price_number(pricing.get("prompt"))
     c_cost = _valid_price_number(pricing.get("completion"))
     if p_cost is not None or c_cost is not None:
-        parts.append(f"in:{p_cost or '?'} out:{c_cost or '?'}/tok")
-    return _clean_cell(", ".join(parts)) if parts else "unlisted"
+        if (p_cost is None or _is_zero_price(p_cost)) and (c_cost is None or _is_zero_price(c_cost)):
+            parts.append("free")
+        else:
+            parts.append(f"in:{p_cost or '?'} out:{c_cost or '?'}/tok")
+    return _clean_md_cell(", ".join(dict.fromkeys(parts))) if parts else "unlisted"
 
 
 def format_openrouter_models(items):
@@ -966,14 +1249,15 @@ def discover_openrouter_models(env, mode="standard", models_config=None):
     mode = normalize_mode(mode)
     if mode != "standard":
         raise UserError(
-            "OpenRouter dynamic discovery is disabled for SVG and GIF generation. "
+            "OpenRouter dynamic discovery is disabled for SVG generation. "
             f"Use one of the curated {mode} models."
         )
     cfg = models_config or get_models_config()
     endpoints = cfg["providers"]["openrouter"]["discovery_endpoints"]
     headers = {}
-    if env.get("OPENROUTER_API_KEY"):
-        headers["Authorization"] = f"Bearer {env['OPENROUTER_API_KEY']}"
+    api_key = _env_str(env, "OPENROUTER_API_KEY")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
 
     last_error = None
     for url in endpoints:
@@ -981,7 +1265,9 @@ def discover_openrouter_models(env, mode="standard", models_config=None):
             payload = get_json(url, headers=headers, timeout=DISCOVERY_TIMEOUT_SECONDS)
             items = payload.get("data") if isinstance(payload, dict) else payload
             if isinstance(items, list) and items:
-                return format_openrouter_models(items)
+                rows = format_openrouter_models(items)
+                if rows:
+                    return rows
         except UserError as err:
             last_error = err
             continue
@@ -995,16 +1281,34 @@ def parse_args(argv):
     flags = {}
     positional = []
     i = 0
+    end_of_options = False
     while i < len(argv):
         arg = argv[i]
+        if end_of_options:
+            positional.append(arg)
+            i += 1
+            continue
+        if arg == "--":
+            end_of_options = True
+            i += 1
+            continue
         if arg.startswith("--"):
-            key = arg[2:]
-            nxt = argv[i + 1] if i + 1 < len(argv) else None
-            if nxt is None or nxt.startswith("--"):
-                flags[key] = True
+            body = arg[2:]
+            if "=" in body:
+                key, value = body.split("=", 1)
+                if key in flags:
+                    raise UserError(f"Duplicate flag: --{key}")
+                flags[key] = value
             else:
-                flags[key] = nxt
-                i += 1
+                key = body
+                if key in flags:
+                    raise UserError(f"Duplicate flag: --{key}")
+                nxt = argv[i + 1] if i + 1 < len(argv) else None
+                if nxt is None or nxt.startswith("--"):
+                    flags[key] = True
+                else:
+                    flags[key] = nxt
+                    i += 1
         else:
             positional.append(arg)
         i += 1
@@ -1016,35 +1320,42 @@ def build_status_report(mode, env, style_config=None, models_config=None):
     cfg = models_config or get_models_config()
     mode = normalize_mode(mode)
 
-    env_vars = MODE_ENV_VARS[mode]
-    env_provider = (env.get(env_vars["provider"]) or "").strip()
-    env_model = (env.get(env_vars["model"]) or "").strip()
+    env_provider, provider_env_name = _get_mode_env(mode, "provider", env)
+    env_model, model_env_name = _get_mode_env(mode, "model", env)
+
+    selected_provider = env_provider
+    if not selected_provider:
+        for name in cfg["providers_order"]:
+            if _env_str(env, cfg["providers"][name]["env"]):
+                selected_provider = name
+                break
 
     lines = []
     if style_config:
         lines.append(f"Skill: {style_config['name']} (default size {style_config['default_size']})")
     lines.append(f"Mode: {mode}")
     lines.append(
-        f"Env overrides: {env_vars['provider']}={env_provider or '(unset)'}, "
-        f"{env_vars['model']}={env_model or '(unset)'}"
+        f"Env overrides: {provider_env_name}={env_provider or '(unset)'}, "
+        f"{model_env_name}={env_model or '(unset)'}"
     )
     lines.append("")
     lines.append("Providers (API Mode):")
 
     for name in cfg["providers_order"]:
         p = cfg["providers"][name]
-        has_key = bool(env.get(p["env"]))
+        has_key = bool(_env_str(env, p["env"]))
         state = "available" if has_key else f"missing {p['env']}"
-        default_tag = f" [selected by {env_vars['provider']}]" if env_provider == name else ""
+        default_tag = f" [selected by {provider_env_name}]" if env_provider == name else ""
         lines.append(f"  {name.ljust(12)} {p['label'].ljust(12)} {state}{default_tag}")
 
         mode_entry = cfg["modes"][mode][name]
-        active_model = env_model if (env_model and (not env_provider or env_provider == name)) else mode_entry["default"]
+        use_override = bool(env_model) and name == selected_provider
+        active_model = env_model if use_override else mode_entry["default"]
         for item in mode_entry["models"]:
             marker = "*" if item["id"] == active_model else " "
             lines.append(f"    {marker} {item['id']} ({item['label']})")
-        if env_model and env_provider == name and env_model not in {m["id"] for m in mode_entry["models"]}:
-            lines.append(f"    * {env_model} (from {env_vars['model']})")
+        if use_override and env_model not in {m["id"] for m in mode_entry["models"]}:
+            lines.append(f"    * {env_model} (from {model_env_name})")
 
     discovery_state = (
         "enabled (run discover-openrouter)"
@@ -1139,15 +1450,33 @@ def _write_exclusive_bytes(out_path, data):
         raise UserError(f'Could not write output file "{out_path}": {err}') from None
 
 
+def _parse_bool_flag(flags, name):
+    """Parse an optional boolean flag strictly (bare flag, true/1, false/0)."""
+    val = flags.get(name)
+    if val is None:
+        return False
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        lowered = val.strip().lower()
+        if lowered in ("true", "1"):
+            return True
+        if lowered in ("false", "0"):
+            return False
+    raise UserError(f'--{name} expects true/false (or no value), got "{val}".')
+
+
 def cmd_status(flags, env=None):
+    _validate_allowed_flags(flags, {"mode"})
     env = env if env is not None else os.environ
-    mode = normalize_mode(flags["mode"] if isinstance(flags.get("mode"), str) else "standard")
+    mode = normalize_mode(_optional_str_flag(flags, "mode") or "standard")
     print(build_status_report(mode, env, style_config=STYLE_CONFIG))
 
 
 def cmd_discover_openrouter(flags, env=None):
+    _validate_allowed_flags(flags, {"mode"})
     env = env if env is not None else os.environ
-    mode = normalize_mode(flags["mode"] if isinstance(flags.get("mode"), str) else "standard")
+    mode = normalize_mode(_optional_str_flag(flags, "mode") or "standard")
     rows = discover_openrouter_models(env, mode=mode)
     if not rows:
         print("No OpenRouter image models returned.")
@@ -1185,10 +1514,13 @@ def _sanitize_basename_list(items):
         if raw is None:
             continue
         text = ANSI_ESCAPE_RE.sub("", str(raw))
-        text = CTRL_CHARS_RE.sub("", text).strip()
+        text = CTRL_CHARS_RE.sub("", text)
+        text = UNICODE_LINE_SEP_RE.sub("", text).strip()
         if not text:
             continue
+        text = re.sub(r"^[A-Za-z]:", "", text)
         name = re.split(r"[\\/]+", text.rstrip("\\/"))[-1].strip()
+        name = re.sub(r"[\[\]():]", "", name).strip()
         if not name or name in (".", "..") or name in seen:
             continue
         seen.add(name)
@@ -1196,16 +1528,32 @@ def _sanitize_basename_list(items):
     return cleaned
 
 
-def _clean_md_cell(value):
-    """Format a scalar value safely for single-line Markdown table cells."""
-    text = ANSI_ESCAPE_RE.sub("", str(value))
-    text = CTRL_CHARS_RE.sub(" ", text)
-    return text.replace("|", "/").strip()
+def _fence_for_text(text):
+    """Return a backtick fence strictly longer than any backtick run inside text."""
+    runs = re.findall(r"`+", text)
+    longest = max((len(r) for r in runs), default=0)
+    return "`" * max(3, longest + 1)
+
+
+def _escape_inline_code(value):
+    """Wrap scalar text in a Markdown inline code span that cannot break out."""
+    text = _clean_md_cell(value)
+    runs = re.findall(r"`+", text)
+    delim = "`" * (max((len(r) for r in runs), default=0) + 1)
+    if text.startswith("`") or text.endswith("`") or (text.startswith(" ") and text.endswith(" ")):
+        return f"{delim} {text} {delim}"
+    return f"{delim}{text}{delim}"
+
+
+def _neutralize_html(text):
+    """Escape raw HTML tags outside safe prose so injected markup cannot execute in viewers."""
+    return re.sub(r"<(\s*/?[A-Za-z!])", r"&lt;\1", text)
 
 
 def _clean_yaml_scalar(value):
     """Sanitize a scalar value for single-line YAML frontmatter without mangling pipes."""
     text = ANSI_ESCAPE_RE.sub("", str(value))
+    text = UNICODE_LINE_SEP_RE.sub(" ", text)
     return CTRL_CHARS_RE.sub(" ", text).strip()
 
 
@@ -1273,18 +1621,20 @@ def format_brief_markdown(payload, style_config=None):
     ]
     if outputs:
         for name in outputs:
-            lines.append(f"- [`{name}`]({name})")
+            lines.append(f"- {_escape_inline_code(name)}")
     else:
         lines.append("- None recorded")
 
+    prompt_body = user_prompt or "(none)"
+    prompt_fence = _fence_for_text(prompt_body)
     lines.extend(["", "## Context input", ""])
-    lines.extend(["### User prompt", "", "```text", user_prompt or "(none)", "```"])
+    lines.extend(["### User prompt", "", f"{prompt_fence}text", prompt_body, prompt_fence])
     if context_notes:
-        lines.extend(["", "### Context notes", "", context_notes])
+        lines.extend(["", "### Context notes", "", _neutralize_html(context_notes)])
     lines.extend(["", "### Referenced files (names only)", ""])
     if context_files:
         for fname in context_files:
-            lines.append(f"- `{fname}`")
+            lines.append(f"- {_escape_inline_code(fname)}")
     else:
         lines.append("- None")
 
@@ -1292,23 +1642,34 @@ def format_brief_markdown(payload, style_config=None):
     if parameters:
         lines.extend(["| Parameter | Value |", "| --- | --- |"])
         for key, val in parameters.items():
-            lines.append(f"| `{_clean_md_cell(key)}` | `{_clean_md_cell(val)}` |")
+            lines.append(f"| {_escape_inline_code(key)} | {_escape_inline_code(val)} |")
     else:
         lines.append("None recorded.")
 
-    lines.extend(["", "## Visual specification", "", spec or "None recorded."])
+    safe_spec = _neutralize_html(spec) if spec else "None recorded."
+    lines.extend(["", "## Visual specification", "", safe_spec])
 
     if len(final_prompts) > 1:
         lines.extend(["", "## Final image prompts", ""])
         total = len(final_prompts)
         for idx, prompt_text in enumerate(final_prompts, start=1):
-            lines.extend([f"### Frame {idx} of {total}", "", "```text", prompt_text, "```", ""])
+            frame_fence = _fence_for_text(prompt_text)
+            lines.extend(
+                [f"### Frame {idx} of {total}", "", f"{frame_fence}text", prompt_text, frame_fence, ""]
+            )
     else:
-        lines.extend(["", "## Final image prompt", "", "```text"])
-        lines.append(final_prompts[0] if final_prompts else "(none)")
-        lines.extend(["```", ""])
+        final_body = final_prompts[0] if final_prompts else "(none)"
+        final_fence = _fence_for_text(final_body)
+        lines.extend(["", "## Final image prompt", "", f"{final_fence}text"])
+        lines.append(final_body)
+        lines.extend([final_fence, ""])
 
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _delete_temp_file_on_success(should_delete, path_obj):
+    if should_delete and path_obj is not None and path_obj.is_file():
+        path_obj.unlink(missing_ok=True)
 
 
 def cmd_sanitize_svg(flags, stdin=None):
@@ -1316,32 +1677,30 @@ def cmd_sanitize_svg(flags, stdin=None):
         flags, {"input-file", "output", "prefix", "frame", "timestamp", "delete-input-file"}
     )
     input_file = _require_str_flag(flags, "input-file")
-    delete_input_file = bool(flags.get("delete-input-file"))
+    delete_input_file = _parse_bool_flag(flags, "delete-input-file")
     input_path = Path(input_file) if input_file != "-" else None
 
-    try:
-        raw_data = _read_binary_input(input_file, stdin=stdin)
-        actual_ext = detect_format(raw_data)
-        if actual_ext != "svg":
-            raise UserError(f'Expected SVG input, but detected "{actual_ext}" data instead.')
-        cleaned = sanitize_svg(raw_data)
+    raw_data = _read_binary_input(input_file, stdin=stdin)
+    actual_ext = detect_format(raw_data)
+    if actual_ext != "svg":
+        raise UserError(f'Expected SVG input, but detected "{actual_ext}" data instead.')
+    cleaned = sanitize_svg(raw_data)
 
-        skill_root = Path(__file__).resolve().parent.parent
-        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
-        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
-        default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
-        prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
-        frame = validate_frame(_optional_str_flag(flags, "frame"))
-        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
+    skill_root = Path(__file__).resolve().parent.parent
+    raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+    out_dir = validate_output_dir(raw_output, skill_root=skill_root, create=False)
+    default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
+    prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
+    frame = validate_frame(_optional_str_flag(flags, "frame"))
+    timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
 
-        out_path = timestamped_output_path(
-            out_dir, prefix, Path.exists, "svg", frame=frame, timestamp=timestamp
-        )
-        _write_exclusive_bytes(out_path, cleaned)
-        print(out_path.resolve().as_posix())
-    finally:
-        if delete_input_file and input_path is not None and input_path.is_file():
-            input_path.unlink(missing_ok=True)
+    ensure_output_dir(out_dir)
+    out_path = timestamped_output_path(
+        out_dir, prefix, _path_occupied, "svg", frame=frame, timestamp=timestamp
+    )
+    _write_exclusive_bytes(out_path, cleaned)
+    print(out_path.resolve().as_posix())
+    _delete_temp_file_on_success(delete_input_file, input_path)
 
 
 def cmd_write_brief(flags, stdin=None):
@@ -1350,33 +1709,31 @@ def cmd_write_brief(flags, stdin=None):
         flags, {"input-file", "output", "prefix", "timestamp", "delete-input-file"}
     )
     input_file = _require_str_flag(flags, "input-file")
-    delete_input_file = bool(flags.get("delete-input-file"))
+    delete_input_file = _parse_bool_flag(flags, "delete-input-file")
     input_path = Path(input_file) if input_file != "-" else None
 
+    raw_text = _read_prompt_input(input_file, stdin=stdin)
     try:
-        raw_text = _read_prompt_input(input_file, stdin=stdin)
-        try:
-            payload = json.loads(raw_text)
-        except json.JSONDecodeError as err:
-            raise UserError(f"Brief input is not valid JSON: {err}") from None
+        payload = json.loads(raw_text)
+    except json.JSONDecodeError as err:
+        raise UserError(f"Brief input is not valid JSON: {err}") from None
 
-        markdown_text = format_brief_markdown(payload, style_config=STYLE_CONFIG)
+    markdown_text = format_brief_markdown(payload, style_config=STYLE_CONFIG)
 
-        skill_root = Path(__file__).resolve().parent.parent
-        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
-        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
-        default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
-        prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
-        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
+    skill_root = Path(__file__).resolve().parent.parent
+    raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+    out_dir = validate_output_dir(raw_output, skill_root=skill_root, create=False)
+    default_prefix = (STYLE_CONFIG or {}).get("prefix", "visualkan")
+    prefix = sanitize_prefix(_optional_str_flag(flags, "prefix") or default_prefix)
+    timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
 
-        out_path = timestamped_output_path(
-            out_dir, prefix, Path.exists, "md", timestamp=timestamp
-        )
-        _write_exclusive_bytes(out_path, markdown_text.encode("utf-8"))
-        print(out_path.resolve().as_posix())
-    finally:
-        if delete_input_file and input_path is not None and input_path.is_file():
-            input_path.unlink(missing_ok=True)
+    ensure_output_dir(out_dir)
+    out_path = timestamped_output_path(
+        out_dir, prefix, _path_occupied, "md", timestamp=timestamp
+    )
+    _write_exclusive_bytes(out_path, markdown_text.encode("utf-8"))
+    print(out_path.resolve().as_posix())
+    _delete_temp_file_on_success(delete_input_file, input_path)
 
 
 def _fetch_and_prepare_image(
@@ -1405,7 +1762,7 @@ def _fetch_and_prepare_image(
         data = download_image(image["url"])
 
     ext = detect_format(data, image.get("mediaType"))
-    verify_requested_format(output_format, ext, data=data)
+    verify_requested_format(output_format, ext)
     if ext == "svg":
         data = sanitize_svg(data)
     return data, ext
@@ -1431,7 +1788,8 @@ def _parse_batch_frames(raw_text, style_config, variant=None):
 
     total = len(raw_frames)
     frames = []
-    seen_frames = set()
+    seen_tuples = set()
+    declared_totals = set()
     for idx, item in enumerate(raw_frames, start=1):
         if not isinstance(item, dict):
             raise UserError(f"Batch frame #{idx} must be a JSON object.")
@@ -1441,15 +1799,21 @@ def _parse_batch_frames(raw_text, style_config, variant=None):
         prompt_text = raw_prompt.strip()
 
         raw_frame = item.get("frame")
-        frame_tag = (
-            validate_frame(f"{idx}of{total}")
+        frame_tuple = (
+            _parse_frame_tuple(f"{idx}of{total}")
             if raw_frame is None
-            else validate_frame(raw_frame)
+            else _parse_frame_tuple(raw_frame)
         )
-        if frame_tag in seen_frames:
+        frame_tag = f"{frame_tuple[0]}of{frame_tuple[1]}"
+        if frame_tuple in seen_tuples:
             raise UserError(f'Duplicate frame tag "{frame_tag}" in batch.')
-        seen_frames.add(frame_tag)
+        seen_tuples.add(frame_tuple)
+        declared_totals.add(frame_tuple[1])
         frames.append({"frame": frame_tag, "prompt": prompt_text})
+
+    if len(declared_totals) > 1:
+        totals_list = ", ".join(str(t) for t in sorted(declared_totals))
+        raise UserError(f"Mixed frame totals in batch ({totals_list}). Use one consistent total.")
 
     failures = []
     for entry in frames:
@@ -1509,64 +1873,62 @@ def cmd_generate(flags, env=None, stdin=None):
     _validate_allowed_flags(flags, allowed_flags)
 
     prompt_file = _require_str_flag(flags, "prompt-file")
-    delete_prompt_file = bool(flags.get("delete-prompt-file"))
+    delete_prompt_file = _parse_bool_flag(flags, "delete-prompt-file")
     prompt_path = Path(prompt_file) if prompt_file != "-" else None
 
-    try:
-        prompt = _read_prompt_input(prompt_file, stdin=stdin)
+    prompt = _read_prompt_input(prompt_file, stdin=stdin)
 
-        output_format = _optional_str_flag(flags, "output-format") or "png"
-        mode = format_to_mode(output_format)
-        variant = _optional_str_flag(flags, "variant")
+    output_format = _optional_str_flag(flags, "output-format") or "png"
+    mode = format_to_mode(output_format)
+    variant = _optional_str_flag(flags, "variant")
 
-        gaps = prompt_gaps(prompt, STYLE_CONFIG, variant=variant)
-        if gaps:
-            listed = "\n".join(f"  - {g}" for g in gaps)
-            raise UserError(
-                f"Prompt does not meet style requirements for {STYLE_CONFIG['name']}:\n"
-                f"{listed}\nRead references/style-template.md and rebuild the prompt."
-            )
-
-        requested_provider = _optional_str_flag(flags, "provider")
-        provider = resolve_provider(requested_provider, mode, env)
-        requested_model = _optional_str_flag(flags, "model")
-        model = resolve_model(mode, provider, requested=requested_model, env=env)
-
-        device = resolve_device(_optional_str_flag(flags, "device"), STYLE_CONFIG)
-        size = resolve_size(_optional_str_flag(flags, "size"), STYLE_CONFIG, device=device)
-        quality = _optional_str_flag(flags, "quality") or "high"
-        if quality not in QUALITY_MAP_OPENAI:
-            choices = ", ".join(QUALITY_MAP_OPENAI)
-            raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
-        frame = validate_frame(_optional_str_flag(flags, "frame"))
-        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
-
-        skill_root = Path(__file__).resolve().parent.parent
-        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
-        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
-        prefix = sanitize_prefix(
-            _optional_str_flag(flags, "prefix") or STYLE_CONFIG.get("prefix", "visualkan")
+    gaps = prompt_gaps(prompt, STYLE_CONFIG, variant=variant)
+    if gaps:
+        listed = "\n".join(f"  - {g}" for g in gaps)
+        raise UserError(
+            f"Prompt does not meet style requirements for {STYLE_CONFIG['name']}:\n"
+            f"{listed}\nRead references/style-template.md and rebuild the prompt."
         )
 
-        sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
-        cfg = get_models_config()
-        print(
-            f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {sizing})",
-            file=sys.stderr,
-        )
+    requested_provider = _optional_str_flag(flags, "provider")
+    provider = resolve_provider(requested_provider, mode, env)
+    requested_model = _optional_str_flag(flags, "model")
+    model = resolve_model(mode, provider, requested=requested_model, env=env)
 
-        data, ext = _fetch_and_prepare_image(
-            provider, model, prompt, size, output_format, env, cfg, quality=quality
-        )
+    device = resolve_device(_optional_str_flag(flags, "device"), STYLE_CONFIG)
+    size = resolve_size(_optional_str_flag(flags, "size"), STYLE_CONFIG, device=device)
+    quality = _optional_str_flag(flags, "quality") or "high"
+    if quality not in QUALITY_MAP_OPENAI:
+        choices = ", ".join(QUALITY_MAP_OPENAI)
+        raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
+    frame = validate_frame(_optional_str_flag(flags, "frame"))
+    timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp"))
 
-        out_path = timestamped_output_path(
-            out_dir, prefix, Path.exists, ext, frame=frame, timestamp=timestamp
-        )
-        _write_exclusive_bytes(out_path, data)
-        print(out_path.resolve().as_posix())
-    finally:
-        if delete_prompt_file and prompt_path is not None and prompt_path.is_file():
-            prompt_path.unlink(missing_ok=True)
+    skill_root = Path(__file__).resolve().parent.parent
+    raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+    out_dir = validate_output_dir(raw_output, skill_root=skill_root, create=False)
+    prefix = sanitize_prefix(
+        _optional_str_flag(flags, "prefix") or STYLE_CONFIG.get("prefix", "visualkan")
+    )
+
+    sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
+    cfg = get_models_config()
+    print(
+        f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {sizing})",
+        file=sys.stderr,
+    )
+
+    data, ext = _fetch_and_prepare_image(
+        provider, model, prompt, size, output_format, env, cfg, quality=quality
+    )
+
+    ensure_output_dir(out_dir)
+    out_path = timestamped_output_path(
+        out_dir, prefix, _path_occupied, ext, frame=frame, timestamp=timestamp
+    )
+    _write_exclusive_bytes(out_path, data)
+    print(out_path.resolve().as_posix())
+    _delete_temp_file_on_success(delete_prompt_file, prompt_path)
 
 
 def cmd_batch_generate(flags, env=None, stdin=None):
@@ -1593,110 +1955,117 @@ def cmd_batch_generate(flags, env=None, stdin=None):
     _validate_allowed_flags(flags, allowed_flags)
 
     input_file = _require_str_flag(flags, "input-file")
-    delete_input_file = bool(flags.get("delete-input-file"))
+    delete_input_file = _parse_bool_flag(flags, "delete-input-file")
     input_path = Path(input_file) if input_file != "-" else None
 
-    try:
-        raw_text = _read_prompt_input(input_file, stdin=stdin)
+    raw_text = _read_prompt_input(input_file, stdin=stdin)
 
-        output_format = _optional_str_flag(flags, "output-format") or "png"
-        mode = format_to_mode(output_format)
-        variant = _optional_str_flag(flags, "variant")
-        frames = _parse_batch_frames(raw_text, STYLE_CONFIG, variant=variant)
+    output_format = _optional_str_flag(flags, "output-format") or "png"
+    mode = format_to_mode(output_format)
+    variant = _optional_str_flag(flags, "variant")
+    frames = _parse_batch_frames(raw_text, STYLE_CONFIG, variant=variant)
 
-        requested_provider = _optional_str_flag(flags, "provider")
-        provider = resolve_provider(requested_provider, mode, env)
-        requested_model = _optional_str_flag(flags, "model")
-        model = resolve_model(mode, provider, requested=requested_model, env=env)
+    requested_provider = _optional_str_flag(flags, "provider")
+    provider = resolve_provider(requested_provider, mode, env)
+    requested_model = _optional_str_flag(flags, "model")
+    model = resolve_model(mode, provider, requested=requested_model, env=env)
 
-        device = resolve_device(_optional_str_flag(flags, "device"), STYLE_CONFIG)
-        size = resolve_size(_optional_str_flag(flags, "size"), STYLE_CONFIG, device=device)
-        quality = _optional_str_flag(flags, "quality") or "high"
-        if quality not in QUALITY_MAP_OPENAI:
-            choices = ", ".join(QUALITY_MAP_OPENAI)
-            raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
+    device = resolve_device(_optional_str_flag(flags, "device"), STYLE_CONFIG)
+    size = resolve_size(_optional_str_flag(flags, "size"), STYLE_CONFIG, device=device)
+    quality = _optional_str_flag(flags, "quality") or "high"
+    if quality not in QUALITY_MAP_OPENAI:
+        choices = ", ".join(QUALITY_MAP_OPENAI)
+        raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
 
-        timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp")) or datetime.now().strftime(
-            TIMESTAMP_FORMAT
-        )
-        skill_root = Path(__file__).resolve().parent.parent
-        raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
-        out_dir = validate_output_dir(raw_output, skill_root=skill_root)
-        prefix = sanitize_prefix(
-            _optional_str_flag(flags, "prefix") or STYLE_CONFIG.get("prefix", "visualkan")
-        )
-        max_workers = _resolve_max_workers(flags.get("max-workers"), len(frames))
+    timestamp = validate_timestamp(_optional_str_flag(flags, "timestamp")) or datetime.now().strftime(
+        TIMESTAMP_FORMAT
+    )
+    skill_root = Path(__file__).resolve().parent.parent
+    raw_output = _optional_str_flag(flags, "output") or DEFAULT_OUTPUT_DIR
+    out_dir = validate_output_dir(raw_output, skill_root=skill_root, create=False)
+    prefix = sanitize_prefix(
+        _optional_str_flag(flags, "prefix") or STYLE_CONFIG.get("prefix", "visualkan")
+    )
+    max_workers = _resolve_max_workers(flags.get("max-workers"), len(frames))
 
-        sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
-        cfg = get_models_config()
-        print(
-            f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, "
-            f"{sizing}, batch {len(frames)} frames, {max_workers} workers)",
-            file=sys.stderr,
-        )
+    sizing = f"aspect {size_to_aspect(size)}" if provider == "openrouter" else size
+    cfg = get_models_config()
+    print(
+        f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, "
+        f"{sizing}, batch {len(frames)} frames, {max_workers} workers)",
+        file=sys.stderr,
+    )
 
-        write_lock = threading.Lock()
+    write_lock = threading.Lock()
 
-        def _run_one(item):
-            try:
-                data, ext = _fetch_and_prepare_image(
-                    provider, model, item["prompt"], size, output_format, env, cfg, quality=quality
+    def _run_one(item):
+        try:
+            data, ext = _fetch_and_prepare_image(
+                provider, model, item["prompt"], size, output_format, env, cfg, quality=quality
+            )
+            with write_lock:
+                ensure_output_dir(out_dir)
+                out_path = timestamped_output_path(
+                    out_dir, prefix, _path_occupied, ext, frame=item["frame"], timestamp=timestamp
                 )
-                with write_lock:
-                    out_path = timestamped_output_path(
-                        out_dir, prefix, Path.exists, ext, frame=item["frame"], timestamp=timestamp
-                    )
-                    _write_exclusive_bytes(out_path, data)
-                return {
-                    "frame": item["frame"],
-                    "status": "ok",
-                    "path": out_path.resolve().as_posix(),
-                }
-            except UserError as err:
-                return {
-                    "frame": item["frame"],
-                    "status": "error",
-                    "error": str(err),
-                }
+                _write_exclusive_bytes(out_path, data)
+            return {
+                "frame": item["frame"],
+                "status": "ok",
+                "path": out_path.resolve().as_posix(),
+            }
+        except UserError as err:
+            return {
+                "frame": item["frame"],
+                "status": "error",
+                "error": str(err),
+            }
+        except Exception as err:
+            return {
+                "frame": item["frame"],
+                "status": "error",
+                "error": f"Unexpected {type(err).__name__}: {_redact_secrets(err)}",
+            }
 
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            futures = [executor.submit(_run_one, item) for item in frames]
-            results = [future.result() for future in futures]
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = [executor.submit(_run_one, item) for item in frames]
+        results = [future.result() for future in futures]
 
-        for res in results:
-            if res["status"] == "ok":
-                print(res["path"])
+    for res in results:
+        if res["status"] == "ok":
+            print(res["path"])
 
-        errors = [res for res in results if res["status"] == "error"]
-        if errors:
-            ok_count = len(results) - len(errors)
-            failed_lines = "\n".join(
-                f"  - Frame {res['frame']}: {res['error']}" for res in errors
-            )
-            raise UserError(
-                f"Batch generation had failures ({ok_count}/{len(results)} succeeded; "
-                f"--timestamp {timestamp}):\n{failed_lines}\n"
-                f"Saved frames remain on disk; retry only the failed frame(s) with --timestamp {timestamp}."
-            )
-    finally:
-        if delete_input_file and input_path is not None and input_path.is_file():
-            input_path.unlink(missing_ok=True)
+    errors = [res for res in results if res["status"] == "error"]
+    if errors:
+        ok_count = len(results) - len(errors)
+        failed_lines = "\n".join(
+            f"  - Frame {res['frame']}: {res['error']}" for res in errors
+        )
+        raise UserError(
+            f"Batch generation had failures ({ok_count}/{len(results)} succeeded; "
+            f"--timestamp {timestamp}):\n{failed_lines}\n"
+            f"Saved frames remain on disk; retry only the failed frame(s) with --timestamp {timestamp}."
+        )
+    _delete_temp_file_on_success(delete_input_file, input_path)
 
 
 RUNTIME_USAGE = """visualkan runtime
 
-  python3 <this file> status [--mode standard|vector|gif|vector-gif]
-  python3 <this file> discover-openrouter [--mode standard]
-  python3 <this file> validate-prompt --prompt-file PATH|- [--variant NAME]
-  python3 <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file]
-  python3 <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file]
-  python3 <this file> generate --prompt-file PATH|- [--timestamp YYYYMMDD_HHMMSS] [options]
-  python3 <this file> batch-generate --input-file PATH|- [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
+  python <this file> status [--mode standard|vector]
+  python <this file> discover-openrouter [--mode standard]
+  python <this file> validate-prompt --prompt-file PATH|- [--variant NAME]
+  python <this file> sanitize-svg --input-file PATH|- [--output DIR] [--prefix NAME] [--frame TAG] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
+  python <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
+  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [options]
+  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
 """
 
 
 def main(argv):
     flags, positional = parse_args(argv)
+    if len(positional) > 1:
+        extra = " ".join(positional[1:])
+        raise UserError(f"Unexpected positional argument(s): {extra}")
     command = positional[0] if positional else None
     if command == "status":
         cmd_status(flags)

@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.1.7 | 2026-12-19 | Security/reliability hardening (P0-01 to P0-09), removal of GIF/animated-GIF output, env-var rename to VISUALKAN_VECTOR_*, DNS-pinned SSRF checks, bounded retries, CI pinning, and 80+ tests |
 | 0.1.6 | 2026-12-16 | YAML frontmatter metadata in companion Markdown briefs and on-demand surgical post-edit guide |
 | 0.1.5 | 2026-12-14 | 1-3 turn wizard interview, OpenRouter default switched to bytedance-seed/seedream-5-5, and transparent route/model resolution with Did-you-mean hints |
 | 0.1.4 | 2026-12-13 | Concurrent multi-frame batch-generate, parallel Auto Mode multi-frame, partial-batch recovery, and optional read-only Step 7b vision QA |
@@ -9,6 +10,16 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.1.7
+
+Stabilization and safety release closing P0 security, data-loss, and supply-chain defects, removing GIF/animated-GIF output (`png` and `svg` only), hardening HTTP/provider contracts, and expanding automated verification.
+
+- **Removed GIF and animated GIF generation (`png` and `svg` only)**: Dropped `gif` mode from `src/shared/models.json`, dropped `gemini-nano-banana-2.1` from `vector` mode, removed `count_gif_frames` and GIF options across `runtime.py`, shared skill partials, `evals/evals.json`, `live_smoke.py`, and docs. Renamed `VISUALKAN_VECTOR_GIF_*` to `VISUALKAN_VECTOR_*` with a warn-only fallback in `v0.1.7` (scheduled for removal in `v0.1.8`).
+- **Strict SVG allowlist and markup detection**: Switched `sanitize_svg` to strip UTF-8 BOM, block `<feImage>`, `<video>`, `<audio>`, `<canvas>`, `<handler>`, and `<listener>`, reject unsafe inline `style` and presentation `url(...)` values, and allow only `#id` fragments or `data:image/(png|jpeg|webp|gif);base64,` URIs across all URI attributes. Updated `detect_format` to strip leading XML comments up to 8 KB and updated `verify_requested_format` to reject SVG/HTML bytes and mismatched raster formats for `png`.
+- **Output, boolean delete, and brief hardening**: Updated `validate_output_dir` to catch dangling symlinks via `is_symlink()`, check `.git` case-insensitively, and defer `mkdir` until right before writing. Added strict `_parse_bool_flag` (`true`/`1`/`false`/`0`/bare flag) and moved input-file deletion out of `finally:` so files delete only after command success. Hardened `format_brief_markdown` with dynamic backtick fences, inline code escaping, Windows drive-prefix stripping, plain code-span outputs (no Markdown links), neutralized raw HTML in notes/specs, and Unicode line-separator scrubbing.
+- **HTTP, retry, SSRF, and provider contracts**: Added per-model `timeout_seconds` (`300s` for `riverflow-v2.6-pro` and `gemini-nano-banana-3`), bounded retries honoring `Retry-After` on `GET` (`429`/`502`/`503`/`504`) and unbilled `POST` `429` only, DNS-pinned HTTPS downloads rejecting non-global IPs and userinfo URLs, whitespace-stripped key checks, secret redaction in HTTP error snippets, explicit `UserError` for unknown providers, OpenAI `draft` mapped to `low`, OpenRouter `quality`/`size` forwarding, Gemini `--quality` ignore notice, unexpected-exception survival in `batch-generate`, calendar-validated timestamps, consistent `(idx, total)` frame tags, `--flag=value`/`--`/duplicate-flag handling, and `"free"` pricing labels.
+- **Build, CI, manifests, and docs**: Aligned `.claude-plugin/marketplace.json` owner to `Davi Muammar` and synced `version` in `scripts/build_skills.py` alongside empty-dir detection, YAML scalar quoting, duplicate skill-name rejection, and strict CLI flag checks. Hardened `scripts/release_notes.py` (`removeprefix`, fenced `#` handling, non-empty plugin name check, `marketplace.json` version check, summary-table check, and `--check-main` tag ancestry check). Pinned GitHub Actions to 40-char SHAs, pinned `skills@1.11.0` and `pytest==9.1.1`, scoped `contents: write` strictly to `publish_release`, passed `${{ ... }}` via `env:`, added `ruff`/`mypy` checks and `live_smoke.py --dry-run` in CI, expanded `channel_smoke` to Ubuntu + Windows, and updated `README.md` and `docs/` (Gemini CLI scope, API billing vs consumer plans, `Pi` row, `~/.agents/skills/` guidance, `--quality`, and Snyk `W013`). Deleted stale `assets/readme/parameters-reference.jpg` and untracked `.vscode/settings.json`.
 
 ### v0.1.6
 
