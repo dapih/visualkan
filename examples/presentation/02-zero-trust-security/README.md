@@ -64,7 +64,7 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-presentation   Format: png     Options: theme=dark
+Style: visualkan-presentation   Format: png     Options: theme=light
 Language: English     Quality: high
 Size: 1536x1024                 Draw feel: normal
 Density: moderate               Frames: 1
@@ -101,6 +101,9 @@ Five concise takeaways displayed vertically on the left half with round cobalt b
 - "3. Assume Breach": Design every boundary assuming an attacker is inside.
 - "4. Micro-Segmentation": Isolate workloads to shrink lateral blast radius.
 - "5. Continuous Monitoring": Watch live signals and revoke risky sessions fast.
+
+COLORS:
+Crisp off-white background (#F8FAFC), deep slate navy text (#1E293B), cobalt blue (#2563EB), emerald green (#059669), and muted amber (#D97706) accents.
 
 DESIGN DETAILS:
 - Restrained geometric accents only, crisp 1.5px vector outlines, ample white space around both halves of the slide.

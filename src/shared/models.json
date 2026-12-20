@@ -32,10 +32,11 @@
       "formats": ["png", "svg"],
       "quality_tiers": ["draft", "standard", "high"],
       "cost_tier": "medium",
+      "billing_unit": "per_token",
       "est_usd_1k_range": "~$0.04-0.12",
       "strength_tag": "sharp text and structured layouts",
       "weakness_tag": "slower at high quality",
-      "as_of": "2026-12-19"
+      "as_of": "2026-12-20"
     },
     "gpt-image-2.6-flare": {
       "label": "GPT Image 2.6 Flare",
@@ -43,10 +44,11 @@
       "formats": ["png", "svg"],
       "quality_tiers": ["draft", "standard", "high"],
       "cost_tier": "low",
+      "billing_unit": "per_token",
       "est_usd_1k_range": "~$0.02-0.06",
       "strength_tag": "fast drafts and quick iteration",
       "weakness_tag": "less dense label precision",
-      "as_of": "2026-12-19"
+      "as_of": "2026-12-20"
     },
     "gemini-nano-banana-3": {
       "label": "Gemini Nano Banana 3",
@@ -55,10 +57,11 @@
       "quality_tiers": [],
       "timeout_seconds": 300,
       "cost_tier": "medium",
+      "billing_unit": "per_image",
       "est_usd_1k_range": "~$0.04-0.10",
       "strength_tag": "strong reasoning and diagram fidelity",
       "weakness_tag": "no quality tier flag",
-      "as_of": "2026-12-19"
+      "as_of": "2026-12-20"
     },
     "gemini-nano-banana-2.1": {
       "label": "Gemini Nano Banana 2.1",
@@ -66,89 +69,97 @@
       "formats": ["png"],
       "quality_tiers": [],
       "cost_tier": "low",
+      "billing_unit": "per_image",
       "est_usd_1k_range": "~$0.02-0.05",
       "strength_tag": "fast raster generation",
       "weakness_tag": "png only, older text rendering",
-      "as_of": "2026-12-19"
+      "as_of": "2026-12-20"
     },
     "bytedance-seed/seedream-5-5": {
       "label": "Seedream 5.5",
       "provider": "openrouter",
       "formats": ["png"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "cost_tier": "low",
-      "est_usd_1k_range": "~$0.03-0.05",
+      "billing_unit": "per_image",
+      "est_usd_1k_range": "~$0.02-0.04",
       "strength_tag": "balanced editorial polish and cost",
-      "weakness_tag": "raster png only",
-      "as_of": "2026-12-19"
+      "weakness_tag": "raster png only, no quality flag",
+      "as_of": "2026-12-20"
     },
     "black-forest-labs/flux-3-1-image": {
       "label": "FLUX 3.1 Image",
       "provider": "openrouter",
       "formats": ["png"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": ["draft", "high"],
       "cost_tier": "medium",
-      "est_usd_1k_range": "~$0.04-0.08",
+      "billing_unit": "per_image",
+      "est_usd_1k_range": "~$0.01-0.05",
       "strength_tag": "clean lighting and visual depth",
-      "weakness_tag": "weaker on tiny table text",
-      "as_of": "2026-12-19"
+      "weakness_tag": "low/high quality only, weaker tiny text",
+      "as_of": "2026-12-20"
     },
     "recraft/recraft-v4.1-flash-v2": {
       "label": "Recraft V4.1 Flash V2",
       "provider": "openrouter",
       "formats": ["png"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "cost_tier": "low",
-      "est_usd_1k_range": "~$0.02-0.04",
+      "billing_unit": "per_image",
+      "est_usd_1k_range": "~$0.007",
       "strength_tag": "fast flat graphic design",
-      "weakness_tag": "raster only on flash variant",
-      "as_of": "2026-12-19"
+      "weakness_tag": "raster only, no quality flag",
+      "as_of": "2026-12-20"
     },
     "recraft/recraft-v4.1-vector": {
       "label": "Recraft V4.1 Vector",
       "provider": "openrouter",
       "formats": ["png", "svg"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "cost_tier": "medium",
-      "est_usd_1k_range": "~$0.04-0.08",
+      "billing_unit": "per_image",
+      "est_usd_1k_range": "~$0.08",
       "strength_tag": "native clean SVG vector paths",
       "weakness_tag": "avoid photorealistic textures",
-      "as_of": "2026-12-19"
+      "as_of": "2026-12-20"
     },
     "sourceful/riverflow-v2.6-pro": {
       "label": "Riverflow V2.6 Pro",
       "provider": "openrouter",
       "formats": ["png"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "timeout_seconds": 300,
       "cost_tier": "high",
-      "est_usd_1k_range": "~$0.08-0.16",
+      "billing_unit": "per_image",
+      "est_usd_1k_range": "~$0.13-0.17",
       "strength_tag": "high-detail typography and composition",
-      "weakness_tag": "higher latency and cost",
-      "as_of": "2026-12-19"
+      "weakness_tag": "higher latency and cost, no quality flag",
+      "as_of": "2026-12-20"
     },
     "qwen/qwen-image-2.1-pro": {
       "label": "Qwen Image 2.1 Pro",
       "provider": "openrouter",
       "formats": ["png"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "cost_tier": "low",
-      "est_usd_1k_range": "~$0.02-0.05",
+      "billing_unit": "per_image",
+      "est_usd_1k_range": "~$0.04-0.05",
       "strength_tag": "strong multilingual label rendering",
-      "weakness_tag": "raster png only",
-      "as_of": "2026-12-19"
+      "weakness_tag": "raster png only, no quality flag",
+      "as_of": "2026-12-20"
     },
     "google/gemini-nano-banana-3": {
       "label": "Nano Banana 3",
       "provider": "openrouter",
       "formats": ["png", "svg"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "timeout_seconds": 300,
       "cost_tier": "medium",
+      "billing_unit": "per_token",
       "est_usd_1k_range": "~$0.05-0.12",
       "strength_tag": "strong reasoning via OpenRouter",
-      "weakness_tag": "longer timeout, intermediary hop",
-      "as_of": "2026-12-19"
+      "weakness_tag": "longer timeout, no quality flag",
+      "as_of": "2026-12-20"
     },
     "openai/gpt-image-2.6-sunburst": {
       "label": "GPT Image 2.6 Sunburst",
@@ -156,21 +167,23 @@
       "formats": ["png", "svg"],
       "quality_tiers": ["draft", "standard", "high"],
       "cost_tier": "medium",
+      "billing_unit": "per_token",
       "est_usd_1k_range": "~$0.05-0.14",
       "strength_tag": "sharp text via OpenRouter",
       "weakness_tag": "intermediary markup over direct API",
-      "as_of": "2026-12-19"
+      "as_of": "2026-12-20"
     },
     "microsoft/mai-image-2.7": {
       "label": "MAI-Image-2.7",
       "provider": "openrouter",
       "formats": ["png"],
-      "quality_tiers": ["draft", "standard", "high"],
+      "quality_tiers": [],
       "cost_tier": "medium",
-      "est_usd_1k_range": "~$0.03-0.07",
+      "billing_unit": "per_token",
+      "est_usd_1k_range": "~$0.03-0.04",
       "strength_tag": "clean enterprise diagram aesthetic",
-      "weakness_tag": "raster png only",
-      "as_of": "2026-12-19"
+      "weakness_tag": "raster png only, no quality flag",
+      "as_of": "2026-12-20"
     }
   },
   "modes": {

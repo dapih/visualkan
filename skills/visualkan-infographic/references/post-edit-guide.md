@@ -25,6 +25,7 @@ Load this guide only when performing a post-generation image edit, localized Ste
 - **Verify the intermediate erased canvas before rendering**: Inspect the erased image specifically for residual text ghosts, shading damage, or clipped borders, arrowheads, and icons before drawing replacement overlays.
 - **Stop and restore immediately on clips**: If a pass clips a border/icon or leaves artifacts, stop immediately, re-measure exact bounds, and restore the affected border strip directly from the approved base image instead of stacking blind retries.
 - **Final QA**: Inspect zoomed crops of every edited region alongside the full image, and verify valid file format and dimensions before reporting completion.
+- **2-round stop-loss**: After two failed localized edit or retry passes on the same defect, stop, report the exact failure, and ask whether to switch strategy or accept the current image.
 
 ## 5. SVG XML edits and zero-API re-theming
 

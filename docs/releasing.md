@@ -6,12 +6,20 @@ Follow these steps to version, verify, and publish releases to `https://github.c
 
 ## Versioning
 
-`VERSION` holds the single bare semver value (for example `0.2.0`). Every release updates:
+`VERSION` holds the single bare semver value (for example `<version>`). Every release updates:
 
 1. `CHANGELOG.md` (summary table row plus `### v<version>` section).
 2. `VERSION` and `pyproject.toml` (`[project].version`).
 3. Pinned tag examples in `docs/installation.md` and `docs/id/installation.md` (`#v<version>`).
 4. Generated skill directories and `.claude-plugin/{plugin,marketplace}.json` via `python scripts/build_skills.py`.
+
+## Pre-release assets and examples checklist
+
+Before tagging a release:
+
+1. Confirm every gallery walkthrough in `examples/*/*/README.md` passes `validate-prompt` and matches the current Step 4 Confirmation Gate fields (`Options:`, `Language:`, `Quality:`, `Output:`, `API calls:`).
+2. Confirm every file under `assets/readme/` is referenced by at least one public doc (`scripts/check_docs_parity.py --strict` enforces this).
+3. Confirm `examples/` provenance tables match the release version when walkthroughs or images are regenerated.
 
 ## Release steps
 
@@ -23,15 +31,21 @@ Follow these steps to version, verify, and publish releases to `https://github.c
 6. Run `python -m pytest -v`.
 7. Validate tag and changelog readiness:
    ```bash
-   python scripts/release_notes.py guard v0.2.0 --check-main
+   python scripts/release_notes.py guard v<version> --check-main
    ```
 8. Commit, tag, and push:
    ```bash
    git add -A
-   git commit -m "chore: release v0.2.0"
-   git tag -a v0.2.0 -m "Release v0.2.0"
+   git commit -m "chore: release v<version>"
+   git tag -a v<version> -m "Release v<version>"
    git push origin main
-   git push origin refs/tags/v0.2.0
+   git push origin refs/tags/v<version>
    ```
 
 Pushing `v<version>` triggers `.github/workflows/release.yml`, which runs the cross-OS verification matrix, static checks (`ruff`, `mypy`), `check_docs_parity.py --strict`, `release_notes.py guard --check-main`, Ubuntu + Windows `npx skills add` channel smoke tests, and GitHub Release publication.
+
+## Rollback and hotfix
+
+- Never force-push `main` or rewrite published release tags.
+- If a shipped release has a regression, revert or fix the defect on a new branch off `main`, merge cleanly after CI passes, and tag the next patch version (`vX.Y.(Z+1)`).
+- Mark the affected GitHub Release with a brief warning note pointing users to the fixed tag (or mark it as a pre-release while the hotfix ships).

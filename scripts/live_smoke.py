@@ -142,7 +142,11 @@ def run_dry_run(providers, modes):
             else:
                 if captured["headers"].get("Authorization") != "Bearer smoke-dummy-key":
                     failures.append(f"{provider}/{mode}: missing Bearer Authorization header")
-                for key in ("model", "aspect_ratio", "size", "quality", "output_format"):
+                has_quality = bool((cfg.get("catalog") or {}).get(model, {}).get("quality_tiers"))
+                required_fields = ("model", "aspect_ratio", "size", "output_format") + (
+                    ("quality",) if has_quality else ()
+                )
+                for key in required_fields:
                     if key not in body:
                         failures.append(f"{provider}/{mode}: missing request field {key}")
                 if body.get("output_format") != output_format:

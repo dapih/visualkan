@@ -13,6 +13,7 @@ import difflib
 import http.client
 import ipaddress
 import json
+import math
 import os
 import re
 import socket
@@ -33,7 +34,7 @@ from typing import Any
 
 # BEGIN_BAKED_CONFIG
 STYLE_CONFIG = {'name': 'visualkan-diagram', 'style_key': 'diagram', 'title': 'Visualkan Diagram', 'description': 'Turn architectures, Mermaid flows, and technical specifications into accurate technical diagrams via an interactive interview.', 'default_size': '1024x1024', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'diagram', 'extra_options': [{'name': 'theme', 'choices': ['light', 'dark'], 'default': 'light'}], 'required_headers': ['CANVAS', 'TITLE', 'DIAGRAM TYPE', 'NODES/ELEMENTS', 'CONNECTIONS', 'TYPOGRAPHY', 'OVERALL FEEL']}
-MODELS_CONFIG = {'schema_version': 2, 'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'url_template': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'url_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'url_template': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'catalog': {'gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.12', 'strength_tag': 'sharp text and structured layouts', 'weakness_tag': 'slower at high quality', 'as_of': '2026-12-19'}, 'gpt-image-2.6-flare': {'label': 'GPT Image 2.6 Flare', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.06', 'strength_tag': 'fast drafts and quick iteration', 'weakness_tag': 'less dense label precision', 'as_of': '2026-12-19'}, 'gemini-nano-banana-3': {'label': 'Gemini Nano Banana 3', 'provider': 'gemini', 'formats': ['png', 'svg'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.10', 'strength_tag': 'strong reasoning and diagram fidelity', 'weakness_tag': 'no quality tier flag', 'as_of': '2026-12-19'}, 'gemini-nano-banana-2.1': {'label': 'Gemini Nano Banana 2.1', 'provider': 'gemini', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'fast raster generation', 'weakness_tag': 'png only, older text rendering', 'as_of': '2026-12-19'}, 'bytedance-seed/seedream-5-5': {'label': 'Seedream 5.5', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.03-0.05', 'strength_tag': 'balanced editorial polish and cost', 'weakness_tag': 'raster png only', 'as_of': '2026-12-19'}, 'black-forest-labs/flux-3-1-image': {'label': 'FLUX 3.1 Image', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.08', 'strength_tag': 'clean lighting and visual depth', 'weakness_tag': 'weaker on tiny table text', 'as_of': '2026-12-19'}, 'recraft/recraft-v4.1-flash-v2': {'label': 'Recraft V4.1 Flash V2', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.04', 'strength_tag': 'fast flat graphic design', 'weakness_tag': 'raster only on flash variant', 'as_of': '2026-12-19'}, 'recraft/recraft-v4.1-vector': {'label': 'Recraft V4.1 Vector', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.04-0.08', 'strength_tag': 'native clean SVG vector paths', 'weakness_tag': 'avoid photorealistic textures', 'as_of': '2026-12-19'}, 'sourceful/riverflow-v2.6-pro': {'label': 'Riverflow V2.6 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'timeout_seconds': 300, 'cost_tier': 'high', 'est_usd_1k_range': '~$0.08-0.16', 'strength_tag': 'high-detail typography and composition', 'weakness_tag': 'higher latency and cost', 'as_of': '2026-12-19'}, 'qwen/qwen-image-2.1-pro': {'label': 'Qwen Image 2.1 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'strong multilingual label rendering', 'weakness_tag': 'raster png only', 'as_of': '2026-12-19'}, 'google/gemini-nano-banana-3': {'label': 'Nano Banana 3', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'timeout_seconds': 300, 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.05-0.12', 'strength_tag': 'strong reasoning via OpenRouter', 'weakness_tag': 'longer timeout, intermediary hop', 'as_of': '2026-12-19'}, 'openai/gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.05-0.14', 'strength_tag': 'sharp text via OpenRouter', 'weakness_tag': 'intermediary markup over direct API', 'as_of': '2026-12-19'}, 'microsoft/mai-image-2.7': {'label': 'MAI-Image-2.7', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'est_usd_1k_range': '~$0.03-0.07', 'strength_tag': 'clean enterprise diagram aesthetic', 'weakness_tag': 'raster png only', 'as_of': '2026-12-19'}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': ['bytedance-seed/seedream-5-5', 'black-forest-labs/flux-3-1-image', 'recraft/recraft-v4.1-flash-v2', 'recraft/recraft-v4.1-vector', 'sourceful/riverflow-v2.6-pro', 'qwen/qwen-image-2.1-pro', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst', 'microsoft/mai-image-2.7']}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3']}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': ['recraft/recraft-v4.1-vector', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst']}}}}
+MODELS_CONFIG = {'schema_version': 2, 'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'url_template': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'url_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'url_template': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'catalog': {'gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.04-0.12', 'strength_tag': 'sharp text and structured layouts', 'weakness_tag': 'slower at high quality', 'as_of': '2026-12-20'}, 'gpt-image-2.6-flare': {'label': 'GPT Image 2.6 Flare', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.02-0.06', 'strength_tag': 'fast drafts and quick iteration', 'weakness_tag': 'less dense label precision', 'as_of': '2026-12-20'}, 'gemini-nano-banana-3': {'label': 'Gemini Nano Banana 3', 'provider': 'gemini', 'formats': ['png', 'svg'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.04-0.10', 'strength_tag': 'strong reasoning and diagram fidelity', 'weakness_tag': 'no quality tier flag', 'as_of': '2026-12-20'}, 'gemini-nano-banana-2.1': {'label': 'Gemini Nano Banana 2.1', 'provider': 'gemini', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'fast raster generation', 'weakness_tag': 'png only, older text rendering', 'as_of': '2026-12-20'}, 'bytedance-seed/seedream-5-5': {'label': 'Seedream 5.5', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.02-0.04', 'strength_tag': 'balanced editorial polish and cost', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}, 'black-forest-labs/flux-3-1-image': {'label': 'FLUX 3.1 Image', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'high'], 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.01-0.05', 'strength_tag': 'clean lighting and visual depth', 'weakness_tag': 'low/high quality only, weaker tiny text', 'as_of': '2026-12-20'}, 'recraft/recraft-v4.1-flash-v2': {'label': 'Recraft V4.1 Flash V2', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.007', 'strength_tag': 'fast flat graphic design', 'weakness_tag': 'raster only, no quality flag', 'as_of': '2026-12-20'}, 'recraft/recraft-v4.1-vector': {'label': 'Recraft V4.1 Vector', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': [], 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.08', 'strength_tag': 'native clean SVG vector paths', 'weakness_tag': 'avoid photorealistic textures', 'as_of': '2026-12-20'}, 'sourceful/riverflow-v2.6-pro': {'label': 'Riverflow V2.6 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'high', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.13-0.17', 'strength_tag': 'high-detail typography and composition', 'weakness_tag': 'higher latency and cost, no quality flag', 'as_of': '2026-12-20'}, 'qwen/qwen-image-2.1-pro': {'label': 'Qwen Image 2.1 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.04-0.05', 'strength_tag': 'strong multilingual label rendering', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}, 'google/gemini-nano-banana-3': {'label': 'Nano Banana 3', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.05-0.12', 'strength_tag': 'strong reasoning via OpenRouter', 'weakness_tag': 'longer timeout, no quality flag', 'as_of': '2026-12-20'}, 'openai/gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.05-0.14', 'strength_tag': 'sharp text via OpenRouter', 'weakness_tag': 'intermediary markup over direct API', 'as_of': '2026-12-20'}, 'microsoft/mai-image-2.7': {'label': 'MAI-Image-2.7', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.03-0.04', 'strength_tag': 'clean enterprise diagram aesthetic', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': ['bytedance-seed/seedream-5-5', 'black-forest-labs/flux-3-1-image', 'recraft/recraft-v4.1-flash-v2', 'recraft/recraft-v4.1-vector', 'sourceful/riverflow-v2.6-pro', 'qwen/qwen-image-2.1-pro', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst', 'microsoft/mai-image-2.7']}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3']}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': ['recraft/recraft-v4.1-vector', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst']}}}}
 THEME_PRESETS = {'schema_version': 1, 'presets': {'editorial-slate': {'label': 'Editorial Slate', 'best_for': 'Reports, technical documentation, infographics, and clean executive slides', 'light': {'bg': '#F8FAFC', 'surface': '#FFFFFF', 'text': '#0F172A', 'muted': '#475569', 'accent': '#1D4ED8', 'accent2': '#0F766E', 'border': '#CBD5E1'}, 'dark': {'bg': '#0F172A', 'surface': '#1E293B', 'text': '#F8FAFC', 'muted': '#CBD5E1', 'accent': '#60A5FA', 'accent2': '#2DD4BF', 'border': '#334155'}}, 'warm-studio': {'label': 'Warm Studio', 'best_for': 'Whiteboards, approachable teaching guides, craft infographics, and storytelling decks', 'light': {'bg': '#FAF6F0', 'surface': '#FFFFFF', 'text': '#2B2118', 'muted': '#5C4B3B', 'accent': '#B45309', 'accent2': '#3F6212', 'border': '#D6C7B7'}, 'dark': {'bg': '#1C1714', 'surface': '#2A221D', 'text': '#F5EFE6', 'muted': '#D4C5B4', 'accent': '#F59E0B', 'accent2': '#A3E635', 'border': '#4A3D34'}}, 'nordic-blueprint': {'label': 'Nordic Blueprint', 'best_for': 'System architectures, sequence diagrams, ER/state charts, and engineering specs', 'light': {'bg': '#F1F5F9', 'surface': '#FFFFFF', 'text': '#0B1E3B', 'muted': '#3B5272', 'accent': '#0369A1', 'accent2': '#1D4ED8', 'border': '#BFD0E0'}, 'dark': {'bg': '#0B1E3B', 'surface': '#132B4F', 'text': '#F8FAFC', 'muted': '#C8D7E8', 'accent': '#38BDF8', 'accent2': '#FBBF24', 'border': '#264673'}}, 'high-contrast-mono': {'label': 'High-Contrast Mono', 'best_for': 'Accessible print diagrams, wireframes, IKEA-style manuals, and crisp monochrome exports', 'light': {'bg': '#FFFFFF', 'surface': '#F4F4F5', 'text': '#09090B', 'muted': '#3F3F46', 'accent': '#18181B', 'accent2': '#2563EB', 'border': '#A1A1AA'}, 'dark': {'bg': '#09090B', 'surface': '#18181B', 'text': '#FAFAFA', 'muted': '#D4D4D8', 'accent': '#F4F4F5', 'accent2': '#60A5FA', 'border': '#52525B'}}}}
 # END_BAKED_CONFIG
 
@@ -75,6 +76,7 @@ MODE_ENV_VARS = {
     },
 }
 STANDARD_ASPECTS = (
+    ("1:1", 1.0),
     ("3:2", 3 / 2),
     ("2:3", 2 / 3),
     ("16:9", 16 / 9),
@@ -82,11 +84,12 @@ STANDARD_ASPECTS = (
     ("4:3", 4 / 3),
     ("3:4", 3 / 4),
 )
-QUALITY_MAP_OPENAI = {
+QUALITY_MAP_API = {
     "draft": "low",
     "standard": "medium",
     "high": "high",
 }
+QUALITY_MAP_OPENAI = QUALITY_MAP_API
 
 MODEL_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+)?$")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -508,12 +511,10 @@ def resolve_size(size, style_config, device=None):
 
 
 def size_to_aspect(size):
-    """Convert WxH pixel string into 1:1 or the nearest standard aspect ratio."""
+    """Convert WxH pixel string into the nearest standard aspect ratio by log-ratio distance."""
     w, h = (int(n) for n in size.split("x"))
-    if w == h:
-        return "1:1"
     ratio = w / h
-    return min(STANDARD_ASPECTS, key=lambda pair: abs(ratio - pair[1]))[0]
+    return min(STANDARD_ASPECTS, key=lambda pair: abs(math.log(ratio / pair[1])))[0]
 
 
 def required_headers_for_style(style_config, variant=None):
@@ -807,7 +808,11 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
 
 
 def _read_bounded(response, max_bytes, label):
-    """Read an HTTP response stream up to max_bytes, failing if exceeded."""
+    """Read an HTTP response stream up to max_bytes, failing if exceeded or compressed."""
+    headers = getattr(response, "headers", None)
+    encoding = (headers.get("Content-Encoding") or "").strip().lower() if headers else ""
+    if encoding and encoding != "identity":
+        raise UserError(f'{label} used unsupported Content-Encoding "{encoding}".')
     data = response.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise UserError(f"{label} exceeded maximum allowed size of {max_bytes} bytes.")
@@ -1064,16 +1069,36 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         if not api_key:
             raise UserError("OPENROUTER_API_KEY is not set.")
         endpoint = _provider_url(cfg, "openrouter")
+        payload = {
+            "model": model,
+            "prompt": prompt,
+            "aspect_ratio": size_to_aspect(size),
+            "size": size,
+            "output_format": output_format,
+        }
+        catalog = cfg.get("catalog")
+        meta = catalog.get(model) if isinstance(catalog, dict) else None
+        tiers = meta.get("quality_tiers") if isinstance(meta, dict) else None
+        if isinstance(tiers, list):
+            if not tiers:
+                if quality != "high":
+                    print(
+                        f'Note: "{model}" does not support --quality; ignoring --quality {quality}.',
+                        file=sys.stderr,
+                    )
+            elif quality in tiers:
+                payload["quality"] = QUALITY_MAP_API[quality]
+            else:
+                payload["quality"] = "high"
+                print(
+                    f'Note: "{model}" supports low/high quality only; mapping --quality {quality} to "high".',
+                    file=sys.stderr,
+                )
+        else:
+            payload["quality"] = QUALITY_MAP_API[quality]
         return post_json(
             endpoint,
-            {
-                "model": model,
-                "prompt": prompt,
-                "aspect_ratio": size_to_aspect(size),
-                "size": size,
-                "quality": quality,
-                "output_format": output_format,
-            },
+            payload,
             {"Authorization": f"Bearer {api_key}"},
             timeout=timeout,
         )
@@ -1082,8 +1107,15 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
     raise UserError(f'Unknown provider "{provider}". Choose one of: {choices}.')
 
 
+SVG_INNERMOST_RE = re.compile(r"<svg\b[^>]*>(?:(?!<svg\b).)*?</svg>", re.DOTALL | re.IGNORECASE)
+
+
 def _extract_svg_from_text(text):
-    match = re.search(r"<svg\b[^>]*>.*?</svg>", text, re.DOTALL | re.IGNORECASE)
+    for fenced in re.findall(r"```[^\n]*\n(.*?)```", text, re.DOTALL):
+        match = SVG_INNERMOST_RE.search(fenced)
+        if match:
+            return match.group(0)
+    match = SVG_INNERMOST_RE.search(text)
     return match.group(0) if match else None
 
 
@@ -1176,6 +1208,27 @@ def extract_image(provider, body, output_format="png"):
         content = first_candidate.get("content")
         raw_parts = content.get("parts") if isinstance(content, dict) else None
         parts: list[Any] = raw_parts if isinstance(raw_parts, list) else []
+        if output_format == "svg":
+            svg_inline = next(
+                (
+                    p
+                    for p in parts
+                    if isinstance(p, dict)
+                    and isinstance(p.get("inlineData"), dict)
+                    and p["inlineData"].get("data")
+                    and str(p["inlineData"].get("mimeType") or "").lower().startswith("image/svg+xml")
+                ),
+                None,
+            )
+            if svg_inline:
+                inline = svg_inline["inlineData"]
+                return {"b64": inline["data"], "mediaType": inline.get("mimeType")}
+            for item in parts:
+                text = item.get("text") if isinstance(item, dict) else None
+                if isinstance(text, str):
+                    svg = _extract_svg_from_text(text)
+                    if svg:
+                        return {"bytes": svg.encode("utf-8"), "mediaType": "image/svg+xml"}
         part = next(
             (
                 p
@@ -1189,19 +1242,15 @@ def extract_image(provider, body, output_format="png"):
         if part:
             inline = part["inlineData"]
             return {"b64": inline["data"], "mediaType": inline.get("mimeType")}
-        if output_format == "svg":
-            for item in parts:
-                text = item.get("text") if isinstance(item, dict) else None
-                if isinstance(text, str):
-                    svg = _extract_svg_from_text(text)
-                    if svg:
-                        return {"bytes": svg.encode("utf-8"), "mediaType": "image/svg+xml"}
         prompt_feedback = body.get("promptFeedback")
         block_reason = prompt_feedback.get("blockReason") if isinstance(prompt_feedback, dict) else None
         finish_reason = first_candidate.get("finishReason")
-        reason = block_reason or finish_reason
-        if reason:
-            raise UserError(f"Gemini blocked or stopped generation ({reason}).")
+        if block_reason:
+            raise UserError(f"Gemini blocked generation ({block_reason}).")
+        if finish_reason == "STOP":
+            raise UserError("Gemini finished without returning image data (finishReason=STOP).")
+        if finish_reason:
+            raise UserError(f"Gemini stopped generation ({finish_reason}).")
         return None
 
     data = body.get("data")
@@ -1308,21 +1357,36 @@ def _is_zero_price(text):
 def _format_pricing(pricing):
     if not isinstance(pricing, dict) or not pricing:
         return "unlisted"
+    saw_numeric = False
     parts = []
     img_cost = _valid_price_number(pricing.get("image"))
     if img_cost is not None:
-        parts.append("free" if _is_zero_price(img_cost) else f"${img_cost}/image")
+        saw_numeric = True
+        if not _is_zero_price(img_cost):
+            parts.append(f"${img_cost}/image")
     mp_cost = _valid_price_number(pricing.get("megapixel"))
     if mp_cost is not None:
-        parts.append("free" if _is_zero_price(mp_cost) else f"${mp_cost}/MP")
+        saw_numeric = True
+        if not _is_zero_price(mp_cost):
+            parts.append(f"${mp_cost}/MP")
+    img_tok = _valid_price_number(pricing.get("image_output")) or _valid_price_number(
+        pricing.get("image_token")
+    )
+    if img_tok is not None:
+        saw_numeric = True
+        if not _is_zero_price(img_tok):
+            parts.append(f"${float(img_tok) * 1_000_000:.2f}/1M img-tok")
     p_cost = _valid_price_number(pricing.get("prompt"))
     c_cost = _valid_price_number(pricing.get("completion"))
     if p_cost is not None or c_cost is not None:
-        if (p_cost is None or _is_zero_price(p_cost)) and (c_cost is None or _is_zero_price(c_cost)):
-            parts.append("free")
-        else:
+        saw_numeric = True
+        if (p_cost is not None and not _is_zero_price(p_cost)) or (
+            c_cost is not None and not _is_zero_price(c_cost)
+        ):
             parts.append(f"in:{p_cost or '?'} out:{c_cost or '?'}/tok")
-    return _clean_md_cell(", ".join(dict.fromkeys(parts))) if parts else "unlisted"
+    if parts:
+        return _clean_md_cell(", ".join(dict.fromkeys(parts)))
+    return "free" if saw_numeric else "unlisted"
 
 
 def format_openrouter_models(items):
@@ -1611,6 +1675,10 @@ def cmd_discover_openrouter(flags, env=None):
     print("--- | --- | --- | ---")
     for row in rows:
         print(f"{row['id']} | {row['provider']} | {row['release_date']} | {row['pricing']}")
+    print(
+        "\nESTIMATE: Live OpenRouter prices may change without notice; "
+        "verify current rates on openrouter.ai before large batches."
+    )
 
 
 def cmd_validate_prompt(flags, stdin=None):
@@ -2148,6 +2216,38 @@ def cmd_read_brief(flags, stdin=None):
     print(json.dumps(parsed, indent=2, ensure_ascii=False))
 
 
+def _normalize_model_id(name):
+    return name.strip().lower().split("/", 1)[-1]
+
+
+def _warn_if_model_mismatch(provider, requested_model, body):
+    """Emit a non-blocking stderr warning when a provider reports a different model."""
+    if not isinstance(body, dict):
+        return
+    returned = body.get("model")
+    if not returned and provider == "gemini":
+        returned = body.get("modelVersion")
+        if not returned:
+            candidates = body.get("candidates")
+            if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict):
+                returned = candidates[0].get("modelVersion")
+    if not isinstance(returned, str) or not returned.strip():
+        return
+    req_norm = _normalize_model_id(requested_model)
+    ret_norm = _normalize_model_id(returned)
+    if (
+        ret_norm == req_norm
+        or ret_norm.startswith(req_norm + "-")
+        or ret_norm.startswith(req_norm + ":")
+    ):
+        return
+    print(
+        f'Warning: requested model "{requested_model}" on {provider}, '
+        f'but response reported "{returned.strip()}".',
+        file=sys.stderr,
+    )
+
+
 def _fetch_and_prepare_image(
     provider, model, prompt, size, output_format, env, cfg, quality="high"
 ):
@@ -2155,6 +2255,7 @@ def _fetch_and_prepare_image(
     body = call_provider(
         provider, model, prompt, size, output_format, env, cfg, quality=quality
     )
+    _warn_if_model_mismatch(provider, model, body)
     image = extract_image(provider, body, output_format=output_format)
     if not image:
         keys = ", ".join((body or {}).keys()) or "(none)"

@@ -64,7 +64,7 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-presentation   Format: png     Options: theme=light
+Style: visualkan-presentation   Format: png     Options: theme=dark
 Language: English     Quality: high
 Size: 1536x1024                 Draw feel: polished
 Density: simple                 Frames: 1
@@ -100,6 +100,9 @@ Three crisp takeaway items stacked vertically along the right third with generou
 - "01  Written Decisions First" in bold white with smaller slate-gray line "Document context and options so teammates read on their own clock."
 - "02  Protected Focus Blocks" in bold white with smaller slate-gray line "Guard long uninterrupted blocks free from instant chat pings."
 - "03  Clear Timezone Handoffs" in bold white with smaller slate-gray line "End every shift with explicit status, blockers, and next owner."
+
+COLORS:
+Deep midnight navy background (#0F172A), crisp white headline text (#F8FAFC), electric cyan (#38BDF8), warm amber (#FBBF24), and mint green (#34D399) accents.
 
 DESIGN DETAILS:
 - Zero clutter or background doodles, relying on deliberate dark negative space and clean geometric contrast.

@@ -11,23 +11,23 @@ OpenRouter dynamic model discovery is enabled for `standard` (`png`) runs only a
 
 ## Model catalog, estimated costs, and strengths
 
-> **ESTIMATE (as of 2026-12-19)**: Dollar ranges below are rough per-image 1K planning estimates. Always verify current provider pricing before running large batches.
+> **ESTIMATE (as of 2026-12-20)**: Dollar ranges below are rough per-image 1K planning estimates. Always verify current provider pricing before running large batches.
 
 | Provider | Model ID | Label | Modes | Est. Cost / 1K | Strengths | Trade-offs |
 | --- | --- | --- | --- | --- | --- | --- |
-| OpenAI | `gpt-image-2.6-sunburst` | GPT Image 2.6 Sunburst | standard, vector | ~$0.04-0.12 | sharp text and structured layouts | slower at high quality |
-| OpenAI | `gpt-image-2.6-flare` | GPT Image 2.6 Flare | standard, vector | ~$0.02-0.06 | fast drafts and quick iteration | less dense label precision |
-| Gemini | `gemini-nano-banana-3` | Gemini Nano Banana 3 | standard, vector | ~$0.04-0.10 | strong reasoning and diagram fidelity | no quality tier flag |
-| Gemini | `gemini-nano-banana-2.1` | Gemini Nano Banana 2.1 | standard | ~$0.02-0.05 | fast raster generation | png only, older text rendering |
-| OpenRouter | `bytedance-seed/seedream-5-5` | Seedream 5.5 | standard | ~$0.03-0.05 | balanced editorial polish and cost | raster png only |
-| OpenRouter | `black-forest-labs/flux-3-1-image` | FLUX 3.1 Image | standard | ~$0.04-0.08 | clean lighting and visual depth | weaker on tiny table text |
-| OpenRouter | `recraft/recraft-v4.1-flash-v2` | Recraft V4.1 Flash V2 | standard | ~$0.02-0.04 | fast flat graphic design | raster only on flash variant |
-| OpenRouter | `recraft/recraft-v4.1-vector` | Recraft V4.1 Vector | standard, vector | ~$0.04-0.08 | native clean SVG vector paths | avoid photorealistic textures |
-| OpenRouter | `sourceful/riverflow-v2.6-pro` | Riverflow V2.6 Pro | standard | ~$0.08-0.16 | high-detail typography and composition | higher latency and cost |
-| OpenRouter | `qwen/qwen-image-2.1-pro` | Qwen Image 2.1 Pro | standard | ~$0.02-0.05 | strong multilingual label rendering | raster png only |
-| OpenRouter | `google/gemini-nano-banana-3` | Nano Banana 3 | standard, vector | ~$0.05-0.12 | strong reasoning via OpenRouter | longer timeout, intermediary hop |
-| OpenRouter | `openai/gpt-image-2.6-sunburst` | GPT Image 2.6 Sunburst | standard, vector | ~$0.05-0.14 | sharp text via OpenRouter | intermediary markup over direct API |
-| OpenRouter | `microsoft/mai-image-2.7` | MAI-Image-2.7 | standard | ~$0.03-0.07 | clean enterprise diagram aesthetic | raster png only |
+| OpenAI | `gpt-image-2.6-sunburst` | GPT Image 2.6 Sunburst | standard, vector | ~$0.04-0.12 (per token) | sharp text and structured layouts | slower at high quality |
+| OpenAI | `gpt-image-2.6-flare` | GPT Image 2.6 Flare | standard, vector | ~$0.02-0.06 (per token) | fast drafts and quick iteration | less dense label precision |
+| Gemini | `gemini-nano-banana-3` | Gemini Nano Banana 3 | standard, vector | ~$0.04-0.10 (per image) | strong reasoning and diagram fidelity | no quality tier flag |
+| Gemini | `gemini-nano-banana-2.1` | Gemini Nano Banana 2.1 | standard | ~$0.02-0.05 (per image) | fast raster generation | png only, older text rendering |
+| OpenRouter | `bytedance-seed/seedream-5-5` | Seedream 5.5 | standard | ~$0.02-0.04 (per image) | balanced editorial polish and cost | raster png only, no quality flag |
+| OpenRouter | `black-forest-labs/flux-3-1-image` | FLUX 3.1 Image | standard | ~$0.01-0.05 (per image) | clean lighting and visual depth | low/high quality only, weaker tiny text |
+| OpenRouter | `recraft/recraft-v4.1-flash-v2` | Recraft V4.1 Flash V2 | standard | ~$0.007 (per image) | fast flat graphic design | raster only, no quality flag |
+| OpenRouter | `recraft/recraft-v4.1-vector` | Recraft V4.1 Vector | standard, vector | ~$0.08 (per image) | native clean SVG vector paths | avoid photorealistic textures |
+| OpenRouter | `sourceful/riverflow-v2.6-pro` | Riverflow V2.6 Pro | standard | ~$0.13-0.17 (per image) | high-detail typography and composition | higher latency and cost, no quality flag |
+| OpenRouter | `qwen/qwen-image-2.1-pro` | Qwen Image 2.1 Pro | standard | ~$0.04-0.05 (per image) | strong multilingual label rendering | raster png only, no quality flag |
+| OpenRouter | `google/gemini-nano-banana-3` | Nano Banana 3 | standard, vector | ~$0.05-0.12 (per token) | strong reasoning via OpenRouter | longer timeout, no quality flag |
+| OpenRouter | `openai/gpt-image-2.6-sunburst` | GPT Image 2.6 Sunburst | standard, vector | ~$0.05-0.14 (per token) | sharp text via OpenRouter | intermediary markup over direct API |
+| OpenRouter | `microsoft/mai-image-2.7` | MAI-Image-2.7 | standard | ~$0.03-0.04 (per token) | clean enterprise diagram aesthetic | raster png only, no quality flag |
 
 ## Route and model resolution playbooks
 
@@ -77,7 +77,7 @@ export VISUALKAN_VECTOR_MODEL="<model-id>"
 
 ## Runtime CLI subcommands and JSON schemas
 
-- `--quality draft|standard|high`: OpenAI (`draft`=`low`, `standard`=`medium`, `high`=`high`) and OpenRouter; ignored with stderr note on Gemini.
+- `--quality draft|standard|high`: Maps to `low`/`medium`/`high` on OpenAI and supported OpenRouter models (on `flux-3-1-image`, `standard` maps to `high`); ignored with a stderr note on models without quality tiers.
 - `--frame XofY` / `--timestamp YYYYMMDD_HHMMSS` / `--prompt-file -` / `--delete-prompt-file [true|false]` / `--delete-input-file [true|false]`.
 - `validate-prompt --prompt-file - [--variant NAME]`: Checks `>=300` words, required non-empty headers, and unresolved brackets.
 - `batch-generate --input-file - --output "<dir>" --timestamp "<YYYYMMDD_HHMMSS>" [--max-workers N]`: Pre-validates all frames (max `10`) before calling APIs concurrently. Input schema: `{"frames": [{"frame": "1of3", "prompt": "..."}]}`.

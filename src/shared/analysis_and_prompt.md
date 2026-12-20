@@ -36,7 +36,7 @@ Build a 300+ word prompt directly from `style-template.md`:
 - Keep every required ALL-CAPS header spelled cleanly at line start and non-empty.
 - Resolve draw-level branches (`sketch`/`normal`/`polished`) into plain prose for the chosen level only.
 - Remove every non-literal bracket instruction (`[...]`); keep only quoted wireframe literals such as `"[Image]"`.
-- Specify explicit positions, output-language strings, concrete icons, and named colors.
+- Specify explicit positions, concrete icons, and named colors. **Language Lock**: keep all visible titles, labels, and callouts in the chosen output language unless bilingual text was requested.
 - **SVG modifier**: For `svg`, require flat solid fills, clean closed paths, and zero paper grain, smudges, gradients, or drop shadows.
 - **`multi-frame` series** (3 to 5 recommended, up to 10 runtime max; include `"this is frame X of Y in a series"` and hold palette, typography, and anchors steady): follow `multi_frame_mode` from `## Style defaults` (`progressive-build` adds sections incrementally, `slide-deck` gives one narrative beat per slide, `user-flow` renders connected screens sharing device frame and navigation state).
 

@@ -621,9 +621,44 @@ def test_call_provider_and_extract_image_contracts(monkeypatch, capsys):
         quality="draft",
     )
     assert captured[-1]["body"]["size"] == "1536x1024"
-    assert captured[-1]["body"]["quality"] == "draft"
+    assert "quality" not in captured[-1]["body"]
     assert captured[-1]["body"]["aspect_ratio"] == "3:2"
     assert captured[-1]["timeout"] == 300
+    assert "ignoring --quality draft" in capsys.readouterr().err
+
+    runtime.call_provider(
+        "openrouter",
+        "openai/gpt-image-2.6-sunburst",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"OPENROUTER_API_KEY": "or-k"},
+        quality="draft",
+    )
+    assert captured[-1]["body"]["quality"] == "low"
+
+    runtime.call_provider(
+        "openrouter",
+        "black-forest-labs/flux-3-1-image",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"OPENROUTER_API_KEY": "or-k"},
+        quality="standard",
+    )
+    assert captured[-1]["body"]["quality"] == "high"
+    assert "low/high quality only" in capsys.readouterr().err
+
+    runtime.call_provider(
+        "openrouter",
+        "acme/unlisted-image-model",
+        "Explain DNS",
+        "1536x1024",
+        "png",
+        {"OPENROUTER_API_KEY": "or-k"},
+        quality="draft",
+    )
+    assert captured[-1]["body"]["quality"] == "low"
 
     with pytest.raises(runtime.UserError, match='Unknown provider "bogus"'):
         runtime.call_provider(
@@ -2134,5 +2169,130 @@ def test_write_exclusive_bytes_is_atomic_and_preserves_existing_file(tmp_path):
         runtime._write_exclusive_bytes(target, b"overwrite attempt")
     assert target.read_bytes() == b"first content"
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_size_to_aspect_log_ratio_and_near_square():
+    assert runtime.size_to_aspect("1000x999") == "1:1"
+    assert runtime.size_to_aspect("999x1000") == "1:1"
+    assert runtime.size_to_aspect("1024x1024") == "1:1"
+    assert runtime.size_to_aspect("1536x1024") == "3:2"
+    assert runtime.size_to_aspect("1024x1536") == "2:3"
+    # Symmetric log-ratio pairing across portrait vs landscape
+    landscape = runtime.size_to_aspect("1200x1024")
+    portrait = runtime.size_to_aspect("1024x1200")
+    assert (landscape, portrait) in {("1:1", "1:1"), ("4:3", "3:4")}
+
+
+def test_gemini_svg_extraction_precedence_unclosed_prose_and_stop_reason():
+    svg_xml = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
+    raster_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nraster").decode("ascii")
+    svg_b64 = base64.b64encode(svg_xml.encode("utf-8")).decode("ascii")
+
+    # SVG text part wins over raster inlineData in svg mode
+    resp_both = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {"inlineData": {"data": raster_b64, "mimeType": "image/png"}},
+                        {"text": f"Here is the <svg> diagram:\n```xml\n{svg_xml}\n```"},
+                    ]
+                }
+            }
+        ]
+    }
+    extracted = runtime.extract_image("gemini", resp_both, output_format="svg")
+    assert extracted is not None and extracted["mediaType"] == "image/svg+xml"
+    assert extracted["bytes"] == svg_xml.encode("utf-8")
+
+    # Direct image/svg+xml inlineData wins over raster inlineData
+    resp_svg_inline = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {"inlineData": {"data": raster_b64, "mimeType": "image/png"}},
+                        {"inlineData": {"data": svg_b64, "mimeType": "image/svg+xml"}},
+                    ]
+                }
+            }
+        ]
+    }
+    extracted_inline = runtime.extract_image("gemini", resp_svg_inline, output_format="svg")
+    assert extracted_inline is not None and extracted_inline["mediaType"] == "image/svg+xml"
+    assert extracted_inline["b64"] == svg_b64
+
+    # Unclosed <svg> mention in prose does not swallow into real <svg>...</svg>
+    prose = f"Output an <svg> element directly.\n{svg_xml}"
+    assert runtime._extract_svg_from_text(prose) == svg_xml
+
+    # STOP without image data reports clear message, not "blocked"
+    with pytest.raises(runtime.UserError, match="finished without returning image data"):
+        runtime.extract_image(
+            "gemini", {"candidates": [{"finishReason": "STOP", "content": {"parts": []}}]}
+        )
+
+
+def test_read_bounded_rejects_compressed_content_encoding():
+    class FakeResp:
+        def __init__(self, payload, encoding=None):
+            self._payload = payload
+            self.headers = {} if encoding is None else {"Content-Encoding": encoding}
+
+        def read(self, n=-1):
+            return self._payload[:n]
+
+    assert runtime._read_bounded(FakeResp(b"ok"), 10, "test") == b"ok"
+    assert runtime._read_bounded(FakeResp(b"ok", "identity"), 10, "test") == b"ok"
+    with pytest.raises(runtime.UserError, match='Content-Encoding "gzip"'):
+        runtime._read_bounded(FakeResp(b"compressed", "gzip"), 10, "test")
+
+
+def test_warn_if_model_mismatch_is_non_blocking_and_handles_prefixes_and_suffixes(capsys):
+    runtime._warn_if_model_mismatch("openai", "gpt-image-2.6-sunburst", {"model": "gpt-image-2.6-sunburst"})
+    runtime._warn_if_model_mismatch(
+        "openrouter", "openai/gpt-image-2.6-sunburst", {"model": "gpt-image-2.6-sunburst"}
+    )
+    runtime._warn_if_model_mismatch(
+        "gemini", "gemini-nano-banana-3", {"modelVersion": "gemini-nano-banana-3-001"}
+    )
+    runtime._warn_if_model_mismatch("openai", "gpt-image-2.6-sunburst", {"data": []})
+    assert capsys.readouterr().err == ""
+
+    runtime._warn_if_model_mismatch("openrouter", "bytedance-seed/seedream-5-5", {"model": "other/model"})
+    err = capsys.readouterr().err
+    assert "Warning: requested model" in err and "other/model" in err
+
+
+def test_format_pricing_handles_image_output_tokens_and_discover_footer(monkeypatch, capsys):
+    assert (
+        runtime._format_pricing(
+            {"prompt": "0", "completion": "0", "image_output": "0.0000311377245508982"}
+        )
+        == "$31.14/1M img-tok"
+    )
+    assert (
+        runtime._format_pricing({"prompt": "0", "completion": "0", "image_token": "0.00001"})
+        == "$10.00/1M img-tok"
+    )
+    assert runtime._format_pricing({"prompt": "0", "completion": "0"}) == "free"
+    assert runtime._format_pricing({}) == "unlisted"
+
+    monkeypatch.setattr(
+        runtime,
+        "discover_openrouter_models",
+        lambda env, mode="standard": [
+            {
+                "id": "acme/img-pro",
+                "provider": "acme",
+                "release_date": "2026-12-20",
+                "pricing": "$31.14/1M img-tok",
+            }
+        ],
+    )
+    runtime.cmd_discover_openrouter({"mode": "standard"}, env={"OPENROUTER_API_KEY": "k"})
+    out = capsys.readouterr().out
+    assert "acme/img-pro" in out
+    assert "ESTIMATE:" in out
 
 

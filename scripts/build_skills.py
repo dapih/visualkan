@@ -132,9 +132,10 @@ def _catalog_model_rows(models_config):
                         "label": meta.get("label", mid),
                         "modes": ", ".join(mode_map.get(mid, [])),
                         "est_cost": meta.get("est_usd_1k_range", "unlisted"),
+                        "billing_unit": meta.get("billing_unit", "per_image"),
                         "strength": meta.get("strength_tag", "general"),
                         "weakness": meta.get("weakness_tag", "verify provider specs"),
-                        "as_of": meta.get("as_of", "2026-12-19"),
+                        "as_of": meta.get("as_of", "2026-12-20"),
                     }
                 )
     return rows
@@ -168,9 +169,10 @@ def build_api_models_markdown(models_config):
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in catalog_rows:
+        unit = row["billing_unit"].replace("_", " ")
         lines.append(
             f"| {row['provider']} | `{row['id']}` | {row['label']} | {row['modes']} "
-            f"| {row['est_cost']} | {row['strength']} | {row['weakness']} |"
+            f"| {row['est_cost']} ({unit}) | {row['strength']} | {row['weakness']} |"
         )
 
     lines.extend(
@@ -224,7 +226,7 @@ def build_api_models_markdown(models_config):
             "",
             "## Runtime CLI subcommands and JSON schemas",
             "",
-            "- `--quality draft|standard|high`: OpenAI (`draft`=`low`, `standard`=`medium`, `high`=`high`) and OpenRouter; ignored with stderr note on Gemini.",
+            "- `--quality draft|standard|high`: Maps to `low`/`medium`/`high` on OpenAI and supported OpenRouter models (on `flux-3-1-image`, `standard` maps to `high`); ignored with a stderr note on models without quality tiers.",
             "- `--frame XofY` / `--timestamp YYYYMMDD_HHMMSS` / `--prompt-file -` / `--delete-prompt-file [true|false]` / `--delete-input-file [true|false]`.",
             "- `validate-prompt --prompt-file - [--variant NAME]`: Checks `>=300` words, required non-empty headers, and unresolved brackets.",
             "- `batch-generate --input-file - --output \"<dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\" [--max-workers N]`: Pre-validates all frames (max `10`) before calling APIs concurrently. Input schema: `{\"frames\": [{\"frame\": \"1of3\", \"prompt\": \"...\"}]}`.",

@@ -720,3 +720,19 @@ def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
     _git("commit", "-m", "update en only")
     _, warn_stale = check_docs_parity.check_parity(git_dir)
     assert any("Stale translation: README.md" in w for w in warn_stale)
+
+    # v0.2.2 schema, catalog, prompt guards, and releasing doc checks
+    pres_cfg = json.loads((ROOT / "src" / "styles" / "presentation" / "style.json").read_text(encoding="utf-8"))
+    assert "COLORS" in pres_cfg["required_headers"]
+    models_cfg = json.loads((ROOT / "src" / "shared" / "models.json").read_text(encoding="utf-8"))
+    for mid, meta in models_cfg["catalog"].items():
+        assert meta.get("billing_unit") in ("per_image", "per_token"), f"{mid} missing valid billing_unit"
+    assert "2-round stop-loss" in (ROOT / "src" / "shared" / "post_edit_guide.md").read_text(encoding="utf-8")
+    gm_v022 = (ROOT / "src" / "shared" / "generation_and_models.md").read_text(encoding="utf-8")
+    for status_word in ("COMPLETE", "PARTIAL", "BLOCKED"):
+        assert status_word in gm_v022
+    assert "Language Lock" in (ROOT / "src" / "shared" / "analysis_and_prompt.md").read_text(encoding="utf-8")
+    releasing_text = (ROOT / "docs" / "releasing.md").read_text(encoding="utf-8")
+    assert "v0.2.0" not in releasing_text
+    assert "## Rollback and hotfix" in releasing_text
+    assert "## Pre-release assets and examples checklist" in releasing_text
