@@ -31,7 +31,6 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
-
 # --- constants.py ---
 
 # BEGIN_BAKED_CONFIG

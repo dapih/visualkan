@@ -115,7 +115,7 @@ def assemble_runtime_template(runtime_src_dir: Path) -> str:
         "",
     ]
     header.extend(_format_stdlib_imports(plain_imports, from_imports))
-    assembled = "\n".join(header) + "\n\n\n" + "\n\n\n".join(sections) + "\n"
+    assembled = "\n".join(header) + "\n\n" + "\n\n\n".join(sections) + "\n"
     if "# BEGIN_BAKED_CONFIG" not in assembled or "# END_BAKED_CONFIG" not in assembled:
         raise ValueError("Assembled runtime template is missing baked config markers.")
     ast.parse(assembled, filename="runtime.py")
