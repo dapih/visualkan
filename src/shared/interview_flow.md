@@ -17,7 +17,7 @@ Run a calm wizard asking **only unanswered questions**, default option first (`(
 - **Facts are the agent's job**: Never ask the user to re-enter facts already in chat, Mermaid, or a brief.
 - **Two-speed interview**:
   - **Fast Lane**: Mention on turn 1 that replying `"use defaults"` or `"yes"` accepts recommended defaults and skips to Step 3 and Step 4 (when content meets the density floor).
-  - **Deep Lane / `plan_only`**: If the user asks to plan carefully or set `plan_only`, include deeper adaptive questions and stop after Step 3 and Step 4 without generating.
+  - **Deep Lane / `plan_only`**: When planning carefully or using `plan_only`, order questions by blast radius (scope before styling), run a 4-lens check (audience, `"So What?"` takeaway, missing real facts, crowding), and stop after Step 3 and Step 4 without generating.
 - **Delivery mode**: With an interactive tabbed tool (`ask_question`/`AskUserQuestion`), send **at most 3 questions per turn** (1 to 2 turns). In plain text, ask 1 question at a time or 2 to 3 closely related defaults.
 - **Dependency-frontier batching**: Ask parent options before dependent ones (for example, always ask `device` before `size` whenever `device` appears in `## Style defaults`).
 

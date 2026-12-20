@@ -1,4 +1,4 @@
-<!-- translated-from-commit: 403bbee -->
+<!-- translated-from-commit: 71cf4ee -->
 <div align="center">
 
 # Visualkan
@@ -239,23 +239,13 @@ source ~/.bashrc
 
 ## Model yang didukung
 
-### Pembuatan gambar standar (`png`)
-
-| Penyedia | Variabel lingkungan | Model | Default |
+| Penyedia | Variabel lingkungan | Default `png` (`standard`) | Default `svg` (`vector`) |
 | --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
-| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst`, `microsoft/mai-image-2.7` | `bytedance-seed/seedream-5-5` |
-
-### Vektor statis (`svg` dalam mode `vector`)
-
-| Penyedia | Variabel lingkungan | Model | Default |
-| --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
+| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
+| OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5` | `recraft/recraft-v4.1-vector` |
 
-Output GIF dan animasi GIF telah dihapus sejak `v0.1.7`. Untuk mengganti warna SVG tanpa biaya API, gunakan `retheme-svg` dengan preset tema bawaan di `references/themes/`.
+Lihat [docs/user-guide.md](docs/user-guide.md#generation-modes-formats-and-models) untuk katalog kurasi lengkap 13 model (`standard` dan `vector`), atau jalankan `visualkan_runtime.py status --mode <standard|vector>`. Output GIF dan animasi GIF telah dihapus sejak `v0.1.7`. Untuk mengganti warna SVG tanpa biaya API, gunakan `retheme-svg` dengan preset tema bawaan di `references/themes/`.
 
 ### Override penyedia dan model default (opsional)
 

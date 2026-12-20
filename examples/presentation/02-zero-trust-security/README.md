@@ -64,10 +64,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-presentation   Format: png
+Style: visualkan-presentation   Format: png     Options: theme=dark
+Language: English     Quality: high
 Size: 1536x1024                 Draw feel: normal
 Density: moderate               Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Zero Trust enforces continuous verification, least privilege, and micro-segmentation around every request.
 Sections: 1. Verify Explicitly, 2. Least Privilege Access, 3. Assume Breach, 4. Micro-Segmentation, 5. Continuous Monitoring

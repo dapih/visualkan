@@ -64,10 +64,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-presentation   Format: png
+Style: visualkan-presentation   Format: png     Options: theme=light
+Language: English     Quality: high
 Size: 1536x1024                 Draw feel: polished
 Density: simple                 Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Written decisions, protected focus blocks, and explicit timezone handoffs reinforce an async-first remote team.
 Sections: 1. Written Decisions First, 2. Protected Focus Blocks, 3. Clear Timezone Handoffs

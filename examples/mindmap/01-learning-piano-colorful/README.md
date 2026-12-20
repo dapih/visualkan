@@ -67,10 +67,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-mindmap   Variant: colorful   Format: png
+Style: visualkan-mindmap   Variant: colorful   Format: png     Options: variant=colorful, theme=light
+Language: English     Quality: high
 Size: 1536x1024            Draw feel: normal
 Density: moderate          Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Five connected practice areas help beginners learn piano steadily.
 Sections: 1. Posture and Keys, 2. Reading Music, 3. Rhythm and Timing, 4. Basic Chords, 5. Daily Practice

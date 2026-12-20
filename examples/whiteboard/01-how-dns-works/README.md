@@ -78,10 +78,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-whiteboard   Format: png
+Style: visualkan-whiteboard   Format: png     Options: theme=light
+Language: English     Quality: high
 Size: 1536x1024               Draw feel: normal
 Density: moderate             Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: How a browser translates a domain name into an IP address through caches and three DNS server tiers.
 Sections: 1. Browser and OS Cache, 2. Recursive Resolver, 3. Root Nameserver, 4. TLD Nameserver, 5. Authoritative Nameserver, 6. IP Returned to Browser

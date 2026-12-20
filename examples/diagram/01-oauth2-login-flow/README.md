@@ -68,10 +68,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-diagram   Format: png
+Style: visualkan-diagram   Format: png     Options: theme=light
+Language: English     Quality: high
 Size: 1024x1024            Draw feel: polished
 Density: moderate          Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: OAuth 2.0 exchanges an authorization code on the secure backend rather than exposing tokens to the browser.
 Sections: 1. Login Redirect, 2. User Consent and Code Return, 3. Backend Code Exchange, 4. Access Token Issued, 5. Authenticated API Session

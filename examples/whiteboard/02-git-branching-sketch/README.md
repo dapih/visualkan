@@ -67,10 +67,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-whiteboard   Format: png
+Style: visualkan-whiteboard   Format: png     Options: theme=light
+Language: English     Quality: high
 Size: 1536x1024               Draw feel: sketch
 Density: simple               Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Teammates protect main by working on a feature branch and reviewing changes through a pull request before merging.
 Sections: 1. Protected Main Branch, 2. Feature Branch and Commits, 3. Pull Request Review, 4. Clean Merge to Main

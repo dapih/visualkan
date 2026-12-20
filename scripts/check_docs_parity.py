@@ -3,6 +3,7 @@
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -79,6 +80,47 @@ def check_links(root: Path, rel_paths: list[str]) -> list[str]:
     return errors
 
 
+def _git_output(root: Path, args: list[str]) -> str | None:
+    """Run a read-only git command in root; return stripped stdout or None on failure."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip()
+
+
+def _check_translation_staleness(root: Path, en_rel: str, id_rel: str, marker_sha: str) -> str | None:
+    """Warn if en_rel changed since marker_sha without a newer/same-commit update to id_rel."""
+    if not (root / ".git").exists():
+        return None
+    if _git_output(root, ["cat-file", "-e", f"{marker_sha}^{{commit}}"]) is None:
+        return None
+    changed_en = _git_output(root, ["diff", "--name-only", f"{marker_sha}..HEAD", "--", en_rel])
+    if not changed_en:
+        return None
+    en_sha = _git_output(root, ["log", "-1", "--format=%H", "--", en_rel])
+    id_sha = _git_output(root, ["log", "-1", "--format=%H", "--", id_rel])
+    if en_sha and id_sha:
+        # Synchronized same-commit update or ID updated after EN
+        anc = subprocess.run(
+            ["git", "-C", str(root), "merge-base", "--is-ancestor", en_sha, id_sha],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )
+        if anc.returncode == 0:
+            return None
+    return f"Stale translation: {en_rel} changed after {id_rel} (marker {marker_sha})"
+
+
 def check_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) across Tier 1 EN+ID docs, links, and assets/readme/."""
     errors: list[str] = []
@@ -97,8 +139,13 @@ def check_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
         en_text = en_path.read_text(encoding="utf-8")
         id_text = id_path.read_text(encoding="utf-8")
 
-        if not MARKER_RE.search(id_text):
+        marker_match = MARKER_RE.search(id_text)
+        if not marker_match:
             warnings.append(f"Missing translated-from-commit marker in {id_rel}")
+        else:
+            stale_msg = _check_translation_staleness(root, en_rel, id_rel, marker_match.group(1))
+            if stale_msg:
+                warnings.append(stale_msg)
 
         en_clean, en_blocks = _strip_fenced_blocks(en_text)
         id_clean, id_blocks = _strip_fenced_blocks(id_text)

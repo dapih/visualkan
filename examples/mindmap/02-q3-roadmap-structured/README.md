@@ -65,10 +65,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-mindmap   Variant: structured   Format: png
+Style: visualkan-mindmap   Variant: structured   Format: png     Options: variant=structured, theme=light
+Language: English     Quality: high
 Size: 1536x1024            Draw feel: polished
 Density: moderate          Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Five Q3 product workstreams aligned with priority tags and delivery status badges.
 Sections: 1. Core API, 2. Onboarding, 3. Mobile App, 4. Reliability, 5. Billing

@@ -62,10 +62,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-mockup   Device: mobile   Format: png
+Style: visualkan-mockup   Device: mobile   Format: png     Options: device=mobile, fidelity=wireframe, theme=light
+Language: English     Quality: high
 Size: 1024x1536           Draw feel: polished
 Density: moderate         Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Mobile habit tracker home screen displaying daily progress and one-tap habit toggles.
 Sections: 1. Top Greeting Header, 2. Progress Summary Card, 3. Today Checklist, 4. Quick Add Button, 5. Bottom Navigation Bar

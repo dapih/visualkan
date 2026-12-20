@@ -1,4 +1,4 @@
-<!-- translated-from-commit: 403bbee -->
+<!-- translated-from-commit: 71cf4ee -->
 [Beranda](../../README.id.md) · **Mulai Cepat** · [Instalasi](installation.md) · [Contoh](../../examples/README.md) · [Panduan Pengguna (EN)](../user-guide.md) · [Parameter (EN)](../parameters.md) · [Pemecahan Masalah (EN)](../troubleshooting.md) · [FAQ (EN)](../faq.md) · [EN](../quick-start.md) | **ID**
 
 # Mulai cepat

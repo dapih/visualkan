@@ -384,28 +384,16 @@ See [Installation and configuration](docs/installation.md#image-generation-setup
 
 ## Supported models
 
-### Standard image generation (`png`)
-
-| Provider | API key variable | Models | Default |
+| Provider | API key variable | Default `png` model (`standard`) | Default `svg` model (`vector`) |
 | --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
-| Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5`, `black-forest-labs/flux-3-1-image`, `recraft/recraft-v4.1-flash-v2`, `recraft/recraft-v4.1-vector`, `sourceful/riverflow-v2.6-pro`, `qwen/qwen-image-2.1-pro`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst`, `microsoft/mai-image-2.7` | `bytedance-seed/seedream-5-5` |
-
-When you use OpenRouter for standard `png` images, Visualkan can fetch the live OpenRouter image catalog with provider, release date, and pricing details.
-
-### Static vector (`svg` in `vector` mode)
-
-| Provider | API key variable | Models | Default |
-| --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `gpt-image-2.6-sunburst` |
+| OpenAI | `OPENAI_API_KEY` | `gpt-image-2.6-sunburst` | `gpt-image-2.6-sunburst` |
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3` | `gemini-nano-banana-3` |
-| OpenRouter | `OPENROUTER_API_KEY` | `recraft/recraft-v4.1-vector`, `google/gemini-nano-banana-3`, `openai/gpt-image-2.6-sunburst` | `recraft/recraft-v4.1-vector` |
+| OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5` | `recraft/recraft-v4.1-vector` |
 
-For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes), your AI agent can also write deterministic SVG directly and validate it with the runtime's `sanitize-svg` guard.
+See [docs/user-guide.md](docs/user-guide.md#generation-modes-formats-and-models) for the complete 13-model curated catalog (`standard` and `vector`), or run `visualkan_runtime.py status --mode <standard|vector>`. For structured styles (`diagram`, `structured` mindmaps, and `mockup` wireframes), your AI agent can also write deterministic SVG directly and validate it with the runtime's `sanitize-svg` guard.
 
 > [!NOTE]
-> Visualkan supports `png` (`standard` mode) and `svg` (`vector` mode). Animated GIF and static GIF output were removed in `v0.1.7`. OpenRouter live model discovery is disabled for `vector` mode, which defaults to `recraft/recraft-v4.1-vector`. Native Auto Mode tools typically output raster PNG or WebP images rather than SVG.
+> Visualkan supports `png` (`standard` mode) and `svg` (`vector` mode). Animated GIF and static GIF output were removed in `v0.1.7`. OpenRouter live model discovery is enabled for `standard` (`png`) runs and disabled for `vector` (`svg`) mode. Native Auto Mode tools typically output raster PNG or WebP images rather than SVG.
 
 ### Optional default provider and model overrides
 

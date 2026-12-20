@@ -3,7 +3,7 @@
 ### Mode routing
 
 Detect mode by capability, not product name:
-- **Auto Mode**: Default when the current harness exposes a built-in image tool (`generate_image`, `image_generation`, or an `image-generator` subagent) and API Mode was not requested. Zero API key needed.
+- **Auto Mode**: Default when the current harness exposes a built-in image tool (`generate_image`, `image_generation`, `GenerateImage`, `experimental.image_generate`, `image_generate`, or an `image-generator` subagent) and API Mode was not requested. Zero API key needed.
 - **API Mode**: Default when no built-in image tool is present, or when the user requests API Mode, a provider, or a model. Read `<skill-dir>/references/api-models.md` for OS Python commands, model cost/strengths, discovery, env vars, and JSON schemas. Run `<skill-dir>/scripts/visualkan_runtime.py` (`python3` on macOS/Linux/WSL; `python` or `py -3` on Windows, avoiding Store stubs):
 
 ```bash

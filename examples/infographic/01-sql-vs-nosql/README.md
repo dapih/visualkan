@@ -67,10 +67,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-infographic   Format: png
+Style: visualkan-infographic   Format: png     Options: layout=comparison, theme=light
+Language: English     Quality: high
 Size: 1024x1536                Draw feel: polished
 Density: moderate              Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: SQL databases favor rigid schemas and strong consistency, while NoSQL databases favor flexible models and horizontal scale.
 Sections: 1. Data Model, 2. Schema Rules, 3. Scaling Strategy, 4. Consistency and Transactions, 5. Best Fit Use Cases

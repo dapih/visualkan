@@ -80,10 +80,12 @@ flowchart TD
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-diagram   Format: png
+Style: visualkan-diagram   Format: png     Options: theme=light
+Language: English     Quality: high
 Size: 1024x1024            Draw feel: normal
 Density: moderate          Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: E-commerce checkout validates inventory, processes card or wallet payment inside a grouped subgraph, and confirms the order.
 Sections: 1. Cart Ready, 2. Validate Stock, 3. Notify User, 4. Payment Subgraph, 5. Confirm Order

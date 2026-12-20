@@ -2124,4 +2124,15 @@ def test_ssrf_blocks_trailing_dot_localhost_multicast_and_nat64_private_ips():
         runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=good_resolver)
 
 
+def test_write_exclusive_bytes_is_atomic_and_preserves_existing_file(tmp_path):
+    target = tmp_path / "brief.md"
+    runtime._write_exclusive_bytes(target, b"first content")
+    assert target.read_bytes() == b"first content"
+    assert not list(tmp_path.glob("*.tmp"))
+
+    with pytest.raises(runtime.UserError, match="Could not write output file"):
+        runtime._write_exclusive_bytes(target, b"overwrite attempt")
+    assert target.read_bytes() == b"first content"
+    assert not list(tmp_path.glob("*.tmp"))
+
 

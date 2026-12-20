@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.2.1 | 2026-12-20 | Roadmap closure & security polish patch: atomic non-overwriting writes, SVG CSS/tag sanitization and SSRF multicast/NAT64/localhost hardening (plus `mypy` fix), git staleness check in `check_docs_parity.py`, `visual_style` vs `draw_feel` precedence, Deep Lane 4-lens guidance, expanded Auto Mode tool names, full Step 4 gates across all 14 examples, deduplicated README/user-guide tables, and 29 eval cases |
 | 0.2.0 | 2026-12-20 | Curated WCAG >=7:1 theme presets, zero-API `retheme-svg` + accessible SVG contract, `post-edit-guide.md` v2, atomic writes, `runtime.py` shared-setup deduplication, `CONTRIBUTING.md`, `.gitattributes`, Tier 1 Bahasa Indonesia docs + `check_docs_parity.py`, 14 refreshed examples, and `run_evals.py` |
 | 0.1.8 | 2026-12-19 | `models.json` schema v2 with catalog metadata, legacy `VISUALKAN_VECTOR_GIF_*`/`vector-gif` removal, orthogonal infographic expansion (10 layouts x 8 styles + `custom`), `mockup` `tablet-landscape` + `platform`, `whiteboard`/`mindmap` dark themes, brief schema `"1"` + `read-brief` CLI, `>=30%` SKILL.md token cut, `agents/openai.yaml`, and 24 behavioral evals |
 | 0.1.7 | 2026-12-19 | Security/reliability hardening (P0-01 to P0-09), removal of GIF/animated-GIF output, env-var rename to VISUALKAN_VECTOR_*, DNS-pinned SSRF checks, bounded retries, CI pinning, and 80+ tests |
@@ -12,6 +13,16 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.2.1
+
+Polish patch closing every remaining roadmap audit item from `v0.1.7` through `v0.2.0`.
+
+- **SVG sanitization & SSRF hardening (`d15d151` + `mypy` fix)**: Blocks `animatecolor`, `mpath`, `link`, `base`, and `meta` tags; blocks `image-set(` and `-webkit-image-set(` in CSS; decodes CSS Syntax Level 3 hex escapes in `_normalize_css_value()`; normalizes trailing-dot `localhost` hostnames, unwraps NAT64 `64:ff9b::/96` embedded IPv4 addresses, and rejects multicast IPs in `_resolve_public_https_ips()` (with explicit `check_ip: ipaddress.IPv4Address | ipaddress.IPv6Address` annotation fixing the CI `mypy` error).
+- **Atomic non-overwriting runtime writes**: Upgraded `_write_exclusive_bytes()` in `src/shared/runtime.py` to write complete output to a sibling temporary file (`tempfile.mkstemp`) and publish atomically without overwriting via `os.link()` (with `"xb"` fallback on filesystems without hard links and guaranteed `.tmp` cleanup). Applies across `generate`, `batch-generate`, `sanitize-svg`, `retheme-svg`, and `write-brief`.
+- **Translation staleness detection**: Extended `scripts/check_docs_parity.py` to compare `<!-- translated-from-commit: <sha> -->` against local git history (`git diff` + ancestor check), warning whenever an EN doc changes after its ID translation while allowing synchronized EN+ID commits.
+- **Prompt and capability clarifications**: Added explicit `visual_style` vs `draw_feel` precedence in `src/styles/infographic/template.md`, added blast-radius ordering and 4-lens / `"So What?"` guidance for Deep Lane / `plan_only` in `src/shared/interview_flow.md`, and expanded capability-based Auto Mode detection in `src/shared/generation_and_models.md` to list `GenerateImage`, `experimental.image_generate`, and `image_generate`.
+- **Examples, doc deduplication, and evals**: Upgraded all 12 older `examples/*/*/README.md` Step 4 Confirmation Gate blocks with `Options:`, `Language:`, `Quality:`, `Output:`, and `API calls:`; deduplicated repeated model/style tables across `README.md`, `README.id.md`, and `docs/user-guide.md` (with `docs/user-guide.md` as the single full 13-model catalog); and expanded `evals/evals.json` from 24 to 29 cases covering multi-file codebase synthesis, `batch-generate` `402`/`429` recovery, OpenRouter discovery consent, `progressive-build`, and no-Python Auto Mode brief fallback.
 
 ### v0.2.0
 

@@ -242,6 +242,8 @@ def test_examples_gallery_is_complete_and_valid():
                 "## 5. Delivery summary",
             ):
                 assert heading in readme_text, f"{rel_link} missing {heading}"
+            for gate_field in ("Options:", "Language:", "Quality:", "Output:", "API calls:"):
+                assert gate_field in readme_text, f"{rel_link} Step 4 gate missing {gate_field}"
             img_files = [
                 f
                 for f in example_dir.iterdir()
@@ -297,9 +299,11 @@ def test_models_json_matches_docs_and_generated_api_models():
             assert asset.name in all_docs_text, f"Unreferenced asset: {asset.name}"
 
     all_model_ids = set()
+    default_model_ids = set()
     for mode_entry in models_cfg["modes"].values():
         for provider_key in models_cfg["providers_order"]:
             provider_entry = mode_entry[provider_key]
+            default_model_ids.add(provider_entry["default"])
             all_model_ids.add(provider_entry["default"])
             for item in provider_entry["models"]:
                 model_id = item if isinstance(item, str) else item["id"]
@@ -307,8 +311,9 @@ def test_models_json_matches_docs_and_generated_api_models():
                 assert model_id in models_cfg["catalog"], f"Model {model_id} missing from catalog"
 
     for model_id in sorted(all_model_ids):
-        assert model_id in readme_text, f"README.md missing model ID {model_id}"
         assert model_id in user_guide_text, f"docs/user-guide.md missing model ID {model_id}"
+    for default_id in sorted(default_model_ids):
+        assert default_id in readme_text, f"README.md missing default model ID {default_id}"
 
     for name in EXPECTED_SKILLS:
         skill_dir = ROOT / "skills" / name
@@ -342,7 +347,7 @@ def test_evals_suite_is_valid_and_covers_all_six_skills():
     assert evals_path.is_file(), "Missing evals/evals.json"
     data = json.loads(evals_path.read_text(encoding="utf-8"))
     cases = data.get("evals")
-    assert isinstance(cases, list) and len(cases) >= 24
+    assert isinstance(cases, list) and len(cases) >= 29
 
     seen_ids = set()
     seen_names = set()
@@ -666,11 +671,52 @@ def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
     assert any("H2 heading count mismatch" in w for w in neg_warnings)
     assert any("Fenced code block mismatch" in w for w in neg_warnings)
 
-    # Deterministic eval runner passes 24/24 and jev dry-run builds structured payloads
+    # Deterministic eval runner passes 29/29 and jev dry-run builds structured payloads
     cases = run_evals._load_eval_cases(ROOT / "evals" / "evals.json")
-    assert len(cases) == 24
+    assert len(cases) == 29
     det = run_evals.run_deterministic(cases, root=ROOT)
     assert all(r["status"] == "pass" for r in det), [r for r in det if r["status"] != "pass"]
     jev_dry = run_evals.run_jev_grader(cases[:2], dry_run=True)
     assert len(jev_dry) == 2 and all(r["status"] == "dry-run" for r in jev_dry)
     assert jev_dry[0]["grader"] == "jev-1.16.0"
+
+    # Prompt & capability polish checks (v0.2.1)
+    inf_tpl = (ROOT / "src" / "styles" / "infographic" / "template.md").read_text(encoding="utf-8")
+    assert "visual_style` vs `draw_feel` precedence" in inf_tpl
+    iv_md = (ROOT / "src" / "shared" / "interview_flow.md").read_text(encoding="utf-8")
+    assert "blast radius" in iv_md and "4-lens" in iv_md and "So What?" in iv_md
+    gm_md = (ROOT / "src" / "shared" / "generation_and_models.md").read_text(encoding="utf-8")
+    for tool_name in ("GenerateImage", "experimental.image_generate", "image_generate"):
+        assert tool_name in gm_md
+
+    # Real temp git repo staleness check (synced commit OK, later EN edit warns)
+    git_dir = tmp_path / "git-parity"
+    git_dir.mkdir()
+    def _git(*cmd: str) -> str:
+        out = subprocess.check_output(
+            ["git", "-C", str(git_dir), *cmd],
+            stdin=subprocess.DEVNULL,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        return out.strip()
+    _git("init")
+    _git("config", "user.email", "test@example.com")
+    _git("config", "user.name", "Test User")
+    (git_dir / "README.md").write_text("## A\n\nInitial EN.\n", encoding="utf-8")
+    _git("add", "README.md")
+    _git("commit", "-m", "init en")
+    base_sha = _git("rev-parse", "--short", "HEAD")
+    (git_dir / "README.id.md").write_text(
+        f"<!-- translated-from-commit: {base_sha} -->\n## A\n\nInitial ID.\n",
+        encoding="utf-8",
+    )
+    _git("add", "README.id.md")
+    _git("commit", "-m", "add id")
+    _, warn_clean = check_docs_parity.check_parity(git_dir)
+    assert not any("Stale translation" in w for w in warn_clean)
+    (git_dir / "README.md").write_text("## A\n\nUpdated EN.\n", encoding="utf-8")
+    _git("add", "README.md")
+    _git("commit", "-m", "update en only")
+    _, warn_stale = check_docs_parity.check_parity(git_dir)
+    assert any("Stale translation: README.md" in w for w in warn_stale)

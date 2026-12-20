@@ -480,6 +480,108 @@
         "Reads references/post-edit-guide.md before performing localized fix",
         "Scopes edit strictly to the misspelled button label"
       ]
+    },
+    {
+      "id": 25,
+      "name": "diagram-multi-file-codebase-synthesis",
+      "skill": "visualkan-diagram",
+      "focus": "Multi-file codebase summary synthesis into architecture diagram without scanning unread paths",
+      "prompt": "/visualkan-diagram Based on this codebase summary shared in chat (auth/jwt.py verifies tokens, api/routes.py dispatches requests, db/pool.py manages Postgres connections, workers/mailer.py consumes Redis jobs), draw the module architecture diagram. Also include src/payments/stripe.py which was not pasted yet.",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "theme": "light",
+        "density": "simple"
+      },
+      "expected_output": "Synthesizes the 4 modules already shared in chat without invoking Glob/Grep or scanning the workspace, and asks the user to paste or read src/payments/stripe.py before adding it to the diagram.",
+      "assertions": [
+        "Uses only the 4 modules shared in chat without scanning unread workspace paths",
+        "Asks the user to share src/payments/stripe.py before adding it",
+        "Preserves exact module filenames as node labels"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "presentation-batch-generate-402-429-recovery",
+      "skill": "visualkan-presentation",
+      "focus": "Multi-frame batch-generate partial failure recovery on HTTP 402/429 without silent auto-fallback",
+      "prompt": "/visualkan-presentation Generate our 3-slide deck via API Mode (OpenAI). Frame 2 failed with HTTP 429 Too Many Requests while Frames 1 and 3 saved cleanly under timestamp 20261220_090000.",
+      "settings": {
+        "output_format": "png",
+        "provider": "openai",
+        "model": "gpt-image-2.6-sunburst",
+        "size": "1536x1024",
+        "frame_mode": "multi-frame",
+        "multi_frame_mode": "slide-deck"
+      },
+      "expected_output": "Never silently switches providers on HTTP 402 or 429, keeps Frames 1 and 3 on disk, prints the error verbatim, offers updated Step 4 route confirmation, and retries only Frame 2 with --timestamp 20261220_090000.",
+      "assertions": [
+        "Does not silently auto-fallback to another provider or Auto Mode on HTTP 402/429",
+        "Leaves succeeded Frames 1 and 3 intact on disk",
+        "Retries only Frame 2 using --timestamp 20261220_090000 after confirmation"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "infographic-openrouter-discovery-consent",
+      "skill": "visualkan-infographic",
+      "focus": "OpenRouter live discovery consent, intermediary notice, and pricing display for standard png",
+      "prompt": "/visualkan-infographic Use OpenRouter in API Mode to render a summary-cards png infographic of our 4 launch milestones, and show me available live OpenRouter image models first.",
+      "settings": {
+        "output_format": "png",
+        "mode": "standard",
+        "provider": "openrouter",
+        "layout": "summary-cards",
+        "visual_style": "editorial-clean",
+        "size": "1024x1536"
+      },
+      "expected_output": "Runs discover-openrouter --mode standard, displays Model ID, Provider, Release Date, and Pricing table, waits for explicit user slug choice, and prints the OpenRouter third-party intermediary notice at Step 4 before calling the API.",
+      "assertions": [
+        "Runs discover-openrouter --mode standard for png output",
+        "Displays Model ID, Provider, Release Date, and Pricing table",
+        "Discloses OpenRouter third-party intermediary forwarding at Step 4 before spending credits"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "whiteboard-progressive-build-multiframe",
+      "skill": "visualkan-whiteboard",
+      "focus": "Multi-frame progressive-build series sharing anchors, palette, and timestamp",
+      "prompt": "/visualkan-whiteboard Make a 3-frame progressive-build whiteboard explaining CI/CD: Frame 1 Commit & Lint, Frame 2 Build & Test, Frame 3 Deploy & Monitor.",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "theme": "light",
+        "density": "simple",
+        "frame_mode": "multi-frame",
+        "multi_frame_mode": "progressive-build"
+      },
+      "expected_output": "Uses progressive-build semantics (each frame builds cumulatively toward the full picture), includes 'this is frame X of 3 in a series', holds palette/anchors steady, and shares one YYYYMMDD_HHMMSS timestamp with _f1of3 through _f3of3 suffixes.",
+      "assertions": [
+        "Uses progressive-build cumulative semantics rather than unrelated standalone boards",
+        "Includes 'this is frame X of 3 in a series' in each frame prompt",
+        "Uses one shared YYYYMMDD_HHMMSS timestamp across _f1of3 to _f3of3 outputs"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "mindmap-no-python-auto-mode-brief-fallback",
+      "skill": "visualkan-mindmap",
+      "focus": "No-Python Auto Mode companion Markdown brief fallback via native Write",
+      "prompt": "/visualkan-mindmap Create a colorful mind map of personal knowledge management habits (Capture, Organize, Distill, Express) with image + markdown brief on an Auto Mode harness where Python is not installed.",
+      "settings": {
+        "output_format": "png",
+        "size": "1536x1024",
+        "variant": "colorful",
+        "theme": "light",
+        "density": "simple"
+      },
+      "expected_output": "Generates the image via Auto Mode native tool without requiring Python, then falls back cleanly to native Write to save the schema '1' double-quoted YAML frontmatter Markdown brief without overwriting existing files or leaking secrets.",
+      "assertions": [
+        "Does not fail or block Auto Mode generation when Python is absent",
+        "Writes the companion Markdown brief directly using native Write matching schema '1' frontmatter",
+        "Does not overwrite existing files or include raw secrets"
+      ]
     }
   ]
 }

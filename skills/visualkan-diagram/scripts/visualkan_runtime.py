@@ -18,6 +18,7 @@ import re
 import socket
 import ssl
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -749,6 +750,7 @@ def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
             ip_obj = ipaddress.ip_address(addr_raw)
         except ValueError:
             raise UserError(f'Invalid resolved IP address "{addr_raw}" for {host}.') from None
+        check_ip: ipaddress.IPv4Address | ipaddress.IPv6Address
         if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
             check_ip = ip_obj.ipv4_mapped
         elif isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj in NAT64_WELL_KNOWN_NETWORK:
@@ -1547,14 +1549,31 @@ def _read_binary_input(input_file, stdin=None):
 
 
 def _write_exclusive_bytes(out_path, data):
-    """Write output bytes exclusively without following symlinks."""
+    """Write output bytes atomically without overwriting existing files or following symlinks."""
     if out_path.is_symlink():
         raise UserError(f'Refusing symlinked output file "{out_path}".')
+    tmp_path: Path | None = None
     try:
-        with open(out_path, "xb") as fh:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=out_path.parent, prefix=f".{out_path.name}.", suffix=".tmp"
+        )
+        tmp_path = Path(tmp_name)
+        with os.fdopen(fd, "wb") as fh:
             fh.write(data)
+            fh.flush()
+        try:
+            os.link(tmp_path, out_path)
+        except FileExistsError as err:
+            raise UserError(f'Could not write output file "{out_path}": {err}') from None
+        except OSError:
+            # Filesystems without hard-link support fall back to exclusive create.
+            with open(out_path, "xb") as fh:
+                fh.write(data)
     except (FileExistsError, OSError) as err:
         raise UserError(f'Could not write output file "{out_path}": {err}') from None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 def _parse_bool_flag(flags, name):

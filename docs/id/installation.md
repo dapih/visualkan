@@ -1,4 +1,4 @@
-<!-- translated-from-commit: 403bbee -->
+<!-- translated-from-commit: 71cf4ee -->
 [Beranda](../../README.id.md) · [Mulai Cepat](quick-start.md) · **Instalasi** · [Contoh](../../examples/README.md) · [Panduan Pengguna (EN)](../user-guide.md) · [Parameter (EN)](../parameters.md) · [Pemecahan Masalah (EN)](../troubleshooting.md) · [FAQ (EN)](../faq.md) · [EN](../installation.md) | **ID**
 
 # Instalasi dan konfigurasi
@@ -105,7 +105,7 @@ Targetkan agen tertentu atau kunci versi rilis:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.2.0
+npx skills add dapih/visualkan#v0.2.1
 ```
 
 Perbarui pemasangan yang sudah ada:

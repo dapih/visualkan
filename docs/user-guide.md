@@ -6,16 +6,14 @@ Learn how to choose styles, customize options in plain language, convert files a
 
 ## Choosing the right skill
 
-Each Visualkan style is a standalone skill. Invoke the one that matches your goal:
+Each Visualkan style is a standalone skill. See the [style comparison table in README.md](../README.md#pick-the-style-you-need) for default sizes and options, or jump straight to the matching skill:
 
-| Skill | Best for | Default size | Style-specific options and defaults |
-| --- | --- | --- | --- |
-| `/visualkan-whiteboard` | Teaching, brainstorming, system walkthroughs, approachable explanations | `1536x1024` | `theme`: `light`, `dark`; `progressive-build` multi-frame; spatial grouping in `CONNECTIONS` for non-sequential boards |
-| `/visualkan-infographic` | Text-heavy reports, numbered steps, timelines, comparisons | `1024x1536` (`1536x1024` for `timeline`/`comparison`/`comparison-matrix`) | `layout` (10 archetypes), `visual_style` (8 lazy sheets + `custom`), `theme`: `light`, `dark`; `progressive-build` multi-frame |
-| `/visualkan-presentation` | Keynote slides with one main visual and 3 to 4 takeaways | `1536x1024` | Default density `simple` (3 to 4); `theme`: `dark`, `light`, `auto`; `slide-deck` multi-frame |
-| `/visualkan-diagram` | Technical flows, system architectures, sequence and ER diagrams, Mermaid conversions | `1024x1024` | Mermaid `LR` or `RL` selects `1536x1024`, tall `TD` or `TB` selects `1024x1536`; `theme`: `light`, `dark`; `progressive-build` multi-frame |
-| `/visualkan-mindmap` | Hierarchical breakdowns, study maps, taxonomies | `1536x1024` | `variant`: `colorful` (organic radial, default) or `structured` (XMind-style); `theme`: `light`, `dark`; `progressive-build` multi-frame |
-| `/visualkan-mockup` | Mobile, tablet, tablet-landscape, and desktop UI wireframes and hi-fi mockups | Device-dependent | `device`: `mobile` (`1024x1536`, default), `tablet` (`1024x1536`), `tablet-landscape` (`1536x1024`), `desktop` (`1536x1024`); `platform`: `auto`/`ios`/`android`/`web`/`desktop`; `fidelity`: `wireframe`, `hi-fi`; `theme`: `light`, `dark`; `user-flow` multi-frame |
+- `/visualkan-whiteboard` — hand-drawn teaching boards, brainstorming, approachable walkthroughs (`progressive-build`).
+- `/visualkan-infographic` — text-heavy reports, 10 layouts × 8 visual styles + `custom`, `theme` (`progressive-build`).
+- `/visualkan-presentation` — keynote slides built for 3-second scannability (`simple` default, `slide-deck`).
+- `/visualkan-diagram` — architecture, sequence, ER/state flows, Mermaid conversions (`theme`, `progressive-build`).
+- `/visualkan-mindmap` — radial `colorful` or XMind-style `structured` knowledge maps (`theme`, `progressive-build`).
+- `/visualkan-mockup` — `mobile`, `tablet`, `tablet-landscape`, and `desktop` wireframes/hi-fi screens (`platform`, `fidelity`, `theme`, `user-flow`).
 
 Every skill also supports:
 

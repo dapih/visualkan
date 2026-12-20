@@ -65,10 +65,12 @@
 ### Confirmation gate (Step 4)
 
 ```text
-Style: visualkan-infographic   Format: png
+Style: visualkan-infographic   Format: png     Options: layout=numbered-steps, theme=light
+Language: English     Quality: high
 Size: 1024x1536                Draw feel: normal
 Density: simple                Frames: 1
-Output dir: visualkan-output/
+Output: image only
+API calls: 0 (Auto Mode)     Output dir: visualkan-output/
 Route: Auto Mode (generate_image)
 Core concept: Four sequential steps brew clean pour-over coffee at home.
 Sections: 1. Rinse Paper Filter, 2. Add Ground Coffee, 3. Bloom the Grounds, 4. Pour in Slow Circles
