@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.2.0 | 2026-12-20 | Curated WCAG >=7:1 theme presets, zero-API `retheme-svg` + accessible SVG contract, `post-edit-guide.md` v2, atomic writes, `runtime.py` shared-setup deduplication, `CONTRIBUTING.md`, `.gitattributes`, Tier 1 Bahasa Indonesia docs + `check_docs_parity.py`, 14 refreshed examples, and `run_evals.py` |
 | 0.1.8 | 2026-12-19 | `models.json` schema v2 with catalog metadata, legacy `VISUALKAN_VECTOR_GIF_*`/`vector-gif` removal, orthogonal infographic expansion (10 layouts x 8 styles + `custom`), `mockup` `tablet-landscape` + `platform`, `whiteboard`/`mindmap` dark themes, brief schema `"1"` + `read-brief` CLI, `>=30%` SKILL.md token cut, `agents/openai.yaml`, and 24 behavioral evals |
 | 0.1.7 | 2026-12-19 | Security/reliability hardening (P0-01 to P0-09), removal of GIF/animated-GIF output, env-var rename to VISUALKAN_VECTOR_*, DNS-pinned SSRF checks, bounded retries, CI pinning, and 80+ tests |
 | 0.1.6 | 2026-12-16 | YAML frontmatter metadata in companion Markdown briefs and on-demand surgical post-edit guide |
@@ -11,6 +12,16 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.2.0
+
+Curated WCAG-compliant theme presets, zero-API accessible SVG re-theming, post-edit guide v2, Tier 1 Bahasa Indonesia docs with automated parity checks, refreshed 14-case examples gallery, and maintainer eval runner.
+
+- **Curated theme presets and zero-API `retheme-svg`**: Added 4 lazy-loaded WCAG `>=7:1` theme presets (`editorial-slate`, `warm-studio`, `nordic-blueprint`, `high-contrast-mono`) under `src/shared/themes/` (baked into `scripts/visualkan_runtime.py` as `THEME_PRESETS` and materialized to `skills/*/references/themes/*.md`). Added stdlib `contrast_ratio()`, `derive_theme_from_color()`, `parse_theme_profile()`, `ensure_accessible_svg()` (`role="img"`, `<title>`, `--id-prefix`), `retheme_svg()`, and the `retheme-svg` CLI subcommand (`--preset`, `--primary-color`, `--palette`, `--profile-file`, `--mode light|dark`). Updates safe inline `--vk-*` CSS vars and role colors while keeping `<style>` blocked and enforcing `sanitize_svg()` + exclusive `"xb"` writes.
+- **Post-edit guide v2 and atomic build writes**: Expanded `src/shared/post_edit_guide.md` with Section 5 (SVG XML edits + mandatory `sanitize-svg` and zero-API `retheme-svg`), Section 6 (6 targeted model-edit micro-prompts), and Section 7 (optional `PROMPTS.md` rejection log). Included `references/themes/*.md` in the `security_boundary.md` `Read` allowlist (zero `~/.visualkan/` reads). Upgraded `scripts/build_skills.py` to write generated files atomically via sibling temp files + `os.replace()`.
+- **Runtime deduplication**: Extracted `_prepare_generation_context()` in `src/shared/runtime.py` to share flag validation, provider/model/device/size/quality resolution, and output path validation cleanly across `cmd_generate` and `cmd_batch_generate`.
+- **Public contributor & bilingual Tier 1 docs**: Added `CONTRIBUTING.md`, updated `.gitattributes` (`linguist-generated=true` on `skills/`, binary image rules, LF SVG rules), updated `README.md` and `docs/` (`faq.md` stale note removed, `releasing.md`, `installation.md` `#v0.2.0`, `architecture.md`, `security.md`, `parameters.md`, `user-guide.md`, `troubleshooting.md`), and added Tier 1 Bahasa Indonesia docs (`README.id.md`, `docs/id/quick-start.md`, `docs/id/installation.md`). Added `scripts/check_docs_parity.py` (warning on PRs in `verify.yml`, `--strict` on release tags in `release.yml`).
+- **Examples refresh (14 cases) and eval runner**: Added `## Provenance` tables and Step 4 gate labels across all 12 existing gallery walkthroughs, plus 2 new examples (`examples/diagram/03-webhook-hmac-svg/` showing sanitized light + zero-API dark `retheme-svg`, and `examples/presentation/03-cloud-cost-deck/` showing a cohesive 3-frame `slide-deck`). Added maintainer-side `scripts/run_evals.py` (`--mode deterministic` wired into `verify.yml`, plus opt-in `--grader jev` offline/live payload support for `jev-1.16.0`).
 
 ### v0.1.8
 

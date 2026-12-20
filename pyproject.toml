@@ -1,6 +1,6 @@
 [project]
 name = "visualkan"
-version = "0.1.7"
+version = "0.2.0"
 description = "Six standalone visual explanation skills for AI agent harnesses."
 readme = "README.md"
 license = { text = "MIT" }
