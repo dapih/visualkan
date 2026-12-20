@@ -1692,7 +1692,8 @@ def format_brief_markdown(payload, style_config=None):
     if not (user_prompt or spec or final_prompts):
         raise UserError("Brief payload must include user_prompt, spec, or final_prompts.")
 
-    raw_options = payload.get("options") if isinstance(payload.get("options"), dict) else {}
+    raw_options_val = payload.get("options")
+    raw_options: dict[str, Any] = raw_options_val if isinstance(raw_options_val, dict) else {}
     options: dict[str, str] = {}
     for opt_key in BRIEF_OPTION_KEYS:
         val = raw_options.get(opt_key)
