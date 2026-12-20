@@ -1,5 +1,6 @@
 * text=auto eol=lf
 skills/** linguist-generated=true
+src/shared/runtime.py linguist-generated=true text eol=lf
 *.png binary
 *.jpg binary
 *.webp binary

@@ -736,3 +736,41 @@ def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
     assert "v0.2.0" not in releasing_text
     assert "## Rollback and hotfix" in releasing_text
     assert "## Pre-release assets and examples checklist" in releasing_text
+
+
+def test_runtime_src_modules_are_stdlib_only_importable_and_match_assembled_runtime():
+    import ast
+    import importlib
+
+    src_dir = ROOT / "src" / "shared" / "runtime_src"
+    assert src_dir.is_dir()
+    actual_modules = sorted(p.name for p in src_dir.glob("*.py") if p.name != "__init__.py")
+    assert actual_modules == sorted(build_skills.RUNTIME_MODULE_ORDER)
+
+    assembled = build_skills.assemble_runtime_template(src_dir)
+    runtime_py = (ROOT / "src" / "shared" / "runtime.py").read_text(encoding="utf-8")
+    assert assembled == runtime_py
+
+    stdlib_names = set(sys.stdlib_module_names)
+    shared_path = str(ROOT / "src" / "shared")
+    added = False
+    if shared_path not in sys.path:
+        sys.path.insert(0, shared_path)
+        added = True
+    try:
+        for mod_file in build_skills.RUNTIME_MODULE_ORDER:
+            mod_stem = mod_file[:-3]
+            mod_path = src_dir / mod_file
+            tree = ast.parse(mod_path.read_text(encoding="utf-8"), filename=mod_file)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".", 1)[0]
+                        assert top in stdlib_names, f"Non-stdlib import {top} in {mod_file}"
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    top = node.module.split(".", 1)[0]
+                    assert top in stdlib_names, f"Non-stdlib import {top} in {mod_file}"
+            importlib.import_module(f"runtime_src.{mod_stem}")
+    finally:
+        if added:
+            sys.path.remove(shared_path)

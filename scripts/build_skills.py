@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate standalone skill directories under skills/ from src/ and check for drift."""
 
+import ast
 import json
 import os
 import sys
@@ -12,6 +13,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 SKILLS_OUT = ROOT / "skills"
 MAX_SKILL_EST_TOKENS = 5000
+
+RUNTIME_MODULE_ORDER = (
+    "constants.py",
+    "models.py",
+    "http_client.py",
+    "svg.py",
+    "briefs.py",
+    "themes.py",
+    "providers.py",
+    "cli.py",
+)
 
 PARTIAL_ORDER = [
     "interview_flow.md",
@@ -28,6 +40,86 @@ def read_text(path):
 def estimate_tokens(text):
     """Deterministic UTF-8 byte-based token estimate (ceil(bytes / 4))."""
     return (len(text.encode("utf-8")) + 3) // 4
+
+
+def _format_stdlib_imports(plain: list[str], from_map: dict[str, list[str]]) -> list[str]:
+    """Format deduplicated stdlib imports in ruff I001 order."""
+    lines: list[str] = []
+    for mod in sorted(set(plain)):
+        lines.append(f"import {mod}")
+    for mod in sorted(from_map):
+        names = sorted(set(from_map[mod]))
+        if not names:
+            continue
+        single = f"from {mod} import {', '.join(names)}"
+        if len(single) <= 110:
+            lines.append(single)
+        else:
+            lines.append(f"from {mod} import (")
+            for name in names:
+                lines.append(f"    {name},")
+            lines.append(")")
+    return lines
+
+
+def assemble_runtime_template(runtime_src_dir: Path) -> str:
+    """Bundle src/shared/runtime_src/*.py into one standalone stdlib-only Python module."""
+    plain_imports: list[str] = []
+    from_imports: dict[str, list[str]] = {}
+    sections: list[str] = []
+
+    for mod_name in RUNTIME_MODULE_ORDER:
+        mod_path = runtime_src_dir / mod_name
+        if not mod_path.is_file():
+            raise FileNotFoundError(f"Missing runtime source module: {mod_path}")
+        raw_text = read_text(mod_path)
+        raw_lines = raw_text.splitlines()
+        tree = ast.parse(raw_text, filename=mod_name)
+
+        skip_lines: set[int] = set()
+        for idx, node in enumerate(tree.body):
+            if (
+                idx == 0
+                and isinstance(node, ast.Expr)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+            ):
+                skip_lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+                continue
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    spec = alias.name if not alias.asname else f"{alias.name} as {alias.asname}"
+                    plain_imports.append(spec)
+                skip_lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+            elif isinstance(node, ast.ImportFrom):
+                if node.level == 0 and node.module:
+                    target_list = from_imports.setdefault(node.module, [])
+                    for alias in node.names:
+                        spec = alias.name if not alias.asname else f"{alias.name} as {alias.asname}"
+                        target_list.append(spec)
+                skip_lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+
+        body_lines = [line for lineno, line in enumerate(raw_lines, start=1) if lineno not in skip_lines]
+        body_text = "\n".join(body_lines).strip()
+        sections.append(f"# --- {mod_name} ---\n\n{body_text}")
+
+    header = [
+        "#!/usr/bin/env python3",
+        '"""Visualkan standalone runtime.',
+        "",
+        "Assembled from src/shared/runtime_src/ by scripts/build_skills.py. Do not edit directly.",
+        "Stdlib-only Python 3.10+ module. Copied into each standalone skill directory",
+        "with STYLE_CONFIG, MODELS_CONFIG, and THEME_PRESETS baked in so the installed",
+        "skill runs with zero external files or third-party packages.",
+        '"""',
+        "",
+    ]
+    header.extend(_format_stdlib_imports(plain_imports, from_imports))
+    assembled = "\n".join(header) + "\n\n\n" + "\n\n\n".join(sections) + "\n"
+    if "# BEGIN_BAKED_CONFIG" not in assembled or "# END_BAKED_CONFIG" not in assembled:
+        raise ValueError("Assembled runtime template is missing baked config markers.")
+    ast.parse(assembled, filename="runtime.py")
+    return assembled
 
 
 def build_runtime_source(runtime_template, style_config, models_config, theme_presets=None):
@@ -294,7 +386,13 @@ def expected_outputs(root=ROOT):
         raise ValueError("VERSION file is empty.")
 
     models_config = json.loads(read_text(src / "shared" / "models.json"))
-    runtime_template = read_text(src / "shared" / "runtime.py")
+    runtime_src_dir = src / "shared" / "runtime_src"
+    outputs: dict[str, str] = {}
+    if runtime_src_dir.is_dir():
+        runtime_template = assemble_runtime_template(runtime_src_dir)
+        outputs["src/shared/runtime.py"] = runtime_template
+    else:
+        runtime_template = read_text(src / "shared" / "runtime.py")
     post_edit_guide_md = read_text(src / "shared" / "post_edit_guide.md")
     themes_dir = src / "shared" / "themes"
     theme_presets = (
@@ -307,8 +405,6 @@ def expected_outputs(root=ROOT):
         for doc_file in sorted(themes_dir.glob("*.md")):
             theme_docs[doc_file.name] = read_text(doc_file).rstrip() + "\n"
     partials = [read_text(src / "shared" / name) for name in PARTIAL_ORDER]
-
-    outputs = {}
 
     style_dirs = sorted(
         d for d in (src / "styles").iterdir() if d.is_dir()

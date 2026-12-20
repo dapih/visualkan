@@ -1,0 +1,306 @@
+"""HTTPS-only DNS-pinned HTTP client, redirect guards, retries, and secret redaction."""
+
+import http.client
+import ipaddress
+import json
+import socket
+import ssl
+import time
+import urllib.request
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+from .constants import (
+    DISCOVERY_TIMEOUT_SECONDS,
+    GENERATE_TIMEOUT_SECONDS,
+    MAX_HTTP_RETRIES,
+    MAX_IMAGE_BYTES,
+    MAX_IMAGE_REDIRECTS,
+    MAX_JSON_BYTES,
+    MAX_RETRY_AFTER_SECONDS,
+    NAT64_WELL_KNOWN_NETWORK,
+    SECRET_TOKEN_RE,
+    UserError,
+)
+
+
+def _redact_secrets(text, secrets=()):
+    """Scrub active secret values and common API token patterns from error messages."""
+    redacted = str(text)
+    for secret in secrets:
+        if isinstance(secret, str):
+            raw = secret.strip()
+            if raw.lower().startswith("bearer "):
+                token = raw.split(None, 1)[1].strip()
+                if len(token) >= 6:
+                    redacted = redacted.replace(token, "[REDACTED]")
+            if len(raw) >= 6:
+                redacted = redacted.replace(raw, "[REDACTED]")
+    return SECRET_TOKEN_RE.sub("[REDACTED]", redacted)
+
+
+def assert_https_url(url):
+    """Reject non-HTTPS URLs, empty hosts, or embedded userinfo credentials."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise UserError(f'Refusing non-HTTPS URL "{url}".')
+    if parsed.username is not None or parsed.password is not None:
+        raise UserError(f'Refusing URL with embedded credentials "{url}".')
+    return parsed
+
+
+def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
+    """Validate an HTTPS URL resolves solely to global unicast public IP addresses."""
+    parsed = assert_https_url(url)
+    host = (parsed.hostname or "").lower()
+    host_bare = host.rstrip(".")
+    if not host_bare or host_bare == "localhost" or host_bare.endswith(".localhost"):
+        raise UserError(f'Refusing local host URL "{url}".')
+
+    port = parsed.port or 443
+    try:
+        infos = resolver(host, port, type=socket.SOCK_STREAM)
+    except OSError as err:
+        raise UserError(f"Could not resolve {host}: {err}") from None
+
+    if not infos:
+        raise UserError(f"No IP addresses resolved for {host}.")
+
+    validated_ips = []
+    for info in infos:
+        addr_raw = info[4][0].split("%", 1)[0]
+        try:
+            ip_obj = ipaddress.ip_address(addr_raw)
+        except ValueError:
+            raise UserError(f'Invalid resolved IP address "{addr_raw}" for {host}.') from None
+        check_ip: ipaddress.IPv4Address | ipaddress.IPv6Address
+        if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+            check_ip = ip_obj.ipv4_mapped
+        elif isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj in NAT64_WELL_KNOWN_NETWORK:
+            check_ip = ipaddress.IPv4Address(int(ip_obj) & 0xFFFFFFFF)
+        else:
+            check_ip = ip_obj
+        if not check_ip.is_global or check_ip.is_multicast:
+            raise UserError(f'Refusing non-public IP {addr_raw} for "{host}".')
+        validated_ips.append(addr_raw)
+    return parsed, validated_ips
+
+
+def assert_public_https_url(url, resolver=socket.getaddrinfo):
+    """Ensure an HTTPS URL resolves only to global public IP addresses."""
+    parsed, _ = _resolve_public_https_ips(url, resolver=resolver)
+    return parsed
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to a pre-validated IP while keeping TLS SNI/cert hostname."""
+
+    def __init__(self, host, pinned_ip=None, **kwargs):
+        super().__init__(host, **kwargs)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        target_host = self._pinned_ip or self.host
+        source_address = getattr(self, "source_address", None)
+        sock = socket.create_connection((target_host, self.port), self.timeout, source_address)
+        if getattr(self, "_tunnel_host", None):
+            self.sock = sock
+            self._tunnel()  # type: ignore[attr-defined]
+        context = getattr(self, "_context", None) or ssl.create_default_context()
+        self.sock = context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    """Open HTTPS connections using DNS-pinned IP addresses populated during SSRF checks."""
+
+    def __init__(self, ip_map, **kwargs):
+        super().__init__(**kwargs)
+        self._ip_map = ip_map
+
+    def https_open(self, req):
+        hostname = (urllib.parse.urlparse(req.full_url).hostname or "").lower()
+        pinned_ip = self._ip_map.get(hostname)
+        if not pinned_ip:
+            raise UserError(f'No validated IP pinned for "{hostname}".')
+
+        def _factory(host, **kwargs):
+            return _PinnedHTTPSConnection(host, pinned_ip=pinned_ip, **kwargs)
+
+        return self.do_open(_factory, req, context=getattr(self, "_context", None))
+
+
+def _read_bounded(response, max_bytes, label):
+    """Read an HTTP response stream up to max_bytes, failing if exceeded or compressed."""
+    headers = getattr(response, "headers", None)
+    encoding = (headers.get("Content-Encoding") or "").strip().lower() if headers else ""
+    if encoding and encoding != "identity":
+        raise UserError(f'{label} used unsupported Content-Encoding "{encoding}".')
+    data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise UserError(f"{label} exceeded maximum allowed size of {max_bytes} bytes.")
+    return data
+
+
+def _parse_retry_after(headers, max_delay=MAX_RETRY_AFTER_SECONDS):
+    """Parse Retry-After seconds or HTTP-date header, clamped to [0, max_delay]."""
+    if not headers:
+        return None
+    raw = headers.get("Retry-After")
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        delay = float(text)
+    except ValueError:
+        try:
+            target = parsedate_to_datetime(text)
+            if target.tzinfo is None:
+                target = target.replace(tzinfo=timezone.utc)
+            delay = (target - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return None
+    return max(0.0, min(delay, max_delay))
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Block all HTTP redirects on authenticated API requests."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise UserError("Refusing HTTP redirect on authenticated API request.")
+
+
+class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validate redirect targets, pin resolved IPs, and strip credentials on downloads."""
+
+    def __init__(self, resolver=socket.getaddrinfo, ip_map=None):
+        super().__init__()
+        self.resolver = resolver
+        self.ip_map = ip_map if ip_map is not None else {}
+        self.hops = 0
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        self.hops += 1
+        if self.hops > MAX_IMAGE_REDIRECTS:
+            raise UserError("Too many redirects while downloading image.")
+        parsed, ips = _resolve_public_https_ips(newurl, resolver=self.resolver)
+        host = (parsed.hostname or "").lower()
+        self.ip_map[host] = ips[0]
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None:
+            for hdr in list(redirected.headers.keys()):
+                if hdr.lower() in ("authorization", "x-goog-api-key"):
+                    redirected.headers.pop(hdr, None)
+            for hdr in list(redirected.unredirected_hdrs.keys()):
+                if hdr.lower() in ("authorization", "x-goog-api-key"):
+                    redirected.unredirected_hdrs.pop(hdr, None)
+        return redirected
+
+
+def _request_json(
+    method,
+    url,
+    body=None,
+    headers=None,
+    timeout=DISCOVERY_TIMEOUT_SECONDS,
+    retry_statuses=(),
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    parsed = assert_https_url(url)
+    host = parsed.hostname
+    secrets = list((headers or {}).values())
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+
+    for attempt in range(MAX_HTTP_RETRIES + 1):
+        request = urllib.request.Request(url, data=data, method=method)
+        if data is not None:
+            request.add_header("Content-Type", "application/json")
+        for key, value in (headers or {}).items():
+            request.add_header(key, value)
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
+                    "utf-8", "replace"
+                )
+            break
+        except UserError:
+            raise
+        except urllib.error.HTTPError as error:
+            if error.code in retry_statuses and attempt < MAX_HTTP_RETRIES:
+                delay = _parse_retry_after(error.headers)
+                if delay is None:
+                    delay = float(2**attempt)
+                sleep_fn(delay)
+                continue
+            try:
+                detail = error.read(1024).decode("utf-8", "replace")
+            except (OSError, http.client.HTTPException):
+                detail = ""
+            safe_detail = _redact_secrets(detail[:600], secrets)
+            raise UserError(f"{host} returned {error.code}:\n{safe_detail}") from None
+        except urllib.error.URLError as error:
+            safe_reason = _redact_secrets(error.reason, secrets)
+            raise UserError(f"{host} could not be reached: {safe_reason}") from None
+        except (TimeoutError, http.client.HTTPException, OSError) as error:
+            safe_err = _redact_secrets(error, secrets)
+            raise UserError(f"{host} request failed: {safe_err}") from None
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        safe_text = _redact_secrets(text[:300], secrets)
+        raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+
+def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time.sleep):
+    """Perform an HTTPS GET request without redirects and decode a bounded JSON response."""
+    return _request_json(
+        "GET",
+        url,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429, 502, 503, 504),
+        sleep_fn=sleep_fn,
+    )
+
+
+def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS, sleep_fn=time.sleep):
+    """Perform an HTTPS POST request without redirects, retrying only unbilled HTTP 429."""
+    return _request_json(
+        "POST",
+        url,
+        body=body,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429,),
+        sleep_fn=sleep_fn,
+    )
+
+
+def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getaddrinfo):
+    """Download bounded image bytes from a DNS-pinned public HTTPS URL."""
+    parsed, ips = _resolve_public_https_ips(url, resolver=resolver)
+    host = (parsed.hostname or "").lower()
+    ip_map = {host: ips[0]}
+    opener = urllib.request.build_opener(
+        _SafeImageRedirectHandler(resolver=resolver, ip_map=ip_map),
+        _PinnedHTTPSHandler(ip_map),
+    )
+    try:
+        with opener.open(url, timeout=timeout) as response:
+            return _read_bounded(response, MAX_IMAGE_BYTES, "Downloaded image")
+    except UserError:
+        raise
+    except urllib.error.HTTPError as error:
+        raise UserError(f"Could not download image from {parsed.hostname} ({error.code}).") from None
+    except urllib.error.URLError as error:
+        raise UserError(
+            f"Could not download image from {parsed.hostname}: {_redact_secrets(error.reason)}"
+        ) from None
+    except (TimeoutError, http.client.HTTPException, OSError) as error:
+        raise UserError(
+            f"Could not download image from {parsed.hostname}: {_redact_secrets(error)}"
+        ) from None
