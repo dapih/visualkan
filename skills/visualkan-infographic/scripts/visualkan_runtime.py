@@ -135,10 +135,15 @@ BLOCKED_SVG_TAGS = {
     "applet",
     "style",
     "animate",
+    "animatecolor",
     "set",
     "animatetransform",
     "animatemotion",
+    "mpath",
     "feimage",
+    "link",
+    "base",
+    "meta",
     "video",
     "audio",
     "canvas",
@@ -166,9 +171,10 @@ SAFE_DATA_IMAGE_RE = re.compile(
 )
 SVG_LOCAL_URL_RE = re.compile(r"""^url\(\s*['"]?#[A-Za-z0-9._:-]+['"]?\s*\)$""", re.IGNORECASE)
 UNSAFE_CSS_RE = re.compile(
-    r"url\s*\(|expression\s*\(|@import|javascript:|vbscript:|behavior:|-moz-binding",
+    r"url\s*\(|image-set\s*\(|-webkit-image-set\s*\(|expression\s*\(|@import|javascript:|vbscript:|behavior:|-moz-binding",
     re.IGNORECASE,
 )
+CSS_ESCAPE_RE = re.compile(r"\\(?:([0-9A-Fa-f]{1,6})[ \t\r\n\f]?|([^\r\n\f]))")
 
 MEDIA_TYPE_EXTENSIONS = {
     "image/png": "png",
@@ -716,11 +722,15 @@ def assert_https_url(url):
     return parsed
 
 
+NAT64_WELL_KNOWN_NETWORK = ipaddress.IPv6Network("64:ff9b::/96")
+
+
 def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
-    """Validate an HTTPS URL resolves solely to global public IP addresses."""
+    """Validate an HTTPS URL resolves solely to global unicast public IP addresses."""
     parsed = assert_https_url(url)
     host = (parsed.hostname or "").lower()
-    if not host or host == "localhost" or host.endswith(".localhost"):
+    host_bare = host.rstrip(".")
+    if not host_bare or host_bare == "localhost" or host_bare.endswith(".localhost"):
         raise UserError(f'Refusing local host URL "{url}".')
 
     port = parsed.port or 443
@@ -739,8 +749,13 @@ def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
             ip_obj = ipaddress.ip_address(addr_raw)
         except ValueError:
             raise UserError(f'Invalid resolved IP address "{addr_raw}" for {host}.') from None
-        check_ip = ip_obj.ipv4_mapped if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped else ip_obj
-        if not check_ip.is_global:
+        if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+            check_ip = ip_obj.ipv4_mapped
+        elif isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj in NAT64_WELL_KNOWN_NETWORK:
+            check_ip = ipaddress.IPv4Address(int(ip_obj) & 0xFFFFFFFF)
+        else:
+            check_ip = ip_obj
+        if not check_ip.is_global or check_ip.is_multicast:
             raise UserError(f'Refusing non-public IP {addr_raw} for "{host}".')
         validated_ips.append(addr_raw)
     return parsed, validated_ips
@@ -1074,10 +1089,21 @@ def _local_xml_name(tag_or_attr):
     return tag_or_attr.rsplit("}", 1)[-1].lower()
 
 
+def _decode_css_escape(match):
+    hex_digits = match.group(1)
+    if hex_digits is not None:
+        code_point = int(hex_digits, 16)
+        if code_point == 0 or 0xD800 <= code_point <= 0xDFFF or code_point > 0x10FFFF:
+            return "\ufffd"
+        return chr(code_point)
+    return match.group(2)
+
+
 def _normalize_css_value(value):
-    """Strip CSS comments, control characters, and backslash escapes before inspection."""
+    """Strip CSS comments, decode CSS Syntax Level 3 escapes, and remove control characters."""
     no_comments = re.sub(r"/\*.*?\*/", "", value, flags=re.DOTALL)
-    no_ctrl = re.sub(r"[\x00-\x1f\x7f]+", "", no_comments)
+    decoded = CSS_ESCAPE_RE.sub(_decode_css_escape, no_comments)
+    no_ctrl = re.sub(r"[\x00-\x1f\x7f]+", "", decoded)
     return no_ctrl.replace("\\", "")
 
 

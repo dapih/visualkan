@@ -2061,3 +2061,67 @@ def test_retheme_svg_accessibility_sanitization_and_cli(tmp_path, monkeypatch, c
         )
 
 
+def test_sanitize_svg_blocks_css_hex_escapes_image_set_and_extra_active_tags():
+    dirty_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml">'
+        '<animateColor attributeName="fill" to="red"/>'
+        '<mpath href="#p"/>'
+        '<link rel="stylesheet" href="https://evil.example/a.css"/>'
+        '<base href="https://evil.example/"/>'
+        '<meta http-equiv="refresh" content="0;url=https://evil.example/"/>'
+        '<xhtml:link rel="stylesheet" href="https://evil.example/b.css"/>'
+        '<rect style="background:\\75 rl(https://evil.example/x)"/>'
+        '<rect style="background:\\000075rl(https://evil.example/y)"/>'
+        '<rect style="width:\\65 xpression(alert(1))"/>'
+        '<rect style="background:\\6a avascript:alert(1)"/>'
+        '<rect style="background-image:image-set(\'https://evil.example/x.png\' 1x)"/>'
+        '<rect style="background-image:-webkit-image-set(\'https://evil.example/x.png\' 1x)"/>'
+        '<rect clip-path="\\75 rl(https://evil.example/f.svg#x)"/>'
+        '<rect fill="\\000075rl(https://evil.example/f.svg#x)"/>'
+        '<rect id="safe-style" style="--vk-bg:#0B1E3B;fill:#333;stroke-width:1" fill="url(#grad1)"/>'
+        "</svg>"
+    ).encode("utf-8")
+
+    cleaned = runtime.sanitize_svg(dirty_svg).decode("utf-8")
+    lower = cleaned.lower()
+    for tag in ("<animatecolor", "<mpath", "<link", "<base", "<meta", "xhtml:link"):
+        assert tag not in lower
+    for bad in ("evil.example", "xpression(", "avascript:", "image-set("):
+        assert bad not in lower
+    assert 'style="--vk-bg:#0B1E3B;fill:#333;stroke-width:1"' in cleaned
+    assert 'fill="url(#grad1)"' in cleaned
+
+
+def test_ssrf_blocks_trailing_dot_localhost_multicast_and_nat64_private_ips():
+    def public_resolver(h, p, type=0):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+
+    for local_url in ("https://localhost./img.png", "https://api.localhost./img.png"):
+        with pytest.raises(runtime.UserError, match="local host"):
+            runtime.assert_public_https_url(local_url, resolver=public_resolver)
+
+    for bad_ip in (
+        "224.0.0.1",
+        "239.255.255.250",
+        "ff02::1",
+        "ff0e::1",
+        "64:ff9b::127.0.0.1",
+        "64:ff9b::169.254.169.254",
+        "64:ff9b::10.0.0.1",
+    ):
+        def fake_resolver(h, p, type=0, _ip=bad_ip):
+            fam = socket.AF_INET6 if ":" in _ip else socket.AF_INET
+            return [(fam, socket.SOCK_STREAM, 6, "", (_ip, 443))]
+
+        with pytest.raises(runtime.UserError, match="non-public IP"):
+            runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=fake_resolver)
+
+    for good_ip in ("93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946", "64:ff9b::93.184.216.34"):
+        def good_resolver(h, p, type=0, _ip=good_ip):
+            fam = socket.AF_INET6 if ":" in _ip else socket.AF_INET
+            return [(fam, socket.SOCK_STREAM, 6, "", (_ip, 443))]
+
+        runtime.assert_public_https_url("https://cdn.example.com/a.png", resolver=good_resolver)
+
+
+
