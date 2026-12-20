@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-mockup`
 - **Style settings**: `png` · `1024x1536` (Portrait) · `mobile` device · `polished` draw feel · `moderate` density (5 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -47,7 +59,7 @@
    - Claims: Zero real user stats.
    - Specimen text: `"Good morning, Alex"`, `"7-day streak"`, `"2 of 4 completed"`, four habit titles (`"Morning Walk"`, `"Read 20 Pages"`, `"Drink Water"`, `"Evening Journal"`), and four bottom tabs (`"Today"`, `"Stats"`, `"Calendar"`, `"Settings"`).
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-mockup   Device: mobile   Format: png

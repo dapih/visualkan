@@ -82,7 +82,7 @@ Pick a permitted model for `vector` mode or switch output format to `png` to use
 
 **Symptom.** `visualkan_runtime.py` rejects `--device`, `--size`, `--timestamp`, `--max-workers`, or a `batch-generate` JSON payload with a `UserError`.
 
-**Cause.** `--device` is accepted only for `visualkan-mockup` (`mobile`, `desktop`, `tablet`) and rejected on all other styles. `--size` requires `WxH` integers between `256` and `4096`, `--timestamp` requires `YYYYMMDD_HHMMSS`, `--max-workers` requires an integer from `1` to `5`, and `batch-generate` accepts `1` to `10` frames with unique `frame` tags.
+**Cause.** `--device` is accepted only for `visualkan-mockup` (`mobile`, `tablet`, `tablet-landscape`, `desktop`) and rejected on all other styles. `--size` requires `WxH` integers between `256` and `4096`, `--timestamp` requires `YYYYMMDD_HHMMSS`, `--max-workers` requires an integer from `1` to `5`, and `batch-generate` accepts `1` to `10` frames with unique `frame` tags.
 
 **Fix.** Omit `--device` on non-mockup styles, pick `mobile`, `tablet`, or `desktop` for mockups, and keep both `--size` dimensions within `256` to `4096`. Pass `--timestamp` in `YYYYMMDD_HHMMSS` format, keep `--max-workers` within `1` to `5`, and provide `1` to `10` unique frames in the `batch-generate` JSON payload.
 

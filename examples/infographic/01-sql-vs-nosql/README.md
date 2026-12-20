@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-infographic`
 - **Style settings**: `png` · `1024x1536` (Portrait) · `polished` draw feel · `moderate` density (5 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -52,7 +64,7 @@
    - Claims: `ACID`, `SQL`, `NoSQL` (traced standard concepts). Zero invented benchmark numbers.
    - Specimen text: `"Rows & Joins"`, `"JSON Documents"` (standard concise comparison labels).
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-infographic   Format: png

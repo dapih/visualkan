@@ -24,7 +24,7 @@ Shorthand:
 
 | Parameter | Values and default | What it controls | Prompt examples |
 |---|---|---|---|
-| Output format | `png` (default), `svg` | Saved file type and generation mode (`standard` or `vector`) | `as svg` or `format=svg` |
+| Output format | `png` (default), `svg` | Saved file type and generation mode (`standard` or `vector`). Existing SVGs can be re-themed locally with `retheme-svg` using `editorial-slate`, `warm-studio`, `nordic-blueprint`, `high-contrast-mono`, or `--primary-color #HEX` | `as svg` or `format=svg` |
 | Size and orientation | Style or device default, `landscape` (`1536x1024`), `portrait` (`1024x1536`), `square` (`1024x1024`), or custom `WxH` (`256` to `4096`) | Image aspect ratio and pixel dimensions | `portrait` or `size=1024x1536` |
 | Draw feel | `sketch`, `normal` (default), `polished` | Line character, finish level, and texture | `rough sketch` or `draw_feel=polished` |
 | Information density | `simple` (3 to 4 sections), `moderate` (5 to 7 sections; default except presentation), `detailed` (8 to 12 sections) | Number of content sections and detail depth | `detailed` or `density=simple` |

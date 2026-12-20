@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-mindmap`
 - **Style settings**: `png` · `1536x1024` (Landscape) · `colorful` variant · `normal` draw feel · `moderate` density (5 branches) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -52,7 +64,7 @@
    - Claims: Zero invented practice minute targets or grade levels.
    - Specimen text: Short horizontal leaf phrases ("Relaxed wrists", "Find middle C", "Treble & bass clefs", "Count steady beats", "Major & minor triads", "Slow hands separate").
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-mindmap   Variant: colorful   Format: png

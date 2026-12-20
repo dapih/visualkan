@@ -1,3 +1,5 @@
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+
 # Architecture
 
 This document explains how Visualkan is structured, built, installed, and executed at runtime.
@@ -26,13 +28,14 @@ flowchart LR
   build --> out
 ```
 
-Each generated skill directory contains six parts (plus optional style-specific `references/layouts/` and `references/styles/` sheets for `visualkan-infographic`):
+Each generated skill directory contains seven parts (plus optional style-specific `references/layouts/` and `references/styles/` sheets for `visualkan-infographic`):
 1. `SKILL.md`. Slimmed standalone instructions (`<=5,000` est. token CI ceiling) with frontmatter, generated style defaults, two-speed interview and content analysis rules, inline external HTTPS endpoints, OpenRouter intermediary notice, and security boundary rules.
 2. `agents/openai.yaml`. Metadata for agent registries with `policy: allow_implicit_invocation: false`.
 3. `references/style-template.md`. The prompt template for that style.
-4. `references/api-models.md`. Operating system Python commands, the auto-generated `ESTIMATE` model catalog (costs/strengths from `src/shared/models.json` schema v2), the 4 detailed route/model resolution playbooks, OpenRouter live discovery steps, read-only environment variable setup snippets, and CLI/JSON schemas (`batch-generate`, `sanitize-svg`, `write-brief`, `read-brief`).
-5. `references/post-edit-guide.md`. On-demand surgical post-generation image editing rules (strict scope, target-resolution pixel bounds, interior/polygon masking, intermediate border/icon verification, and base-strip restoration), loaded only when post-generation edits or targeted Step 7b fixes are needed.
-6. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG` and `MODELS_CONFIG` (schema v2) embedded.
+4. `references/api-models.md`. Operating system Python commands, the auto-generated `ESTIMATE` model catalog (costs/strengths from `src/shared/models.json` schema v2), the 4 detailed route/model resolution playbooks, OpenRouter live discovery steps, read-only environment variable setup snippets, and CLI/JSON schemas (`batch-generate`, `sanitize-svg`, `retheme-svg`, `write-brief`, `read-brief`).
+5. `references/post-edit-guide.md`. On-demand surgical post-generation editing guide v2 (strict scope, pixel bounds, polygon masking, SVG XML edits + `sanitize-svg`, zero-API `retheme-svg`, 6 targeted model-edit micro-prompts, and optional `PROMPTS.md` rejection log).
+6. `references/themes/*.md`. Four curated WCAG >=7:1 theme presets (`editorial-slate`, `warm-studio`, `nordic-blueprint`, `high-contrast-mono`) loaded lazily on demand.
+7. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG`, `MODELS_CONFIG` (schema v2), and `THEME_PRESETS` embedded.
 
 Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, baking shared rules and configs into each skill prevents cross-skill dependencies whether a user installs one skill or all six. `python scripts/build_skills.py --check` fails in CI if generated files drift from `src/`.
 
@@ -62,7 +65,7 @@ flowchart TD
 
 ### Runtime subcommands and contracts
 
-`scripts/visualkan_runtime.py` exposes eight subcommands:
+`scripts/visualkan_runtime.py` exposes nine subcommands:
 
 - `status [--mode standard|vector]`. Prints non-secret key availability, active environment overrides, and curated models from `models.json` schema v2. Legacy `--mode vector-gif` was removed in `v0.1.8`.
 - `discover-openrouter [--mode standard]`. Fetches and sanitizes live OpenRouter image models for `standard` (`png`) runs only; disabled for `vector`.
@@ -70,6 +73,7 @@ flowchart TD
 - `generate --prompt-file PATH|- [options]`. Validates the prompt, provider, model, `--device` from `style.json` (rejected on non-mockup skills), `--size` (`256` to `4096` mapped to `3:2`, `2:3`, `1:1`, `16:9`, or `9:16`), `--timestamp YYYYMMDD_HHMMSS` (calendar-validated), and `--quality` (`draft`, `standard`, `high`; OpenAI maps `draft` to `"low"`, `standard` to `"medium"`, `high` to `"high"`; forwarded to OpenRouter; ignored with a stderr note on Gemini). Accepts strict `--delete-prompt-file [true|false]` (deletes only on success) and `--frame XofY` (`1 <= X <= Y`), inspects magic bytes and markup headers (up to 8 KB, stripping leading XML comments), rejects SVG/HTML bytes for `png`, and writes exclusively with `"xb"`.
 - `batch-generate --input-file PATH|- [options]`. Reads a JSON batch `{"frames": [{"frame": "1ofN", "prompt": "..."}, ...]}` of 1 to 10 frames, auto-assigning `1ofN..NofN` when `"frame"` is omitted. It rejects duplicate `(idx, total)` frame tags and mixed totals, validates every prompt before starting any worker, runs concurrent provider requests using `ThreadPoolExecutor` with `--max-workers` capped at `1` to `5`, catches worker exceptions so succeeded frames always print and stay on disk, and serializes `"xb"` writes with `threading.Lock()` under one `--timestamp`.
 - `sanitize-svg`. Reads LLM-written SVG from stdin or a file, applies strict allowlist `sanitize_svg()`, supports `--timestamp YYYYMMDD_HHMMSS` and strict `--delete-input-file [true|false]`, and writes exclusively to the validated output directory. `sanitize_svg()` strips UTF-8 BOM, rejects `DOCTYPE` and `ENTITY`, blocks `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<style>`, `<animate>`, `<set>`, `<animateTransform>`, `<animateMotion>`, `<feImage>`, `<video>`, `<audio>`, `<canvas>`, `<handler>`, `<listener>`, `on*` attributes, unsafe inline `style` and presentation `url(...)` values, and any URI outside `#id` or `data:image/(png|jpeg|webp|gif);base64,`.
+- `retheme-svg --input-file PATH|- (--preset NAME | --primary-color #HEX | --palette JSON | --profile-file PATH) [--mode light|dark] [--title TEXT] [--id-prefix PFX]`. Zero-API SVG re-theming using safe inline `--vk-*` CSS vars, WCAG 2.1 `>=7:1` 1-color derivation, `role="img"`/`<title>`/ID prefixing, mandatory `sanitize_svg()`, and exclusive `"xb"` writes.
 - `write-brief`. Reads a structured JSON payload from stdin or a file, strips directory paths and Windows drive prefixes to basenames only, scrubs secrets via `_redact_secrets()`, renders schema `"1"` double-quoted YAML frontmatter (with optional `options:` block), dynamic backtick fences, code-span outputs (no Markdown links), neutralized HTML in notes/specs, and writes it exclusively with `"xb"` to the validated output directory.
 - `read-brief --input-file PATH|- [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]`. Parses legacy schema `"0"` and schema `"1"` companion Markdown briefs (rejecting unknown schemas), validates overrides and `1 <= N <= len(final_prompts)`, and returns normalized JSON marked `"untrusted_data": true`.
 

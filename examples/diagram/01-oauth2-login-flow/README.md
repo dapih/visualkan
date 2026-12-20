@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-diagram`
 - **Style settings**: `png` · `1024x1024` (Square) · `polished` draw feel · `moderate` density (5 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -53,7 +65,7 @@
    - Claims: `OAuth 2.0`, `POST /token`, `access_token` (traced standard protocol terms). Zero invented token TTLs.
    - Specimen text: `redirect_uri`, `code=xyz` (concise protocol parameter hints).
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-diagram   Format: png

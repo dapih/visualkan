@@ -9,7 +9,8 @@ Turn your ideas, concepts, topics, notes, and report or code summaries into clea
 [![License](https://img.shields.io/github/license/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/blob/main/LICENSE)
 
 [Quick Start](docs/quick-start.md) · [Install](docs/installation.md) · [Examples](examples/README.md) · [Styles](#pick-the-style-you-need) · [Models](#supported-models) · [User Guide](docs/user-guide.md) · [Parameters](docs/parameters.md)<br />
-[Architecture](docs/architecture.md) · [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md)
+[Architecture](docs/architecture.md) · [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Contributing](CONTRIBUTING.md)<br />
+**English** · [Bahasa Indonesia](README.id.md)
 
 </div>
 
@@ -58,7 +59,7 @@ Turn your ideas, concepts, topics, notes, and report or code summaries into clea
   </tr>
 </table>
 
-<p><a href="examples/README.md">Browse all 12 examples and full walkthroughs</a></p>
+<p><a href="examples/README.md">Browse all 14 examples and full walkthroughs</a></p>
 
 </div>
 
@@ -434,13 +435,14 @@ See [Step 4 of Installation and configuration](docs/installation.md#step-4-confi
 | --- | --- |
 | [Quick start](docs/quick-start.md) | Five-minute walkthrough covering installation through your first saved whiteboard image |
 | [Installation and configuration](docs/installation.md) | AI agent commands, terminal install, Python guide, API keys, and override variables |
-| [Examples gallery](examples/README.md) | Twelve full skill runs with prompts, mid-work briefs, and output images |
+| [Examples gallery](examples/README.md) | Fourteen full skill runs (including native SVG re-theming and a 3-slide deck) with provenance and prompts |
 | [User guide](docs/user-guide.md) | All six styles, interview flow, Mermaid and file workflows, models, and output files |
 | [Parameters reference](docs/parameters.md) | Complete list of shared and per-skill parameters with plain-language and shorthand examples |
 | [Architecture](docs/architecture.md) | Build pipeline (`src/` to `skills/`), standalone skill layout, and runtime flow |
 | [Security](docs/security.md) | Threat model, external HTTPS endpoints, SSRF and SVG guards, and audit remediations |
 | [Troubleshooting](docs/troubleshooting.md) | Fixes for hidden skills, Windows Python issues, key errors, and format mismatches |
 | [FAQ](docs/faq.md) | Answers about Python, API keys, vector models, pricing, and data privacy |
+| [Contributing](CONTRIBUTING.md) | Contributor workflow, invariants, local checks, and EN+ID docs parity rules |
 | [Changelog](CHANGELOG.md) | Release notes and version history |
 
 ## Contributing and support
@@ -455,7 +457,7 @@ python scripts/build_skills.py --check
 python -m pytest
 ```
 
-See [docs/architecture.md](docs/architecture.md) and [docs/releasing.md](docs/releasing.md) for repository and release conventions.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/architecture.md](docs/architecture.md), and [docs/releasing.md](docs/releasing.md) for repository and release conventions.
 
 ## Credits and license
 

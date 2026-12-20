@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-presentation`
 - **Style settings**: `png` · `1536x1024` (Landscape) · `normal` draw feel · `moderate` density (5 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -49,7 +61,7 @@
    - Claims: `"Never trust, always verify"` (well-known Zero Trust maxim). Zero invented breach or latency statistics.
    - Specimen text: Short pillar taglines ("Check identity and device posture", "Grant minimum needed scope", "Contain lateral movement").
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-presentation   Format: png

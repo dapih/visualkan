@@ -30,6 +30,7 @@ Real outputs generated across all six standalone Visualkan skills using Auto Mod
 |---|---|---|---|
 | **Async-first remote habits** | `png` · `1536x1024` · `polished` · `simple` | [<img src="presentation/01-remote-work-playbook/output.jpg" width="320" alt="Remote work playbook slide" />](presentation/01-remote-work-playbook/README.md) | [Full walkthrough](presentation/01-remote-work-playbook/README.md) |
 | **Zero Trust security pillars** | `png` · `1536x1024` · `normal` · `moderate` | [<img src="presentation/02-zero-trust-security/output.jpg" width="320" alt="Zero Trust security slide" />](presentation/02-zero-trust-security/README.md) | [Full walkthrough](presentation/02-zero-trust-security/README.md) |
+| **Cloud FinOps deck (3-frame `slide-deck`)** | `png` · `1536x1024` · `dark` · `multi-frame` (`3`) | [<img src="presentation/03-cloud-cost-deck/output_f1of3.jpg" width="320" alt="Cloud FinOps 3-slide deck" />](presentation/03-cloud-cost-deck/README.md) | [Full walkthrough](presentation/03-cloud-cost-deck/README.md) |
 
 ## `visualkan-diagram`
 
@@ -37,6 +38,7 @@ Real outputs generated across all six standalone Visualkan skills using Auto Mod
 |---|---|---|---|
 | **OAuth 2.0 Authorization Code flow** | `png` · `1024x1024` · `polished` · `moderate` | [<img src="diagram/01-oauth2-login-flow/output.jpg" width="260" alt="OAuth 2.0 sequence diagram" />](diagram/01-oauth2-login-flow/README.md) | [Full walkthrough](diagram/01-oauth2-login-flow/README.md) |
 | **Mermaid checkout flow conversion** | `png` · `1024x1024` · `normal` · `moderate` | [<img src="diagram/02-checkout-mermaid/output.jpg" width="260" alt="Mermaid checkout flow diagram" />](diagram/02-checkout-mermaid/README.md) | [Full walkthrough](diagram/02-checkout-mermaid/README.md) |
+| **Webhook HMAC verification (native SVG + dark re-theme)** | `svg` · `nordic-blueprint` · `light` + `dark` | [<img src="diagram/03-webhook-hmac-svg/output.svg" width="320" alt="Webhook HMAC accessible SVG diagram" />](diagram/03-webhook-hmac-svg/README.md) | [Full walkthrough](diagram/03-webhook-hmac-svg/README.md) |
 
 ## `visualkan-mindmap`
 

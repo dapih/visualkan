@@ -72,7 +72,8 @@ Visualkan never silently auto-switches providers or billing accounts, because th
 
 - **Images.** Saved in `<workspace>/visualkan-output/` when a workspace is open, or in the output folder you approve during confirmation when no workspace is open. Files follow `<prefix>_<yyyymmdd>_<hhmmss>.<ext>`, or `<prefix>_<yyyymmdd>_<hhmmss>_fXofY.<ext>` for `--frame` series runs and single-frame retries.
 - **Companion Markdown briefs.** When you choose `image + markdown brief`, Visualkan writes one `<prefix>_<yyyymmdd>_<hhmmss>.md` file per run in the same folder, listing every frame filename on multi-frame runs. It stores run metadata (`created_at`, `style`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`) in double-quoted YAML frontmatter, and keeps outputs, your prompt, referenced file names only, the parameters table, visual spec, and final prompts in the Markdown body.
-- **Default model preferences.** Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_PROVIDER`, and `VISUALKAN_VECTOR_MODEL`) that you manage outside Visualkan. Legacy `VISUALKAN_VECTOR_GIF_*` variables emit a deprecation warning in `v0.1.7` and will be removed in `v0.1.8`.
+- **Default model preferences.** Controlled by four optional read-only environment variables (`VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VECTOR_PROVIDER`, and `VISUALKAN_VECTOR_MODEL`) that you manage outside Visualkan. Legacy `VISUALKAN_VECTOR_GIF_*` variables were removed in `v0.1.8`.
+- **Curated themes and zero-API SVG re-theming.** All six skills bundle 4 WCAG-compliant theme presets (`editorial-slate`, `warm-studio`, `nordic-blueprint`, `high-contrast-mono`) under `references/themes/`. Swap SVG palettes with zero API calls using `visualkan_runtime.py retheme-svg`.
 
 ## How do I update or uninstall Visualkan?
 

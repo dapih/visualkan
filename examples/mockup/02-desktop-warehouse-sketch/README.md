@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-mockup`
 - **Style settings**: `png` · `1536x1024` (Landscape) · `desktop` device · `sketch` draw feel · `moderate` density (5 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -47,7 +59,7 @@
    - Claims: Zero real warehouse metrics.
    - Specimen text: URL (`https://warehouse.example.com`), sidebar links (`Orders`, `Inventory`, `Shipments`, `Settings`), KPI cards (`Open Orders: 42`, `Low Stock: 8`, `Shipped Today: 19`, `Returns: 3`), and 4 order rows (`#1042` to `#1045` with `Packed`, `In Transit`, `Pending` status pills).
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-mockup   Device: desktop   Format: png

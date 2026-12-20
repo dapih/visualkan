@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-diagram`
 - **Style settings**: `png` · `1024x1024` (Square) · `normal` draw feel · `moderate` density (5 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ````text
@@ -65,7 +77,7 @@ flowchart TD
 7. **Exact text**:
    - Claims: Every Mermaid node and edge label is traced verbatim (`Cart Ready`, `Validate Stock`, `Payment`, `Notify User`, `Charge Gateway`, `Token Charge`, `Confirm Order`, `In Stock`, `Out of Stock`, `Card`, `Wallet`). Zero invented text.
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-diagram   Format: png

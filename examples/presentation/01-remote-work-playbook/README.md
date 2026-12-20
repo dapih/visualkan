@@ -5,6 +5,18 @@
 - **Skill**: `visualkan-presentation`
 - **Style settings**: `png` · `1536x1024` (Landscape) · `polished` draw feel · `simple` density (3 sections) · `single` frame
 
+## Provenance
+
+| Field | Value |
+| --- | --- |
+| `visualkan_version` | `0.1.0` (walkthrough refreshed for `0.2.0`) |
+| `date` | `2026-12-12` |
+| `agent_harness` | `Antigravity` |
+| `llm_model` | `unknown` |
+| `image_model` | `built-in generate_image` |
+| `route` | `Auto Mode (generate_image)` |
+| `est_cost` | `$0.00 (Auto Mode)` |
+
 ## 1. Initial prompt
 
 ```text
@@ -49,7 +61,7 @@
    - Claims: Zero invented productivity percentages or meeting-hour numbers.
    - Specimen text: Concise slide bullet copy ("Write docs before meetings", "Guard uninterrupted maker time", "Leave context for the next zone").
 
-### Confirmation gate (Step 5)
+### Confirmation gate (Step 4)
 
 ```text
 Style: visualkan-presentation   Format: png

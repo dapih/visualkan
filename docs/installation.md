@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · **Installation** · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md) · **EN** | [ID](id/installation.md)
 
 # Installation and configuration
 
@@ -112,7 +112,7 @@ Target a specific AI agent or pin a release tag:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.1.8
+npx skills add dapih/visualkan#v0.2.0
 ```
 
 Update an existing installation later:
