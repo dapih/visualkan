@@ -41,6 +41,8 @@ def test_expected_six_standalone_skills_exist_without_legacy_sidecars():
         assert (skill_dir / "references" / "api-models.md").is_file()
         assert (skill_dir / "references" / "post-edit-guide.md").is_file()
         assert (skill_dir / "scripts" / "visualkan_runtime.py").is_file()
+        for preset in ("editorial-slate", "warm-studio", "nordic-blueprint", "high-contrast-mono"):
+            assert (skill_dir / "references" / "themes" / f"{preset}.md").is_file()
         assert not list(skill_dir.glob("*.metadata.json"))
         agent_yaml = (skill_dir / "agents" / "openai.yaml").read_text(encoding="utf-8")
         assert "allow_implicit_invocation: false" in agent_yaml
@@ -207,20 +209,32 @@ def test_examples_gallery_is_complete_and_valid():
 
     examples_dir = ROOT / "examples"
     gallery = (examples_dir / "README.md").read_text(encoding="utf-8")
-    styles = ["whiteboard", "infographic", "presentation", "diagram", "mindmap", "mockup"]
+    expected_counts = {
+        "whiteboard": 2,
+        "infographic": 2,
+        "presentation": 3,
+        "diagram": 3,
+        "mindmap": 2,
+        "mockup": 2,
+    }
 
-    for style_key in styles:
+    total_examples = 0
+    for style_key, expected_count in expected_counts.items():
         style_cfg = json.loads(
             (ROOT / "src" / "styles" / style_key / "style.json").read_text(encoding="utf-8")
         )
         style_dir = examples_dir / style_key
         subdirs = sorted(p for p in style_dir.iterdir() if p.is_dir())
-        assert len(subdirs) == 2, f"{style_key} must have 2 examples, found {len(subdirs)}"
+        assert len(subdirs) == expected_count, (
+            f"{style_key} must have {expected_count} examples, found {len(subdirs)}"
+        )
+        total_examples += len(subdirs)
         for example_dir in subdirs:
             rel_link = f"{style_key}/{example_dir.name}/README.md"
             assert rel_link in gallery, f"examples/README.md missing link to {rel_link}"
             readme_text = (example_dir / "README.md").read_text(encoding="utf-8")
             for heading in (
+                "## Provenance",
                 "## 1. Initial prompt",
                 "## 2. Interview summary",
                 "## 3. Mid-work brief",
@@ -229,12 +243,17 @@ def test_examples_gallery_is_complete_and_valid():
             ):
                 assert heading in readme_text, f"{rel_link} missing {heading}"
             img_files = [
-                f for f in example_dir.iterdir() if f.is_file() and f.stem == "output" and f.suffix in (".jpg", ".png", ".webp")
+                f
+                for f in example_dir.iterdir()
+                if f.is_file()
+                and f.stem.startswith("output")
+                and f.suffix in (".jpg", ".png", ".webp", ".svg")
             ]
-            assert len(img_files) == 1 and img_files[0].stat().st_size > 1024, (
-                f"{rel_link} missing non-empty output image"
+            assert img_files and all(f.stat().st_size > 1024 for f in img_files), (
+                f"{rel_link} missing non-empty output image(s)"
             )
-            assert f"]({img_files[0].name})" in readme_text
+            for img in img_files:
+                assert f"]({img.name})" in readme_text, f"{rel_link} missing link to {img.name}"
             match = re.search(r"<details>.*?```text\n(.*?)\n```\s*</details>", readme_text, re.S)
             assert match, f"{rel_link} missing full image prompt block"
             variant = (
@@ -243,6 +262,7 @@ def test_examples_gallery_is_complete_and_valid():
                 else None
             )
             assert runtime.prompt_gaps(match.group(1), style_cfg, variant=variant) == []
+    assert total_examples == 14
 
 
 def test_models_json_matches_docs_and_generated_api_models():
@@ -468,6 +488,9 @@ def test_generated_skills_include_post_edit_guide_with_progressive_disclosure():
         assert "target resolution canvas" in guide_text
         assert "polygon" in guide_text
         assert "intermediate erased canvas" in guide_text
+        assert "## 5. SVG XML edits and zero-API re-theming" in guide_text
+        assert "## 6. Targeted model-edit micro-prompts" in guide_text
+        assert "## 7. Optional `PROMPTS.md` rejection log" in guide_text
 
 
 def test_build_skills_detects_empty_dirs_quotes_yaml_rejects_dups_and_bad_flags(tmp_path):
@@ -614,3 +637,40 @@ def test_live_smoke_dry_run_passes_six_checks():
     ok_lines = [line for line in result.stdout.splitlines() if line.startswith("[DRY-RUN OK]")]
     assert len(ok_lines) == 6
     assert "gif" not in result.stdout.lower()
+
+
+def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_docs_parity  # noqa: E402
+    import run_evals  # noqa: E402
+
+    # pyproject.toml version synced with VERSION
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'version = "{version}"' in pyproject_text
+    assert (ROOT / "CONTRIBUTING.md").is_file()
+    gitattrs = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    assert "skills/** linguist-generated=true" in gitattrs
+
+    # Strict docs parity on real repository
+    errors, warnings = check_docs_parity.check_parity(ROOT)
+    assert errors == [], f"Docs parity errors: {errors}"
+    assert warnings == [], f"Docs parity warnings: {warnings}"
+
+    # Negative docs parity test on temp dir
+    (tmp_path / "README.md").write_text("## A\n\n## B\n\n```bash\necho hi\n```\n", encoding="utf-8")
+    (tmp_path / "README.id.md").write_text("## A\n\n[broken](missing.md)\n", encoding="utf-8")
+    neg_errors, neg_warnings = check_docs_parity.check_parity(tmp_path)
+    assert any("Broken link" in e for e in neg_errors)
+    assert any("translated-from-commit" in w for w in neg_warnings)
+    assert any("H2 heading count mismatch" in w for w in neg_warnings)
+    assert any("Fenced code block mismatch" in w for w in neg_warnings)
+
+    # Deterministic eval runner passes 24/24 and jev dry-run builds structured payloads
+    cases = run_evals._load_eval_cases(ROOT / "evals" / "evals.json")
+    assert len(cases) == 24
+    det = run_evals.run_deterministic(cases, root=ROOT)
+    assert all(r["status"] == "pass" for r in det), [r for r in det if r["status"] != "pass"]
+    jev_dry = run_evals.run_jev_grader(cases[:2], dry_run=True)
+    assert len(jev_dry) == 2 and all(r["status"] == "dry-run" for r in jev_dry)
+    assert jev_dry[0]["grader"] == "jev-1.16.0"

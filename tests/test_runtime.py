@@ -1946,3 +1946,118 @@ def test_brief_schema_v1_round_trip_secret_redaction_and_read_brief_cli(tmp_path
     assert stdin_data["brief_schema"] == "0"
 
 
+def test_theme_presets_wcag_contrast_derivation_and_profile_parsing():
+    presets_doc = runtime.get_theme_presets()
+    presets = presets_doc["presets"]
+    assert set(presets) == {
+        "editorial-slate",
+        "warm-studio",
+        "nordic-blueprint",
+        "high-contrast-mono",
+    }
+    for name, entry in presets.items():
+        for mode in ("light", "dark"):
+            pal = entry[mode]
+            assert set(pal) == set(runtime.THEME_TOKENS)
+            assert runtime.contrast_ratio(pal["text"], pal["bg"]) >= 7.0, f"{name}/{mode} text vs bg"
+            assert runtime.contrast_ratio(pal["text"], pal["surface"]) >= 7.0, (
+                f"{name}/{mode} text vs surface"
+            )
+
+    for primary in ("#1D4ED8", "#FACC15", "#111827", "#DC2626"):
+        for mode in ("light", "dark"):
+            derived = runtime.derive_theme_from_color(primary, mode=mode)
+            assert runtime.contrast_ratio(derived["text"], derived["bg"]) >= 7.0
+            assert runtime.contrast_ratio(derived["text"], derived["surface"]) >= 7.0
+            assert runtime.contrast_ratio(derived["accent"], derived["bg"]) >= 4.5
+
+    # Strict profile parsing (JSON and Markdown)
+    json_prof = runtime.parse_theme_profile('{"bg": "#fff", "accent": "#0369a1"}')
+    assert json_prof == {"bg": "#FFFFFF", "accent": "#0369A1"}
+    md_prof = runtime.parse_theme_profile("# Brand\n- bg: `#F8FAFC`\n- text: #0F172A\n")
+    assert md_prof == {"bg": "#F8FAFC", "text": "#0F172A"}
+
+    for bad_prof in (
+        "",
+        "no tokens here",
+        '{"evil": "#FFFFFF"}',
+        '{"bg": "url(https://evil.example/x)"}',
+    ):
+        with pytest.raises(runtime.UserError):
+            runtime.parse_theme_profile(bad_prof)
+
+
+def test_retheme_svg_accessibility_sanitization_and_cli(tmp_path, monkeypatch, capsys):
+    raw_svg = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">'
+        b"<style>:root{--vk-bg:#F1F5F9;--vk-accent:#0369A1;} .x{fill:red}</style>"
+        b"<script>alert(1)</script>"
+        b'<defs><marker id="arrow"><path d="M0 0 L10 5 L0 10 z" fill="#0369A1"/></marker></defs>'
+        b'<rect width="120" height="80" fill="var(--vk-bg, #F1F5F9)" data-vk-role="bg"/>'
+        b'<line x1="10" y1="40" x2="100" y2="40" stroke="#0369A1" marker-end="url(#arrow)"/>'
+        b"</svg>"
+    )
+    out_svg = runtime.retheme_svg(
+        raw_svg,
+        runtime.get_theme_presets()["presets"]["nordic-blueprint"]["dark"],
+        title="Rethemed Test Diagram",
+        id_prefix="demo",
+    ).decode("utf-8")
+    assert 'role="img"' in out_svg
+    assert "<title>Rethemed Test Diagram</title>" in out_svg
+    assert 'id="demo-arrow"' in out_svg
+    assert "url(#demo-arrow)" in out_svg
+    assert "--vk-bg:#0B1E3B" in out_svg
+    assert "var(--vk-bg, #0B1E3B)" in out_svg
+    assert "<style" not in out_svg.lower()
+    assert "<script" not in out_svg.lower()
+    assert "#F1F5F9" not in out_svg
+
+    # CLI tests: preset, primary-color, profile-file, error on conflicting sources
+    in_file = tmp_path / "in.svg"
+    in_file.write_bytes(raw_svg)
+    out_dir = tmp_path / "out"
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+
+    runtime.main(
+        [
+            "retheme-svg",
+            "--input-file",
+            str(in_file),
+            "--preset",
+            "warm-studio",
+            "--mode",
+            "dark",
+            "--output",
+            str(out_dir),
+            "--timestamp",
+            "20261220_100000",
+        ]
+    )
+    saved_preset = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert saved_preset.is_file() and "#1C1714" in saved_preset.read_text(encoding="utf-8")
+
+    prof_file = tmp_path / "brand.md"
+    prof_file.write_text("bg: #102030\naccent: #38BDF8\n", encoding="utf-8")
+    runtime.main(
+        [
+            "retheme-svg",
+            "--input-file",
+            str(in_file),
+            "--profile-file",
+            str(prof_file),
+            "--output",
+            str(out_dir),
+            "--timestamp",
+            "20261220_100000",
+        ]
+    )
+    saved_prof = Path(capsys.readouterr().out.strip().splitlines()[-1])
+    assert saved_prof != saved_preset and "#102030" in saved_prof.read_text(encoding="utf-8")
+
+    with pytest.raises(runtime.UserError, match="exactly one"):
+        runtime.cmd_retheme_svg(
+            {"input-file": str(in_file), "preset": "warm-studio", "primary-color": "#0000FF"}
+        )
+
+
