@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · **FAQ**
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · **FAQ** · **EN** | [ID](id/faq.md)
 
 # Frequently asked questions
 
@@ -46,7 +46,7 @@ Yes. All six skills include an output language step during the interview rather 
 ## How much does generating an image cost?
 
 - **Auto Mode.** Included in your Antigravity, ChatGPT, Codex, or enterprise Gemini plan.
-- **API Mode.** OpenAI, Google, and OpenRouter bill per image or token at their current API rates (separate from consumer chat subscriptions). Running `multi-frame` mode validates every prompt before spending credits and runs 3 to 5 calls concurrently (`batch-generate` in API Mode, or parallel native calls in Auto Mode when supported). The Confirmation Gate always shows the call count before any prompt is constructed. `--quality` supports `draft`, `standard`, and `high` (default): OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`; OpenRouter forwards `quality` and `size`; Gemini ignores `--quality` with a stderr note. OpenRouter live discovery displays per-model pricing before you choose.
+- **API Mode.** OpenAI, Google, and OpenRouter bill per image or token at their current API rates (separate from consumer chat subscriptions). Running `multi-frame` mode validates every prompt before spending credits and runs 3 to 5 calls concurrently (`batch-generate` in API Mode, or parallel native calls in Auto Mode when supported). The Confirmation Gate always shows the call count before any prompt is constructed. `--quality` supports `draft`, `standard`, and `high` (default). OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`. OpenRouter maps `--quality` per model using `quality_tiers` (mapping `standard` to `high` on `black-forest-labs/flux-3-1-image` with a stderr note, and omitting `quality` on models without quality tiers). Gemini ignores `--quality` with a stderr note. OpenRouter live discovery displays per-model pricing before you choose.
 
 ## What data leaves my machine when I use API Mode?
 

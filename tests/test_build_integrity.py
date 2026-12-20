@@ -659,10 +659,19 @@ def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
     gitattrs = (ROOT / ".gitattributes").read_text(encoding="utf-8")
     assert "skills/** linguist-generated=true" in gitattrs
 
-    # Strict docs parity on real repository
+    # Strict docs parity on real repository (8 EN+ID pairs: 3 Tier 1 + 5 Tier 2)
+    assert len(check_docs_parity.ALL_PAIRS) == 8
+    for _, id_rel in check_docs_parity.ALL_PAIRS:
+        assert (ROOT / id_rel).is_file(), f"Missing ID translation: {id_rel}"
     errors, warnings = check_docs_parity.check_parity(ROOT)
     assert errors == [], f"Docs parity errors: {errors}"
     assert warnings == [], f"Docs parity warnings: {warnings}"
+
+    # Engineering docs reflect Stage 3.1 runtime_src and Stage 3.2 --anchor-first
+    arch_text = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    assert "runtime_src" in arch_text and "--anchor-first" in arch_text
+    contrib_text = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "mypy --explicit-package-bases src/shared/runtime_src" in contrib_text
 
     # Negative docs parity test on temp dir
     (tmp_path / "README.md").write_text("## A\n\n## B\n\n```bash\necho hi\n```\n", encoding="utf-8")
@@ -738,6 +747,7 @@ def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
     assert "v0.2.0" not in releasing_text
     assert "## Rollback and hotfix" in releasing_text
     assert "## Pre-release assets and examples checklist" in releasing_text
+    assert "mypy --explicit-package-bases src/shared/runtime_src" in releasing_text
 
 
 def test_runtime_src_modules_are_stdlib_only_importable_and_match_assembled_runtime():

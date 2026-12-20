@@ -1,4 +1,4 @@
-<!-- translated-from-commit: 71cf4ee -->
+<!-- translated-from-commit: 360e79e -->
 <div align="center">
 
 # Visualkan
@@ -9,8 +9,8 @@ Ubah ide, konsep, topik, catatan, serta ringkasan laporan atau kode menjadi penj
 [![Latest release](https://img.shields.io/github/v/release/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/releases)
 [![License](https://img.shields.io/github/license/dapih/visualkan?style=for-the-badge)](https://github.com/dapih/visualkan/blob/main/LICENSE)
 
-[Mulai Cepat](docs/id/quick-start.md) · [Instalasi](docs/id/installation.md) · [Contoh](examples/README.md) · [Gaya](#pilih-gaya-yang-anda-butuhkan) · [Model](#model-yang-didukung) · [Panduan Pengguna](docs/user-guide.md) · [Parameter](docs/parameters.md)<br />
-[Arsitektur](docs/architecture.md) · [Keamanan](docs/security.md) · [Pemecahan Masalah](docs/troubleshooting.md) · [FAQ](docs/faq.md) · [Kontribusi](CONTRIBUTING.md)<br />
+[Mulai Cepat](docs/id/quick-start.md) · [Instalasi](docs/id/installation.md) · [Contoh](examples/README.id.md) · [Gaya](#pilih-gaya-yang-anda-butuhkan) · [Model](#model-yang-didukung) · [Panduan Pengguna](docs/id/user-guide.md) · [Parameter](docs/id/parameters.md)<br />
+[Arsitektur](docs/architecture.md) · [Keamanan](docs/security.md) · [Pemecahan Masalah](docs/id/troubleshooting.md) · [FAQ](docs/id/faq.md) · [Kontribusi](CONTRIBUTING.md)<br />
 [English](README.md) · **Bahasa Indonesia**
 
 </div>
@@ -125,7 +125,7 @@ Core concept: Checkout request flow from cart validation through payment confirm
 Sections: 1. Cart Validation, 2. Inventory Hold, 3. Payment Gateway, 4. Order Confirmation, 5. Receipt Event
 ```
 
-Lihat juga [galeri 14 contoh lengkap](examples/README.md).
+Lihat juga [galeri 14 contoh lengkap](examples/README.id.md).
 
 ## Pasang Visualkan
 
@@ -215,7 +215,7 @@ Antigravity, Codex CLI, dan ChatGPT Desktop menyediakan pembuatan gambar bawaan 
 
 ### Opsi 2: API Mode (OpenAI, Gemini, atau OpenRouter)
 
-Agen tanpa alat gambar bawaan memakai `scripts/visualkan_runtime.py` (Python 3.10+ pustaka standar saja):
+Agen tanpa alat gambar bawaan memakai `scripts/visualkan_runtime.py` yang dirakit dari `src/shared/runtime_src/` (Python 3.10+ pustaka standar saja):
 
 - Windows PowerShell (sementara):
 
@@ -245,7 +245,7 @@ source ~/.bashrc
 | Gemini | `GEMINI_API_KEY` | `gemini-nano-banana-3` | `gemini-nano-banana-3` |
 | OpenRouter | `OPENROUTER_API_KEY` | `bytedance-seed/seedream-5-5` | `recraft/recraft-v4.1-vector` |
 
-Lihat [docs/user-guide.md](docs/user-guide.md#generation-modes-formats-and-models) untuk katalog kurasi lengkap 13 model (`standard` dan `vector`), atau jalankan `visualkan_runtime.py status --mode <standard|vector>`. Output GIF dan animasi GIF telah dihapus sejak `v0.1.7`. Untuk mengganti warna SVG tanpa biaya API, gunakan `retheme-svg` dengan preset tema bawaan di `references/themes/`.
+Lihat [docs/id/user-guide.md](docs/id/user-guide.md#mode-pembuatan-format-dan-model) untuk katalog kurasi lengkap 13 model (`standard` dan `vector`), atau jalankan `visualkan_runtime.py status --mode <standard|vector>`. Output GIF dan animasi GIF telah dihapus sejak `v0.1.7`. Untuk mengganti warna SVG tanpa biaya API, gunakan `retheme-svg` dengan preset tema bawaan di `references/themes/`.
 
 ### Override penyedia dan model default (opsional)
 
@@ -254,7 +254,7 @@ Gunakan `VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VE
 ## Ruang lingkup dan batasan
 
 - **Bagikan file di chat terlebih dahulu.** Skill hanya membaca konten percakapan dan file referensi internalnya.
-- **Biaya per gambar pada API Mode.** Setiap panggilan API dihitung per gambar; konfirmasi langkah 4 selalu menampilkan jumlah panggilan sebelum eksekusi.
+- **Biaya per gambar pada API Mode.** Setiap panggilan API dihitung per gambar; konfirmasi langkah 4 selalu menampilkan jumlah panggilan sebelum eksekusi. `--quality` mendukung `draft`, `standard`, dan `high` (default), dengan pemetaan `quality_tiers` per model pada OpenRouter (menghilangkan `quality` pada model tanpa tingkat kualitas). Gunakan `--ref <path>` atau `--anchor-first` (batch `png`) untuk konsistensi visual antarbingkai.
 - **Pemeriksaan format ketat.** Runtime memeriksa magic bytes, menolak SVG/HTML sebagai PNG, dan menyaring SVG dengan `sanitize_svg`.
 - **Tanpa penulisan konfigurasi permanen.** Visualkan tidak menulis file konfigurasi di direktori rumah atau mengubah profil shell Anda.
 
@@ -264,13 +264,13 @@ Gunakan `VISUALKAN_STANDARD_PROVIDER`, `VISUALKAN_STANDARD_MODEL`, `VISUALKAN_VE
 | --- | --- |
 | [Mulai cepat](docs/id/quick-start.md) | Panduan 5 menit dari instalasi hingga gambar pertama |
 | [Instalasi dan konfigurasi](docs/id/installation.md) | Perintah per agen AI, Python, kunci API, dan variabel override |
-| [Galeri contoh](examples/README.md) | Empat belas contoh lengkap termasuk SVG dan dek 3 slide |
-| [Panduan pengguna (EN)](docs/user-guide.md) | Enam gaya, wawancara, Mermaid, model, dan brief |
-| [Referensi parameter (EN)](docs/parameters.md) | Daftar lengkap parameter bersama dan per skill |
+| [Galeri contoh](examples/README.id.md) | Empat belas contoh lengkap termasuk SVG dan dek 3 slide |
+| [Panduan pengguna](docs/id/user-guide.md) | Enam gaya, wawancara, Mermaid, model, dan brief |
+| [Referensi parameter](docs/id/parameters.md) | Daftar lengkap parameter bersama dan per skill |
 | [Arsitektur (EN)](docs/architecture.md) | Alur build `src/` ke `skills/` dan kontrak runtime |
 | [Keamanan (EN)](docs/security.md) | Model ancaman, endpoint HTTPS, SSRF, dan sanitasi SVG |
-| [Pemecahan masalah (EN)](docs/troubleshooting.md) | Solusi kesalahan umum instalasi, Python, dan API |
-| [FAQ (EN)](docs/faq.md) | Pertanyaan umum seputar Python, kunci API, dan privasi |
+| [Pemecahan masalah](docs/id/troubleshooting.md) | Solusi kesalahan umum instalasi, Python, dan API |
+| [FAQ](docs/id/faq.md) | Pertanyaan umum seputar Python, kunci API, dan privasi |
 | [Kontribusi (EN)](CONTRIBUTING.md) | Aturan kontributor dan pemeriksaan lokal |
 | [Changelog (EN)](CHANGELOG.md) | Riwayat rilis |
 

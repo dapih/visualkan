@@ -27,7 +27,7 @@ Before tagging a release:
 2. Run `python scripts/check_docs_parity.py --strict`.
 3. Run `python scripts/run_evals.py --mode deterministic`.
 4. Run `python scripts/live_smoke.py --dry-run`.
-5. Run `ruff check src scripts tests` and `mypy --explicit-package-bases src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py scripts/check_docs_parity.py scripts/run_evals.py`.
+5. Run `ruff check src scripts tests` and `mypy --explicit-package-bases src/shared/runtime_src src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py scripts/check_docs_parity.py scripts/run_evals.py`.
 6. Run `python -m pytest -v`.
 7. Validate tag and changelog readiness:
    ```bash

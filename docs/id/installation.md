@@ -1,5 +1,5 @@
-<!-- translated-from-commit: 71cf4ee -->
-[Beranda](../../README.id.md) · [Mulai Cepat](quick-start.md) · **Instalasi** · [Contoh](../../examples/README.md) · [Panduan Pengguna (EN)](../user-guide.md) · [Parameter (EN)](../parameters.md) · [Pemecahan Masalah (EN)](../troubleshooting.md) · [FAQ (EN)](../faq.md) · [EN](../installation.md) | **ID**
+<!-- translated-from-commit: 360e79e -->
+[Beranda](../../README.id.md) · [Mulai Cepat](quick-start.md) · **Instalasi** · [Contoh](../../examples/README.id.md) · [Panduan Pengguna](user-guide.md) · [Parameter](parameters.md) · [Pemecahan Masalah](troubleshooting.md) · [FAQ](faq.md) · [EN](../installation.md) | **ID**
 
 # Instalasi dan konfigurasi
 
@@ -105,7 +105,7 @@ Targetkan agen tertentu atau kunci versi rilis:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.2.2
+npx skills add dapih/visualkan#v0.3.0
 ```
 
 Perbarui pemasangan yang sudah ada:
@@ -201,14 +201,14 @@ Visualkan tidak pernah menulis file konfigurasi permanen. Gunakan variabel lingk
 | `VISUALKAN_VECTOR_PROVIDER` | `svg` | Penyedia default | `openai`, `gemini`, `openrouter` |
 | `VISUALKAN_VECTOR_MODEL` | `svg` | Model default | Model `vector` kurasi |
 
-Contoh A — PowerShell (`png` via OpenRouter FLUX 3.1 Image):
+Contoh A (PowerShell, `png` via OpenRouter FLUX 3.1 Image):
 
 ```powershell
 $env:VISUALKAN_STANDARD_PROVIDER = "openrouter"
 $env:VISUALKAN_STANDARD_MODEL = "black-forest-labs/flux-3-1-image"
 ```
 
-Contoh A — macOS (`~/.zshrc`):
+Contoh A (macOS, `~/.zshrc`):
 
 ```bash
 echo 'export VISUALKAN_STANDARD_PROVIDER="openrouter"' >> ~/.zshrc
@@ -216,7 +216,7 @@ echo 'export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"' >> ~/.
 source ~/.zshrc
 ```
 
-Contoh A — Linux (`~/.bashrc`):
+Contoh A (Linux, `~/.bashrc`):
 
 ```bash
 echo 'export VISUALKAN_STANDARD_PROVIDER="openrouter"' >> ~/.bashrc
@@ -224,14 +224,14 @@ echo 'export VISUALKAN_STANDARD_MODEL="black-forest-labs/flux-3-1-image"' >> ~/.
 source ~/.bashrc
 ```
 
-Contoh B — PowerShell (`svg` via OpenRouter Recraft V4.1 Vector):
+Contoh B (PowerShell, `svg` via OpenRouter Recraft V4.1 Vector):
 
 ```powershell
 $env:VISUALKAN_VECTOR_PROVIDER = "openrouter"
 $env:VISUALKAN_VECTOR_MODEL = "recraft/recraft-v4.1-vector"
 ```
 
-Contoh B — macOS (`~/.zshrc`):
+Contoh B (macOS, `~/.zshrc`):
 
 ```bash
 echo 'export VISUALKAN_VECTOR_PROVIDER="openrouter"' >> ~/.zshrc
@@ -239,7 +239,7 @@ echo 'export VISUALKAN_VECTOR_MODEL="recraft/recraft-v4.1-vector"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-Contoh B — Linux (`~/.bashrc`):
+Contoh B (Linux, `~/.bashrc`):
 
 ```bash
 echo 'export VISUALKAN_VECTOR_PROVIDER="openrouter"' >> ~/.bashrc

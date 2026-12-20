@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · **Parameters** · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · [User Guide](user-guide.md) · **Parameters** · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md) · **EN** | [ID](id/parameters.md)
 
 # Parameters reference
 

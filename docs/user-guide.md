@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · **User Guide** · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md)
+[Home](../README.md) · [Quick Start](quick-start.md) · [Installation](installation.md) · [Examples](../examples/README.md) · **User Guide** · [Parameters](parameters.md) · [Troubleshooting](troubleshooting.md) · [FAQ](faq.md) · **EN** | [ID](id/user-guide.md)
 
 # User guide
 
@@ -8,12 +8,12 @@ Learn how to choose styles, customize options in plain language, convert files a
 
 Each Visualkan style is a standalone skill. See the [style comparison table in README.md](../README.md#pick-the-style-you-need) for default sizes and options, or jump straight to the matching skill:
 
-- `/visualkan-whiteboard` — hand-drawn teaching boards, brainstorming, approachable walkthroughs (`progressive-build`).
-- `/visualkan-infographic` — text-heavy reports, 10 layouts × 8 visual styles + `custom`, `theme` (`progressive-build`).
-- `/visualkan-presentation` — keynote slides built for 3-second scannability (`simple` default, `slide-deck`).
-- `/visualkan-diagram` — architecture, sequence, ER/state flows, Mermaid conversions (`theme`, `progressive-build`).
-- `/visualkan-mindmap` — radial `colorful` or XMind-style `structured` knowledge maps (`theme`, `progressive-build`).
-- `/visualkan-mockup` — `mobile`, `tablet`, `tablet-landscape`, and `desktop` wireframes/hi-fi screens (`platform`, `fidelity`, `theme`, `user-flow`).
+- `/visualkan-whiteboard`. Hand-drawn teaching boards, brainstorming, approachable walkthroughs (`progressive-build`).
+- `/visualkan-infographic`. Text-heavy reports, 10 layouts × 8 visual styles + `custom`, `theme` (`progressive-build`).
+- `/visualkan-presentation`. Keynote slides built for 3-second scannability (`simple` default, `slide-deck`).
+- `/visualkan-diagram`. Architecture, sequence, ER/state flows, Mermaid conversions (`theme`, `progressive-build`).
+- `/visualkan-mindmap`. Radial `colorful` or XMind-style `structured` knowledge maps (`theme`, `progressive-build`).
+- `/visualkan-mockup`. `mobile`, `tablet`, `tablet-landscape`, and `desktop` wireframes/hi-fi screens (`platform`, `fidelity`, `theme`, `user-flow`).
 
 Every skill also supports:
 
@@ -183,7 +183,7 @@ The runtime runs `validate-prompt` before calling an API, inspects actual magic 
 ### Cost and privacy notes
 
 - **Auto Mode.** Uses your existing AI agent subscription with no extra API charges.
-- **API Mode.** Charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), shown in the Step 4 Confirmation Gate before running. `--quality` supports `draft`, `standard`, and `high` (default): OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`; OpenRouter forwards `quality` and `size`; Gemini ignores `--quality` with a stderr note.
+- **API Mode.** Charges per image call on your provider account. `multi-frame` runs make one call per frame (3 to 5 calls), shown in the Step 4 Confirmation Gate before running. `--quality` supports `draft`, `standard`, and `high` (default). OpenAI maps `draft` to `low`, `standard` to `medium`, and `high` to `high`. OpenRouter maps `--quality` per model using `quality_tiers` (mapping `standard` to `high` on `black-forest-labs/flux-3-1-image` with a stderr note, and omitting `quality` on models without quality tiers). Gemini ignores `--quality` with a stderr note.
 - **Manual failure recovery.** Visualkan never silently auto-switches between Auto Mode and API Mode or across API providers. If Auto Mode hits a quota limit or an API call returns `402` or `429`, Visualkan keeps your Step 3 Content Analysis and Step 5 prompts intact and asks you to confirm a manual route switch before retrying Step 6.
 - **Prompt hygiene.** API Mode supports `--prompt-file -` (stdin) and `--delete-prompt-file` so temporary prompt files do not stay in your workspace.
 - **OpenRouter routing.** When you use OpenRouter, it forwards your approved prompt to the third-party model provider matching the chosen model slug.

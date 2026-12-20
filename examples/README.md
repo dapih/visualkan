@@ -1,4 +1,4 @@
-[Home](../README.md) · [Quick Start](../docs/quick-start.md) · [Installation](../docs/installation.md) · **Examples** · [User Guide](../docs/user-guide.md) · [Parameters](../docs/parameters.md) · [Troubleshooting](../docs/troubleshooting.md) · [FAQ](../docs/faq.md)
+[Home](../README.md) · [Quick Start](../docs/quick-start.md) · [Installation](../docs/installation.md) · **Examples** · [User Guide](../docs/user-guide.md) · [Parameters](../docs/parameters.md) · [Troubleshooting](../docs/troubleshooting.md) · [FAQ](../docs/faq.md) · **EN** | [ID](README.id.md)
 
 # Visualkan examples gallery
 

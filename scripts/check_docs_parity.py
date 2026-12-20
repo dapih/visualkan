@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check EN <-> Tier 1 Bahasa Indonesia documentation parity, links, and README assets."""
+"""Check EN <-> Tier 1 and Tier 2 Bahasa Indonesia documentation parity, links, and README assets."""
 
 import argparse
 import re
@@ -15,9 +15,20 @@ TIER1_PAIRS = [
     ("docs/installation.md", "docs/id/installation.md"),
 ]
 
+TIER2_PAIRS = [
+    ("docs/user-guide.md", "docs/id/user-guide.md"),
+    ("docs/parameters.md", "docs/id/parameters.md"),
+    ("docs/troubleshooting.md", "docs/id/troubleshooting.md"),
+    ("docs/faq.md", "docs/id/faq.md"),
+    ("examples/README.md", "examples/README.id.md"),
+]
+
+ALL_PAIRS = [*TIER1_PAIRS, *TIER2_PAIRS]
+
 PUBLIC_EN_DOCS = [
     "README.md",
     "CONTRIBUTING.md",
+    "examples/README.md",
     "docs/quick-start.md",
     "docs/installation.md",
     "docs/user-guide.md",
@@ -122,11 +133,11 @@ def _check_translation_staleness(root: Path, en_rel: str, id_rel: str, marker_sh
 
 
 def check_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
-    """Return (errors, warnings) across Tier 1 EN+ID docs, links, and assets/readme/."""
+    """Return (errors, warnings) across Tier 1 and Tier 2 EN+ID docs, links, and assets/readme/."""
     errors: list[str] = []
     warnings: list[str] = []
 
-    for en_rel, id_rel in TIER1_PAIRS:
+    for en_rel, id_rel in ALL_PAIRS:
         en_path = root / en_rel
         id_path = root / id_rel
         if not en_path.is_file():
@@ -161,7 +172,7 @@ def check_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
                 f"Fenced code block mismatch: {en_rel} ({en_blocks}) vs {id_rel} ({id_blocks})"
             )
 
-    all_doc_rels = list(dict.fromkeys([*PUBLIC_EN_DOCS, *(id_rel for _, id_rel in TIER1_PAIRS)]))
+    all_doc_rels = list(dict.fromkeys([*PUBLIC_EN_DOCS, *(id_rel for _, id_rel in ALL_PAIRS)]))
     errors.extend(check_links(root, all_doc_rels))
 
     assets_dir = root / "assets" / "readme"
@@ -203,7 +214,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if errors or (args.strict and warnings):
         return 1
-    print(f"Docs parity check passed ({len(TIER1_PAIRS)} Tier 1 EN+ID pairs, {len(warnings)} warning(s)).")
+    print(
+        f"Docs parity check passed ({len(ALL_PAIRS)} EN+ID pairs "
+        f"({len(TIER1_PAIRS)} Tier 1 + {len(TIER2_PAIRS)} Tier 2), {len(warnings)} warning(s))."
+    )
     return 0
 
 
