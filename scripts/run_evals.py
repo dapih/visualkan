@@ -40,6 +40,8 @@ ALLOWED_SETTINGS_KEYS = {
     "theme",
     "layout",
     "visual_style",
+    "ref",
+    "anchor_first",
 }
 JEV_MODEL_ID = "jev-1.16.0"
 JEV_DEFAULT_ENDPOINT = "https://api.typesafe.ai/v1/decisions"

@@ -225,6 +225,7 @@ def _catalog_model_rows(models_config):
                         "modes": ", ".join(mode_map.get(mid, [])),
                         "est_cost": meta.get("est_usd_1k_range", "unlisted"),
                         "billing_unit": meta.get("billing_unit", "per_image"),
+                        "max_refs": int(meta.get("max_refs", 0)) if meta.get("supports_ref") else 0,
                         "strength": meta.get("strength_tag", "general"),
                         "weakness": meta.get("weakness_tag", "verify provider specs"),
                         "as_of": meta.get("as_of", "2026-12-20"),
@@ -257,14 +258,14 @@ def build_api_models_markdown(models_config):
         "",
         f"> **ESTIMATE (as of {as_of})**: Dollar ranges below are rough per-image 1K planning estimates. Always verify current provider pricing before running large batches.",
         "",
-        "| Provider | Model ID | Label | Modes | Est. Cost / 1K | Strengths | Trade-offs |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Provider | Model ID | Label | Modes | Max Refs | Est. Cost / 1K | Strengths | Trade-offs |",
+        "| --- | --- | --- | --- | ---: | --- | --- | --- |",
     ]
     for row in catalog_rows:
         unit = row["billing_unit"].replace("_", " ")
         lines.append(
             f"| {row['provider']} | `{row['id']}` | {row['label']} | {row['modes']} "
-            f"| {row['est_cost']} ({unit}) | {row['strength']} | {row['weakness']} |"
+            f"| {row['max_refs']} | {row['est_cost']} ({unit}) | {row['strength']} | {row['weakness']} |"
         )
 
     lines.extend(
@@ -321,7 +322,8 @@ def build_api_models_markdown(models_config):
             "- `--quality draft|standard|high`: Maps to `low`/`medium`/`high` on OpenAI and supported OpenRouter models (on `flux-3-1-image`, `standard` maps to `high`); ignored with a stderr note on models without quality tiers.",
             "- `--frame XofY` / `--timestamp YYYYMMDD_HHMMSS` / `--prompt-file -` / `--delete-prompt-file [true|false]` / `--delete-input-file [true|false]`.",
             "- `validate-prompt --prompt-file - [--variant NAME]`: Checks `>=300` words, required non-empty headers, and unresolved brackets.",
-            "- `batch-generate --input-file - --output \"<dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\" [--max-workers N]`: Pre-validates all frames (max `10`) before calling APIs concurrently. Input schema: `{\"frames\": [{\"frame\": \"1of3\", \"prompt\": \"...\"}]}`.",
+            "- `--ref <path>` (repeatable up to model `Max Refs`): Passes validated local PNG/JPEG/WEBP reference images (`<=10 MB`, no traversal or symlinks) via OpenAI `POST /v1/images/edits` multipart, Gemini `inlineData`, or OpenRouter `input_references` (3 MB total cap on `riverflow-v2.6-pro`). Fails fast on unsupported models (`max_refs=0`).",
+            "- `batch-generate --input-file - --output \"<dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\" [--max-workers N] [--ref <path> ...] [--anchor-first]`: Pre-validates all frames (max `10`) before calling APIs concurrently. `--anchor-first` (`png` only) generates Frame 1 first, then passes it as `--ref` to Frames `2..N`. Input schema: `{\"frames\": [{\"frame\": \"1of3\", \"prompt\": \"...\"}]}`.",
             "- `sanitize-svg` subcommand: `--input-file - --output \"<dir>\" --prefix \"<prefix>\" [--timestamp \"<YYYYMMDD_HHMMSS>\"]`: Sanitizes standalone SVG XML with exclusive-create guards.",
             "- `retheme-svg` subcommand: `--input-file <path|-> (--preset <editorial-slate|warm-studio|nordic-blueprint|high-contrast-mono> | --primary-color <#HEX> | --palette <json> | --profile-file <path>) [--mode light|dark] [--title TEXT] [--id-prefix PFX] [--output \"<dir>\"] [--prefix \"<prefix>\"] [--timestamp \"<YYYYMMDD_HHMMSS>\"]`: Zero-API SVG re-theming using safe inline `--vk-*` CSS vars, WCAG >=7:1 contrast derivation, accessible `role=\"img\"`/`<title>`/ID prefixing, and mandatory `sanitize_svg()`.",
             "- `write-brief --input-file - --output \"<dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`: Writes schema `\"1\"` Markdown brief with double-quoted YAML frontmatter, optional `options:` block, basename-only file list, secret redaction, and exclusive-create guards. Input JSON accepts `style`, `created_at`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`, `format`, `size`, `quality`, `draw_feel`, `density`, `frames`, `language`, `options`, `outputs`, `context` (`user_prompt`, `notes`, `files`), `parameters`, `spec`, `final_prompts`.",

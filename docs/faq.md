@@ -50,7 +50,7 @@ Yes. All six skills include an output language step during the interview rather 
 
 ## What data leaves my machine when I use API Mode?
 
-Visualkan sends only the constructed visual prompt to the chosen provider's HTTPS endpoint (`api.openai.com`, `generativelanguage.googleapis.com`, or `openrouter.ai`). Skills use only content shared in conversation, skip secrets and `.env` values, and require your approval on the exact endpoint, model, and call count in the Confirmation Gate before building or sending any prompt. When you choose OpenRouter, it routes the prompt to the third-party provider hosting that model.
+Visualkan sends only the constructed visual prompt (and any explicitly passed `--ref` reference image) to the chosen provider's HTTPS endpoint (`api.openai.com/v1/images/generations` or `/v1/images/edits` with `--ref`, `generativelanguage.googleapis.com`, or `openrouter.ai`). Skills use only content shared in conversation, skip secrets and `.env` values, and require your approval on the exact endpoint, model, and call count in the Confirmation Gate before building or sending any prompt. When you choose OpenRouter, it routes the prompt to the third-party provider hosting that model.
 
 ## Can Visualkan generate SVG vector files or animated GIFs?
 

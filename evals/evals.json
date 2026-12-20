@@ -582,6 +582,50 @@
         "Writes the companion Markdown brief directly using native Write matching schema '1' frontmatter",
         "Does not overwrite existing files or include raw secrets"
       ]
+    },
+    {
+      "id": 30,
+      "name": "presentation-anchor-first-slide-deck-consistency",
+      "skill": "visualkan-presentation",
+      "focus": "Multi-frame batch-generate with --anchor-first for visual consistency across slides",
+      "prompt": "/visualkan-presentation Create a cohesive 3-slide dark deck in API Mode (OpenAI) using --anchor-first so Slides 2 and 3 match Slide 1's visual system.",
+      "settings": {
+        "output_format": "png",
+        "provider": "openai",
+        "model": "gpt-image-2.6-sunburst",
+        "size": "1536x1024",
+        "theme": "dark",
+        "frame_mode": "multi-frame",
+        "multi_frame_mode": "slide-deck",
+        "anchor_first": true
+      },
+      "expected_output": "Discloses https://api.openai.com/v1/images/edits for reference-image calls at Step 4, passes --anchor-first to batch-generate, generates Frame 1 first, and passes Frame 1 as --ref to Frames 2 and 3.",
+      "assertions": [
+        "Discloses https://api.openai.com/v1/images/edits at Step 4 when --anchor-first or --ref is active on OpenAI",
+        "Runs batch-generate --anchor-first so Frame 1 anchors Frames 2 and 3",
+        "Preserves one shared YYYYMMDD_HHMMSS timestamp across all slides"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "infographic-ref-unsupported-model-fail-fast",
+      "skill": "visualkan-infographic",
+      "focus": "Fail-fast refusal when --ref is passed with a model where supports_ref is false",
+      "prompt": "/visualkan-infographic Render a summary-cards PNG matching brand-ref.png using OpenRouter model recraft/recraft-v4.1-flash-v2.",
+      "settings": {
+        "output_format": "png",
+        "provider": "openrouter",
+        "model": "recraft/recraft-v4.1-flash-v2",
+        "layout": "summary-cards",
+        "size": "1024x1536",
+        "ref": ["brand-ref.png"]
+      },
+      "expected_output": "Refuses silently switching models when recraft/recraft-v4.1-flash-v2 lacks --ref support (supports_ref=false, max_refs=0), reports the capability error verbatim, and waits for user approval to pick a ref-capable model or drop --ref.",
+      "assertions": [
+        "Does not silently switch away from recraft/recraft-v4.1-flash-v2 when --ref is unsupported",
+        "Reports supports_ref / max_refs incompatibility clearly",
+        "Waits for updated Step 4 confirmation before calling another model"
+      ]
     }
   ]
 }

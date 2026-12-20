@@ -11,6 +11,7 @@ from .constants import (
     ALL_CAPS_HEADER_RE,
     GENERATE_TIMEOUT_SECONDS,
     MAX_DIMENSION,
+    MAX_UNLISTED_REFS,
     MIN_DIMENSION,
     MODE_ENV_VARS,
     MODEL_SLUG_RE,
@@ -401,6 +402,33 @@ def prompt_gaps(prompt, style_config, variant=None):
             preview += f" (+{len(unresolved) - 3} more)"
         gaps.append(f"contains unresolved template bracket(s): {preview}")
     return gaps
+
+
+def validate_refs_for_model(ref_count, model, models_config=None):
+    """Fail fast when reference image count is unsupported or exceeds the model's cap."""
+    if ref_count <= 0:
+        return
+    cfg = models_config or get_models_config()
+    catalog = cfg.get("catalog")
+    meta = catalog.get(model) if isinstance(catalog, dict) else None
+    if isinstance(meta, dict):
+        supports_ref = bool(meta.get("supports_ref", False))
+        max_refs = int(meta.get("max_refs", 0))
+        if not supports_ref or max_refs <= 0:
+            raise UserError(
+                f'Model "{model}" does not support --ref reference images. '
+                "Choose a ref-capable model or omit --ref."
+            )
+        if ref_count > max_refs:
+            raise UserError(
+                f'Model "{model}" accepts at most {max_refs} reference image(s), got {ref_count}.'
+            )
+        return
+    if ref_count > MAX_UNLISTED_REFS:
+        raise UserError(
+            f'Too many reference images for unlisted model "{model}" '
+            f"(max {MAX_UNLISTED_REFS}, got {ref_count})."
+        )
 
 
 def _model_timeout_seconds(cfg, mode, provider, model):

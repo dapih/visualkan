@@ -10,13 +10,14 @@ from typing import Any
 from .briefs import _clean_cell, _clean_md_cell
 from .constants import (
     DISCOVERY_TIMEOUT_SECONDS,
+    MAX_RIVERFLOW_REF_BYTES,
     MODEL_SLUG_RE,
     PRICING_NUM_RE,
     QUALITY_MAP_API,
     QUALITY_MAP_OPENAI,
     UserError,
 )
-from .http_client import download_image, get_json, post_json
+from .http_client import download_image, get_json, post_json, post_multipart
 from .models import (
     _env_str,
     _model_timeout_seconds,
@@ -25,11 +26,22 @@ from .models import (
     get_models_config,
     normalize_mode,
     size_to_aspect,
+    validate_refs_for_model,
 )
 from .svg import _extract_svg_from_text, detect_format, sanitize_svg, verify_requested_format
 
 
-def call_provider(provider, model, prompt, size, output_format, env, models_config=None, quality="high"):
+def call_provider(
+    provider,
+    model,
+    prompt,
+    size,
+    output_format,
+    env,
+    models_config=None,
+    quality="high",
+    ref_images=None,
+):
     """Call the selected provider endpoint with header-only authentication."""
     cfg = models_config or get_models_config()
     if quality not in QUALITY_MAP_OPENAI:
@@ -37,11 +49,41 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
     mode = format_to_mode(output_format)
     timeout = _model_timeout_seconds(cfg, mode, provider, model)
+    refs: list[dict[str, Any]] = list(ref_images or [])
+    if refs:
+        validate_refs_for_model(len(refs), model, cfg)
+        if (
+            model == "sourceful/riverflow-v2.6-pro"
+            and sum(len(r["data"]) for r in refs) > MAX_RIVERFLOW_REF_BYTES
+        ):
+            raise UserError(
+                f'Total reference image size exceeds Riverflow body cap ({MAX_RIVERFLOW_REF_BYTES} bytes).'
+            )
 
     if provider == "openai":
         api_key = _env_str(env, cfg["providers"]["openai"]["env"])
         if not api_key:
             raise UserError("OPENAI_API_KEY is not set.")
+        if refs:
+            edits_endpoint = cfg["providers"]["openai"].get(
+                "edits_url_template", "https://api.openai.com/v1/images/edits"
+            )
+            fields = [
+                ("model", model),
+                ("prompt", prompt),
+                ("size", size),
+                ("quality", QUALITY_MAP_OPENAI[quality]),
+                ("output_format", output_format),
+            ]
+            field_name = "image[]" if len(refs) > 1 else "image"
+            files = [(field_name, r["filename"], r["mime_type"], r["data"]) for r in refs]
+            return post_multipart(
+                edits_endpoint,
+                fields,
+                files,
+                headers={"Authorization": f"Bearer {api_key}"},
+                timeout=timeout,
+            )
         endpoint = _provider_url(cfg, "openai")
         return post_json(
             endpoint,
@@ -71,21 +113,27 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
             if output_format == "svg"
             else ""
         )
+        parts: list[dict[str, Any]] = [
+            {
+                "text": (
+                    f"{prompt}\n\nRender at approximately {size} pixels."
+                    f"{format_note}"
+                )
+            }
+        ]
+        for ref in refs:
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": ref["mime_type"],
+                        "data": base64.b64encode(ref["data"]).decode("ascii"),
+                    }
+                }
+            )
         return post_json(
             endpoint,
             {
-                "contents": [
-                    {
-                        "parts": [
-                            {
-                                "text": (
-                                    f"{prompt}\n\nRender at approximately {size} pixels."
-                                    f"{format_note}"
-                                )
-                            }
-                        ]
-                    }
-                ],
+                "contents": [{"parts": parts}],
                 "generationConfig": {
                     "responseModalities": ["TEXT", "IMAGE"],
                     "imageConfig": {"aspectRatio": size_to_aspect(size)},
@@ -100,13 +148,26 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         if not api_key:
             raise UserError("OPENROUTER_API_KEY is not set.")
         endpoint = _provider_url(cfg, "openrouter")
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "prompt": prompt,
             "aspect_ratio": size_to_aspect(size),
             "size": size,
             "output_format": output_format,
         }
+        if refs:
+            payload["input_references"] = [
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": (
+                            f"data:{ref['mime_type']};base64,"
+                            f"{base64.b64encode(ref['data']).decode('ascii')}"
+                        )
+                    },
+                }
+                for ref in refs
+            ]
         catalog = cfg.get("catalog")
         meta = catalog.get(model) if isinstance(catalog, dict) else None
         tiers = meta.get("quality_tiers") if isinstance(meta, dict) else None
@@ -359,11 +420,19 @@ def _warn_if_model_mismatch(provider, requested_model, body):
 
 
 def _fetch_and_prepare_image(
-    provider, model, prompt, size, output_format, env, cfg, quality="high"
+    provider, model, prompt, size, output_format, env, cfg, quality="high", ref_images=None
 ):
     """Call provider, extract and decode/download bytes, verify format, and sanitize SVG."""
     body = call_provider(
-        provider, model, prompt, size, output_format, env, cfg, quality=quality
+        provider,
+        model,
+        prompt,
+        size,
+        output_format,
+        env,
+        cfg,
+        quality=quality,
+        ref_images=ref_images,
     )
     _warn_if_model_mismatch(provider, model, body)
     image = extract_image(provider, body, output_format=output_format)

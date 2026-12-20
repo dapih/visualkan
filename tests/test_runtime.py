@@ -2296,3 +2296,210 @@ def test_format_pricing_handles_image_output_tokens_and_discover_footer(monkeypa
     assert "ESTIMATE:" in out
 
 
+def test_parse_args_repeatable_ref_and_duplicate_rejection():
+    flags, pos = runtime.parse_args(
+        ["generate", "--prompt-file", "-", "--ref", "a.png", "--ref=b.png"]
+    )
+    assert pos == ["generate"]
+    assert flags["ref"] == ["a.png", "b.png"]
+    with pytest.raises(runtime.UserError, match="Duplicate flag"):
+        runtime.parse_args(["generate", "--size", "1024x1024", "--size", "1536x1024"])
+
+
+def test_encode_multipart_form_data_and_ref_validation(tmp_path):
+    body, content_type = runtime.encode_multipart_form_data(
+        [("model", "gpt-image-2.6-sunburst")],
+        [("image", 'evil"\r\n.png', "image/png", b"\x89PNG\r\n\x1a\nabc")],
+        boundary="testbound",
+    )
+    assert content_type == "multipart/form-data; boundary=testbound"
+    assert b"--testbound\r\n" in body
+    assert b'filename="evil_.png"' in body
+    assert b"evil\"\r\n" not in body
+    assert b"\x89PNG\r\n\x1a\nabc\r\n--testbound--\r\n" in body
+
+    png_bytes = b"\x89PNG\r\n\x1a\nfake-ref-data"
+    good_ref = tmp_path / "anchor.png"
+    good_ref.write_bytes(png_bytes)
+    loaded = runtime._load_reference_image(str(good_ref))
+    assert loaded == {"filename": "anchor.png", "mime_type": "image/png", "data": png_bytes}
+
+    # Traversal rejected
+    with pytest.raises(runtime.UserError, match="traversal"):
+        runtime._load_reference_image(str(tmp_path / ".." / "anchor.png"))
+
+    # Empty rejected
+    empty_ref = tmp_path / "empty.png"
+    empty_ref.write_bytes(b"")
+    with pytest.raises(runtime.UserError, match="empty"):
+        runtime._load_reference_image(str(empty_ref))
+
+    # SVG rejected as reference image
+    svg_ref = tmp_path / "bad.svg"
+    svg_ref.write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
+    with pytest.raises(runtime.UserError, match="PNG, JPEG, or WEBP"):
+        runtime._load_reference_image(str(svg_ref))
+
+    # Symlink rejected when OS allows symlink creation
+    link = tmp_path / "link.png"
+    try:
+        link.symlink_to(good_ref)
+    except OSError:
+        pass
+    else:
+        with pytest.raises(runtime.UserError, match="symlinked"):
+            runtime._load_reference_image(str(link))
+
+
+def test_call_provider_with_ref_images_across_all_three_providers_and_caps(monkeypatch):
+    captured_json = []
+    captured_mp = []
+
+    def fake_post(url, body, headers=None, timeout=None):
+        captured_json.append({"url": url, "body": body, "headers": headers or {}})
+        return {"data": [{"b64_json": ""}]}
+
+    def fake_mp(url, fields, files, headers=None, timeout=None):
+        captured_mp.append({"url": url, "fields": fields, "files": files, "headers": headers or {}})
+        return {"data": [{"b64_json": ""}]}
+
+    monkeypatch.setattr(runtime, "post_json", fake_post)
+    monkeypatch.setattr(runtime, "post_multipart", fake_mp)
+
+    ref1 = {"filename": "a.png", "mime_type": "image/png", "data": b"\x89PNG\r\n\x1a\na"}
+    ref2 = {"filename": "b.png", "mime_type": "image/png", "data": b"\x89PNG\r\n\x1a\nb"}
+
+    # OpenAI: 1 ref uses "image", 2 refs use "image[]" against /v1/images/edits
+    runtime.call_provider(
+        "openai", "gpt-image-2.6-sunburst", "Edit", "1536x1024", "png",
+        {"OPENAI_API_KEY": "oa-k"}, ref_images=[ref1],
+    )
+    assert captured_mp[-1]["url"] == "https://api.openai.com/v1/images/edits"
+    assert [f[0] for f in captured_mp[-1]["files"]] == ["image"]
+
+    runtime.call_provider(
+        "openai", "gpt-image-2.6-sunburst", "Edit", "1536x1024", "png",
+        {"OPENAI_API_KEY": "oa-k"}, ref_images=[ref1, ref2],
+    )
+    assert [f[0] for f in captured_mp[-1]["files"]] == ["image[]", "image[]"]
+
+    # Gemini: inlineData appended alongside text part
+    runtime.call_provider(
+        "gemini", "gemini-nano-banana-3", "Edit", "1536x1024", "png",
+        {"GEMINI_API_KEY": "gem-k"}, ref_images=[ref1],
+    )
+    parts = captured_json[-1]["body"]["contents"][0]["parts"]
+    assert len(parts) == 2 and "text" in parts[0]
+    assert parts[1]["inlineData"]["mimeType"] == "image/png"
+
+    # OpenRouter: input_references data URL
+    runtime.call_provider(
+        "openrouter", "bytedance-seed/seedream-5-5", "Edit", "1536x1024", "png",
+        {"OPENROUTER_API_KEY": "or-k"}, ref_images=[ref1],
+    )
+    refs_out = captured_json[-1]["body"]["input_references"]
+    assert len(refs_out) == 1
+    assert refs_out[0]["type"] == "image_url"
+    assert refs_out[0]["image_url"]["url"].startswith("data:image/png;base64,")
+
+    # Unsupported model fails fast
+    with pytest.raises(runtime.UserError, match="does not support --ref"):
+        runtime.call_provider(
+            "openrouter", "recraft/recraft-v4.1-flash-v2", "Edit", "1024x1024", "png",
+            {"OPENROUTER_API_KEY": "or-k"}, ref_images=[ref1],
+        )
+
+    # Exceeding max_refs fails fast
+    with pytest.raises(runtime.UserError, match="at most 1 reference image"):
+        runtime.call_provider(
+            "openrouter", "recraft/recraft-v4.1-vector", "Edit", "1024x1024", "svg",
+            {"OPENROUTER_API_KEY": "or-k"}, ref_images=[ref1, ref2],
+        )
+
+    # Riverflow body cap fails fast
+    big_ref = {"filename": "big.png", "mime_type": "image/png", "data": b"x" * (runtime.MAX_RIVERFLOW_REF_BYTES + 1)}
+    with pytest.raises(runtime.UserError, match="Riverflow body cap"):
+        runtime.call_provider(
+            "openrouter", "sourceful/riverflow-v2.6-pro", "Edit", "1024x1024", "png",
+            {"OPENROUTER_API_KEY": "or-k"}, ref_images=[big_ref],
+        )
+
+
+def test_batch_generate_anchor_first_chains_frame1_and_handles_failures(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(runtime, "STYLE_CONFIG", WHITEBOARD_STYLE)
+    valid_prompt = _build_valid_prompt(WHITEBOARD_STYLE)
+    anchor_bytes = b"\x89PNG\r\n\x1a\nanchor-frame-1"
+    follow_bytes = b"\x89PNG\r\n\x1a\nfollow-frame"
+    calls = []
+    lock = threading.Lock()
+
+    def fake_fetch(provider, model, prompt, size, output_format, env, cfg, quality="high", ref_images=None):
+        with lock:
+            calls.append({"prompt": prompt, "refs": list(ref_images or [])})
+        if "FAIL_F1" in prompt:
+            raise runtime.UserError("HTTP 500 on anchor")
+        if "FAIL_F2" in prompt:
+            raise runtime.UserError("HTTP 429 on frame 2")
+        return (anchor_bytes if "FRAME_1" in prompt else follow_bytes, "png")
+
+    monkeypatch.setattr(runtime, "_fetch_and_prepare_image", fake_fetch)
+    env = {"OPENAI_API_KEY": "oa-k"}
+    out_dir = tmp_path / "anchor-out"
+
+    # Reject --anchor-first with svg
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"frames": [{"prompt": valid_prompt}]})))
+    with pytest.raises(runtime.UserError, match="--anchor-first requires --output-format png"):
+        runtime.cmd_batch_generate(
+            {"input-file": "-", "output": str(out_dir), "output-format": "svg", "anchor-first": True},
+            env=env,
+        )
+
+    # Frame 1 failure aborts before frames 2/3 start
+    calls.clear()
+    payload_f1_fail = {
+        "frames": [
+            {"frame": "1of3", "prompt": valid_prompt + "\nFAIL_F1"},
+            {"frame": "2of3", "prompt": valid_prompt},
+            {"frame": "3of3", "prompt": valid_prompt},
+        ]
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload_f1_fail)))
+    with pytest.raises(runtime.UserError, match="Remaining frames were not started"):
+        runtime.cmd_batch_generate(
+            {"input-file": "-", "output": str(out_dir), "provider": "openai", "anchor-first": True},
+            env=env,
+        )
+    assert len(calls) == 1
+
+    # Frame 1 succeeds and anchors Frames 2 & 3; Frame 2 fails while 1 & 3 remain on disk
+    calls.clear()
+    payload_partial = {
+        "frames": [
+            {"frame": "1of3", "prompt": valid_prompt + "\nFRAME_1"},
+            {"frame": "2of3", "prompt": valid_prompt + "\nFAIL_F2"},
+            {"frame": "3of3", "prompt": valid_prompt + "\nFRAME_3"},
+        ]
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload_partial)))
+    with pytest.raises(runtime.UserError, match="2/3 succeeded"):
+        runtime.cmd_batch_generate(
+            {
+                "input-file": "-",
+                "output": str(out_dir),
+                "provider": "openai",
+                "timestamp": "20261220_120000",
+                "anchor-first": True,
+            },
+            env=env,
+        )
+    saved = capsys.readouterr().out.strip().splitlines()
+    assert [Path(p).name for p in saved] == [
+        "whiteboard_20261220_120000_f1of3.png",
+        "whiteboard_20261220_120000_f3of3.png",
+    ]
+    assert calls[0]["refs"] == []
+    assert all(len(c["refs"]) == 1 and c["refs"][0]["data"] == anchor_bytes for c in calls[1:])
+
+

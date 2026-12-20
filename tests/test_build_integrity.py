@@ -372,6 +372,8 @@ def test_evals_suite_is_valid_and_covers_all_six_skills():
         "theme",
         "layout",
         "visual_style",
+        "ref",
+        "anchor_first",
     }
 
     for case in cases:
@@ -671,9 +673,9 @@ def test_phase3_docs_parity_eval_runner_and_repo_metadata(tmp_path):
     assert any("H2 heading count mismatch" in w for w in neg_warnings)
     assert any("Fenced code block mismatch" in w for w in neg_warnings)
 
-    # Deterministic eval runner passes 29/29 and jev dry-run builds structured payloads
+    # Deterministic eval runner passes 31/31 and jev dry-run builds structured payloads
     cases = run_evals._load_eval_cases(ROOT / "evals" / "evals.json")
-    assert len(cases) == 29
+    assert len(cases) == 31
     det = run_evals.run_deterministic(cases, root=ROOT)
     assert all(r["status"] == "pass" for r in det), [r for r in det if r["status"] != "pass"]
     jev_dry = run_evals.run_jev_grader(cases[:2], dry_run=True)
@@ -774,3 +776,13 @@ def test_runtime_src_modules_are_stdlib_only_importable_and_match_assembled_runt
     finally:
         if added:
             sys.path.remove(shared_path)
+
+    # Stage 3.2: OpenAI /v1/images/edits disclosure and ref metadata on all 13 models
+    for name in EXPECTED_SKILLS:
+        skill_md = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        assert "https://api.openai.com/v1/images/edits" in skill_md, f"{name} missing edits URL disclosure"
+    models_cfg = json.loads((ROOT / "src" / "shared" / "models.json").read_text(encoding="utf-8"))
+    assert models_cfg["providers"]["openai"]["edits_url_template"] == "https://api.openai.com/v1/images/edits"
+    for mid, meta in models_cfg["catalog"].items():
+        assert isinstance(meta.get("supports_ref"), bool), f"{mid} missing bool supports_ref"
+        assert isinstance(meta.get("max_refs"), int) and meta["max_refs"] >= 0, f"{mid} invalid max_refs"

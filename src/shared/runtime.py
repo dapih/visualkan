@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -57,6 +58,11 @@ MAX_HTTP_RETRIES = 2
 MAX_RETRY_AFTER_SECONDS = 30.0
 MAX_JSON_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 50 * 1024 * 1024
+MAX_REF_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_RIVERFLOW_REF_BYTES = 3 * 1024 * 1024
+MAX_UNLISTED_REFS = 10
+REPEATABLE_FLAGS = {"ref"}
+REF_IMAGE_MIME = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 MAX_IMAGE_REDIRECTS = 3
 MIN_DIMENSION = 256
 MAX_DIMENSION = 4096
@@ -578,6 +584,33 @@ def prompt_gaps(prompt, style_config, variant=None):
     return gaps
 
 
+def validate_refs_for_model(ref_count, model, models_config=None):
+    """Fail fast when reference image count is unsupported or exceeds the model's cap."""
+    if ref_count <= 0:
+        return
+    cfg = models_config or get_models_config()
+    catalog = cfg.get("catalog")
+    meta = catalog.get(model) if isinstance(catalog, dict) else None
+    if isinstance(meta, dict):
+        supports_ref = bool(meta.get("supports_ref", False))
+        max_refs = int(meta.get("max_refs", 0))
+        if not supports_ref or max_refs <= 0:
+            raise UserError(
+                f'Model "{model}" does not support --ref reference images. '
+                "Choose a ref-capable model or omit --ref."
+            )
+        if ref_count > max_refs:
+            raise UserError(
+                f'Model "{model}" accepts at most {max_refs} reference image(s), got {ref_count}.'
+            )
+        return
+    if ref_count > MAX_UNLISTED_REFS:
+        raise UserError(
+            f'Too many reference images for unlisted model "{model}" '
+            f"(max {MAX_UNLISTED_REFS}, got {ref_count})."
+        )
+
+
 def _model_timeout_seconds(cfg, mode, provider, model):
     """Look up optional per-model timeout_seconds from models.json."""
     try:
@@ -821,26 +854,56 @@ class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
         return redirected
 
 
-def _request_json(
+def encode_multipart_form_data(
+    fields: list[tuple[str, str]],
+    files: list[tuple[str, str, str, bytes]],
+    boundary: str | None = None,
+) -> tuple[bytes, str]:
+    """Build an RFC-clean multipart/form-data payload using only Python stdlib."""
+    token = boundary or f"visualkan-{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, value in fields:
+        safe_name = re.sub(r'["\r\n]+', "_", str(name))
+        chunks.append(
+            f"--{token}\r\n"
+            f'Content-Disposition: form-data; name="{safe_name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+    for field_name, filename, content_type, data in files:
+        safe_field = re.sub(r'["\r\n]+', "_", str(field_name))
+        safe_file = re.sub(r'["\r\n\\/]+', "_", str(filename)) or "reference.png"
+        safe_ctype = re.sub(r"[\r\n]+", "", str(content_type)) or "application/octet-stream"
+        chunks.append(
+            f"--{token}\r\n"
+            f'Content-Disposition: form-data; name="{safe_field}"; filename="{safe_file}"\r\n'
+            f"Content-Type: {safe_ctype}\r\n\r\n".encode("utf-8")
+        )
+        chunks.append(data)
+        chunks.append(b"\r\n")
+    chunks.append(f"--{token}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={token}"
+
+
+def _request_raw_json(
     method,
     url,
-    body=None,
+    raw_data=None,
+    content_type=None,
     headers=None,
     timeout=DISCOVERY_TIMEOUT_SECONDS,
     retry_statuses=(),
     sleep_fn=time.sleep,
 ):
-    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    """Perform an HTTPS request without redirects, with bounded retries and secret redaction."""
     parsed = assert_https_url(url)
     host = parsed.hostname
     secrets = list((headers or {}).values())
-    data = json.dumps(body).encode("utf-8") if body is not None else None
     opener = urllib.request.build_opener(_NoRedirectHandler())
 
     for attempt in range(MAX_HTTP_RETRIES + 1):
-        request = urllib.request.Request(url, data=data, method=method)
-        if data is not None:
-            request.add_header("Content-Type", "application/json")
+        request = urllib.request.Request(url, data=raw_data, method=method)
+        if content_type:
+            request.add_header("Content-Type", content_type)
         for key, value in (headers or {}).items():
             request.add_header(key, value)
         try:
@@ -876,6 +939,51 @@ def _request_json(
     except json.JSONDecodeError:
         safe_text = _redact_secrets(text[:300], secrets)
         raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+
+def _request_json(
+    method,
+    url,
+    body=None,
+    headers=None,
+    timeout=DISCOVERY_TIMEOUT_SECONDS,
+    retry_statuses=(),
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    return _request_raw_json(
+        method,
+        url,
+        raw_data=data,
+        content_type="application/json" if data is not None else None,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=retry_statuses,
+        sleep_fn=sleep_fn,
+    )
+
+
+def post_multipart(
+    url,
+    fields,
+    files,
+    headers=None,
+    timeout=GENERATE_TIMEOUT_SECONDS,
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS multipart/form-data POST without redirects, retrying HTTP 429 only."""
+    raw_data, content_type = encode_multipart_form_data(fields, files)
+    return _request_raw_json(
+        "POST",
+        url,
+        raw_data=raw_data,
+        content_type=content_type,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429,),
+        sleep_fn=sleep_fn,
+    )
 
 
 def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time.sleep):
@@ -1788,7 +1896,17 @@ def retheme_svg(data, palette, title=None, id_prefix=None):
 
 # --- providers.py ---
 
-def call_provider(provider, model, prompt, size, output_format, env, models_config=None, quality="high"):
+def call_provider(
+    provider,
+    model,
+    prompt,
+    size,
+    output_format,
+    env,
+    models_config=None,
+    quality="high",
+    ref_images=None,
+):
     """Call the selected provider endpoint with header-only authentication."""
     cfg = models_config or get_models_config()
     if quality not in QUALITY_MAP_OPENAI:
@@ -1796,11 +1914,41 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
     mode = format_to_mode(output_format)
     timeout = _model_timeout_seconds(cfg, mode, provider, model)
+    refs: list[dict[str, Any]] = list(ref_images or [])
+    if refs:
+        validate_refs_for_model(len(refs), model, cfg)
+        if (
+            model == "sourceful/riverflow-v2.6-pro"
+            and sum(len(r["data"]) for r in refs) > MAX_RIVERFLOW_REF_BYTES
+        ):
+            raise UserError(
+                f'Total reference image size exceeds Riverflow body cap ({MAX_RIVERFLOW_REF_BYTES} bytes).'
+            )
 
     if provider == "openai":
         api_key = _env_str(env, cfg["providers"]["openai"]["env"])
         if not api_key:
             raise UserError("OPENAI_API_KEY is not set.")
+        if refs:
+            edits_endpoint = cfg["providers"]["openai"].get(
+                "edits_url_template", "https://api.openai.com/v1/images/edits"
+            )
+            fields = [
+                ("model", model),
+                ("prompt", prompt),
+                ("size", size),
+                ("quality", QUALITY_MAP_OPENAI[quality]),
+                ("output_format", output_format),
+            ]
+            field_name = "image[]" if len(refs) > 1 else "image"
+            files = [(field_name, r["filename"], r["mime_type"], r["data"]) for r in refs]
+            return post_multipart(
+                edits_endpoint,
+                fields,
+                files,
+                headers={"Authorization": f"Bearer {api_key}"},
+                timeout=timeout,
+            )
         endpoint = _provider_url(cfg, "openai")
         return post_json(
             endpoint,
@@ -1830,21 +1978,27 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
             if output_format == "svg"
             else ""
         )
+        parts: list[dict[str, Any]] = [
+            {
+                "text": (
+                    f"{prompt}\n\nRender at approximately {size} pixels."
+                    f"{format_note}"
+                )
+            }
+        ]
+        for ref in refs:
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": ref["mime_type"],
+                        "data": base64.b64encode(ref["data"]).decode("ascii"),
+                    }
+                }
+            )
         return post_json(
             endpoint,
             {
-                "contents": [
-                    {
-                        "parts": [
-                            {
-                                "text": (
-                                    f"{prompt}\n\nRender at approximately {size} pixels."
-                                    f"{format_note}"
-                                )
-                            }
-                        ]
-                    }
-                ],
+                "contents": [{"parts": parts}],
                 "generationConfig": {
                     "responseModalities": ["TEXT", "IMAGE"],
                     "imageConfig": {"aspectRatio": size_to_aspect(size)},
@@ -1859,13 +2013,26 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         if not api_key:
             raise UserError("OPENROUTER_API_KEY is not set.")
         endpoint = _provider_url(cfg, "openrouter")
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "prompt": prompt,
             "aspect_ratio": size_to_aspect(size),
             "size": size,
             "output_format": output_format,
         }
+        if refs:
+            payload["input_references"] = [
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": (
+                            f"data:{ref['mime_type']};base64,"
+                            f"{base64.b64encode(ref['data']).decode('ascii')}"
+                        )
+                    },
+                }
+                for ref in refs
+            ]
         catalog = cfg.get("catalog")
         meta = catalog.get(model) if isinstance(catalog, dict) else None
         tiers = meta.get("quality_tiers") if isinstance(meta, dict) else None
@@ -2118,11 +2285,19 @@ def _warn_if_model_mismatch(provider, requested_model, body):
 
 
 def _fetch_and_prepare_image(
-    provider, model, prompt, size, output_format, env, cfg, quality="high"
+    provider, model, prompt, size, output_format, env, cfg, quality="high", ref_images=None
 ):
     """Call provider, extract and decode/download bytes, verify format, and sanitize SVG."""
     body = call_provider(
-        provider, model, prompt, size, output_format, env, cfg, quality=quality
+        provider,
+        model,
+        prompt,
+        size,
+        output_format,
+        env,
+        cfg,
+        quality=quality,
+        ref_images=ref_images,
     )
     _warn_if_model_mismatch(provider, model, body)
     image = extract_image(provider, body, output_format=output_format)
@@ -2276,9 +2451,24 @@ def timestamped_output_path(
     raise UserError(f'Could not find a free filename for "{stem}" in {out_dir}.')
 
 
+def _store_flag(flags, key, value):
+    if key in REPEATABLE_FLAGS:
+        if not isinstance(value, str) or not value:
+            raise UserError(f"--{key} PATH is required.")
+        existing = flags.get(key)
+        if existing is None:
+            flags[key] = [value]
+        else:
+            existing.append(value)
+        return
+    if key in flags:
+        raise UserError(f"Duplicate flag: --{key}")
+    flags[key] = value
+
+
 def parse_args(argv):
     """Split CLI arguments into --flag values and positional command tokens."""
-    flags = {}
+    flags: dict[str, Any] = {}
     positional = []
     i = 0
     end_of_options = False
@@ -2296,18 +2486,14 @@ def parse_args(argv):
             body = arg[2:]
             if "=" in body:
                 key, value = body.split("=", 1)
-                if key in flags:
-                    raise UserError(f"Duplicate flag: --{key}")
-                flags[key] = value
+                _store_flag(flags, key, value)
             else:
                 key = body
-                if key in flags:
-                    raise UserError(f"Duplicate flag: --{key}")
                 nxt = argv[i + 1] if i + 1 < len(argv) else None
                 if nxt is None or nxt.startswith("--"):
-                    flags[key] = True
+                    _store_flag(flags, key, True)
                 else:
-                    flags[key] = nxt
+                    _store_flag(flags, key, nxt)
                     i += 1
         else:
             positional.append(arg)
@@ -2801,6 +2987,52 @@ def cmd_retheme_svg(flags, stdin=None):
     _delete_temp_file_on_success(delete_input_file, input_path)
 
 
+def _load_reference_image(raw_path: str) -> dict[str, Any]:
+    """Validate and load a single raster PNG, JPEG, or WEBP reference image."""
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise UserError("--ref PATH is required.")
+    candidate = Path(raw_path)
+    if ".." in candidate.parts:
+        raise UserError(f'Refusing path traversal in --ref "{raw_path}".')
+    if candidate.is_symlink():
+        raise UserError(f'Refusing symlinked reference image "{raw_path}".')
+    for parent in candidate.parents:
+        if parent.is_symlink():
+            raise UserError(f'Refusing reference image under symlinked directory "{raw_path}".')
+    if not candidate.is_file():
+        raise UserError(f'Reference image not found: "{raw_path}".')
+    try:
+        data = candidate.read_bytes()
+    except OSError as err:
+        raise UserError(f'Could not read reference image "{raw_path}": {err}') from None
+    if not data:
+        raise UserError(f'Reference image is empty: "{raw_path}".')
+    if len(data) > MAX_REF_IMAGE_BYTES:
+        raise UserError(
+            f'Reference image "{raw_path}" exceeds maximum allowed size of {MAX_REF_IMAGE_BYTES} bytes.'
+        )
+    ext = detect_format(data)
+    if ext not in REF_IMAGE_MIME:
+        raise UserError(
+            f'Reference image "{raw_path}" must be PNG, JPEG, or WEBP (detected "{ext}").'
+        )
+    return {
+        "filename": candidate.name,
+        "mime_type": REF_IMAGE_MIME[ext],
+        "data": data,
+    }
+
+
+def _load_reference_images(flags: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = flags.get("ref")
+    if raw is None:
+        return []
+    paths = [raw] if isinstance(raw, str) else list(raw) if isinstance(raw, list) else []
+    if not paths:
+        raise UserError("--ref PATH is required.")
+    return [_load_reference_image(p) for p in paths]
+
+
 def cmd_generate(flags, env=None, stdin=None):
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
@@ -2819,6 +3051,7 @@ def cmd_generate(flags, env=None, stdin=None):
         "frame",
         "timestamp",
         "quality",
+        "ref",
         "delete-prompt-file",
     }
     _validate_allowed_flags(flags, allowed_flags)
@@ -2850,14 +3083,26 @@ def cmd_generate(flags, env=None, stdin=None):
     quality = ctx["quality"]
     out_dir = ctx["out_dir"]
     prefix = ctx["prefix"]
+    ref_images = _load_reference_images(flags)
+    validate_refs_for_model(len(ref_images), model, cfg)
 
+    ref_note = f", {len(ref_images)} ref" if ref_images else ""
     print(
-        f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {ctx['sizing']})",
+        f"Provider: {cfg['providers'][provider]['label']} "
+        f"(model {model}, {output_format}, {ctx['sizing']}{ref_note})",
         file=sys.stderr,
     )
 
     data, ext = _fetch_and_prepare_image(
-        provider, model, prompt, size, output_format, env, cfg, quality=quality
+        provider,
+        model,
+        prompt,
+        size,
+        output_format,
+        env,
+        cfg,
+        quality=quality,
+        ref_images=ref_images or None,
     )
 
     ensure_output_dir(out_dir)
@@ -2888,17 +3133,24 @@ def cmd_batch_generate(flags, env=None, stdin=None):
         "timestamp",
         "quality",
         "max-workers",
+        "ref",
+        "anchor-first",
         "delete-input-file",
     }
     _validate_allowed_flags(flags, allowed_flags)
 
     input_file = _require_str_flag(flags, "input-file")
     delete_input_file = _parse_bool_flag(flags, "delete-input-file")
+    anchor_first = _parse_bool_flag(flags, "anchor-first")
     input_path = Path(input_file) if input_file != "-" else None
 
     raw_text = _read_prompt_input(input_file, stdin=stdin)
     output_format = _optional_str_flag(flags, "output-format") or "png"
     format_to_mode(output_format)
+    if anchor_first and output_format != "png":
+        raise UserError(
+            "--anchor-first requires --output-format png because reference images must be raster PNG, JPEG, or WEBP."
+        )
     variant = _optional_str_flag(flags, "variant")
     frames = _parse_batch_frames(raw_text, STYLE_CONFIG, variant=variant)
 
@@ -2914,19 +3166,32 @@ def cmd_batch_generate(flags, env=None, stdin=None):
     quality = ctx["quality"]
     out_dir = ctx["out_dir"]
     prefix = ctx["prefix"]
+    ref_images = _load_reference_images(flags)
+    required_ref_slots = len(ref_images) + (1 if anchor_first and len(frames) > 1 else 0)
+    validate_refs_for_model(required_ref_slots, model, cfg)
 
+    anchor_note = ", anchor-first" if anchor_first else ""
+    ref_note = f", {len(ref_images)} ref" if ref_images else ""
     print(
         f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, "
-        f"{ctx['sizing']}, batch {len(frames)} frames, {max_workers} workers)",
+        f"{ctx['sizing']}, batch {len(frames)} frames, {max_workers} workers{anchor_note}{ref_note})",
         file=sys.stderr,
     )
 
     write_lock = threading.Lock()
 
-    def _run_one(item):
+    def _run_one(item, item_refs):
         try:
             data, ext = _fetch_and_prepare_image(
-                provider, model, item["prompt"], size, output_format, env, cfg, quality=quality
+                provider,
+                model,
+                item["prompt"],
+                size,
+                output_format,
+                env,
+                cfg,
+                quality=quality,
+                ref_images=item_refs or None,
             )
             with write_lock:
                 ensure_output_dir(out_dir)
@@ -2938,6 +3203,8 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "frame": item["frame"],
                 "status": "ok",
                 "path": out_path.resolve().as_posix(),
+                "ext": ext,
+                "data": data,
             }
         except UserError as err:
             return {
@@ -2952,9 +3219,27 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "error": f"Unexpected {type(err).__name__}: {_redact_secrets(err)}",
             }
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [executor.submit(_run_one, item) for item in frames]
-        results = [future.result() for future in futures]
+    if anchor_first and len(frames) > 1:
+        first_res = _run_one(frames[0], ref_images)
+        if first_res["status"] != "ok":
+            raise UserError(
+                f"Anchor frame {first_res['frame']} failed (--timestamp {timestamp}): "
+                f"{first_res['error']}. Remaining frames were not started."
+            )
+        anchor_ext = first_res["ext"]
+        anchor_ref = {
+            "filename": Path(first_res["path"]).name,
+            "mime_type": REF_IMAGE_MIME.get(anchor_ext, "image/png"),
+            "data": first_res["data"],
+        }
+        follow_refs = [*ref_images, anchor_ref]
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item, follow_refs) for item in frames[1:]]
+            results = [first_res, *(future.result() for future in futures)]
+    else:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item, ref_images) for item in frames]
+            results = [future.result() for future in futures]
 
     for res in results:
         if res["status"] == "ok":
@@ -2983,8 +3268,8 @@ RUNTIME_USAGE = """visualkan runtime
   python <this file> retheme-svg --input-file PATH|- (--preset NAME | --primary-color #HEX | --palette JSON | --profile-file PATH) [--mode light|dark] [--title TEXT] [--id-prefix PFX] [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> read-brief --input-file PATH|- [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]
-  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [options]
-  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
+  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--ref PATH ...] [options]
+  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [--ref PATH ...] [--anchor-first] [options]
 """
 
 

@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -37,7 +38,7 @@ from typing import Any
 
 # BEGIN_BAKED_CONFIG
 STYLE_CONFIG = {'name': 'visualkan-infographic', 'style_key': 'infographic', 'title': 'Visualkan Infographic', 'description': 'Turn text-heavy content, processes, and comparisons into structured editorial infographics via an interactive interview.', 'default_size': '1024x1536', 'default_density': 'moderate', 'multi_frame_mode': 'progressive-build', 'prefix': 'infographic', 'extra_options': [{'name': 'layout', 'choices': ['numbered-steps', 'comparison', 'timeline', 'summary-cards', 'bento-grid', 'comparison-matrix', 'hierarchical-layers', 'funnel', 'circular-flow', 'dense-modules'], 'default': 'numbered-steps'}, {'name': 'visual_style', 'choices': ['editorial-clean', 'craft-handmade', 'morandi-journal', 'blueprint-tech', 'bold-graphic', 'aged-academia', 'ikea-manual', 'retro-grid', 'custom'], 'default': 'editorial-clean'}, {'name': 'theme', 'choices': ['light', 'dark'], 'default': 'light'}], 'required_headers': ['CANVAS', 'HEADER', 'COLOR PALETTE', 'LAYOUT', 'SECTIONS|NUMBERED SECTIONS', 'FLOW AND CONNECTIONS', 'TYPOGRAPHY', 'OVERALL FEEL']}
-MODELS_CONFIG = {'schema_version': 2, 'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'url_template': 'https://api.openai.com/v1/images/generations'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'url_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'url_template': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'catalog': {'gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.04-0.12', 'strength_tag': 'sharp text and structured layouts', 'weakness_tag': 'slower at high quality', 'as_of': '2026-12-20'}, 'gpt-image-2.6-flare': {'label': 'GPT Image 2.6 Flare', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'low', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.02-0.06', 'strength_tag': 'fast drafts and quick iteration', 'weakness_tag': 'less dense label precision', 'as_of': '2026-12-20'}, 'gemini-nano-banana-3': {'label': 'Gemini Nano Banana 3', 'provider': 'gemini', 'formats': ['png', 'svg'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.04-0.10', 'strength_tag': 'strong reasoning and diagram fidelity', 'weakness_tag': 'no quality tier flag', 'as_of': '2026-12-20'}, 'gemini-nano-banana-2.1': {'label': 'Gemini Nano Banana 2.1', 'provider': 'gemini', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'fast raster generation', 'weakness_tag': 'png only, older text rendering', 'as_of': '2026-12-20'}, 'bytedance-seed/seedream-5-5': {'label': 'Seedream 5.5', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.02-0.04', 'strength_tag': 'balanced editorial polish and cost', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}, 'black-forest-labs/flux-3-1-image': {'label': 'FLUX 3.1 Image', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'high'], 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.01-0.05', 'strength_tag': 'clean lighting and visual depth', 'weakness_tag': 'low/high quality only, weaker tiny text', 'as_of': '2026-12-20'}, 'recraft/recraft-v4.1-flash-v2': {'label': 'Recraft V4.1 Flash V2', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.007', 'strength_tag': 'fast flat graphic design', 'weakness_tag': 'raster only, no quality flag', 'as_of': '2026-12-20'}, 'recraft/recraft-v4.1-vector': {'label': 'Recraft V4.1 Vector', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': [], 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.08', 'strength_tag': 'native clean SVG vector paths', 'weakness_tag': 'avoid photorealistic textures', 'as_of': '2026-12-20'}, 'sourceful/riverflow-v2.6-pro': {'label': 'Riverflow V2.6 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'high', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.13-0.17', 'strength_tag': 'high-detail typography and composition', 'weakness_tag': 'higher latency and cost, no quality flag', 'as_of': '2026-12-20'}, 'qwen/qwen-image-2.1-pro': {'label': 'Qwen Image 2.1 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.04-0.05', 'strength_tag': 'strong multilingual label rendering', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}, 'google/gemini-nano-banana-3': {'label': 'Nano Banana 3', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': [], 'timeout_seconds': 300, 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.05-0.12', 'strength_tag': 'strong reasoning via OpenRouter', 'weakness_tag': 'longer timeout, no quality flag', 'as_of': '2026-12-20'}, 'openai/gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.05-0.14', 'strength_tag': 'sharp text via OpenRouter', 'weakness_tag': 'intermediary markup over direct API', 'as_of': '2026-12-20'}, 'microsoft/mai-image-2.7': {'label': 'MAI-Image-2.7', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.03-0.04', 'strength_tag': 'clean enterprise diagram aesthetic', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': ['bytedance-seed/seedream-5-5', 'black-forest-labs/flux-3-1-image', 'recraft/recraft-v4.1-flash-v2', 'recraft/recraft-v4.1-vector', 'sourceful/riverflow-v2.6-pro', 'qwen/qwen-image-2.1-pro', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst', 'microsoft/mai-image-2.7']}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3']}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': ['recraft/recraft-v4.1-vector', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst']}}}}
+MODELS_CONFIG = {'schema_version': 2, 'providers_order': ['openai', 'gemini', 'openrouter'], 'providers': {'openai': {'label': 'OpenAI', 'env': 'OPENAI_API_KEY', 'keys_at': 'platform.openai.com', 'url_template': 'https://api.openai.com/v1/images/generations', 'edits_url_template': 'https://api.openai.com/v1/images/edits'}, 'gemini': {'label': 'Gemini', 'env': 'GEMINI_API_KEY', 'keys_at': 'aistudio.google.com/apikey', 'url_template': 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'}, 'openrouter': {'label': 'OpenRouter', 'env': 'OPENROUTER_API_KEY', 'keys_at': 'openrouter.ai/keys', 'url_template': 'https://openrouter.ai/api/v1/images', 'discovery_endpoints': ['https://openrouter.ai/api/v1/models?output_modalities=image', 'https://openrouter.ai/api/v1/images/models']}}, 'catalog': {'gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'supports_ref': True, 'max_refs': 16, 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.04-0.12', 'strength_tag': 'sharp text and structured layouts', 'weakness_tag': 'slower at high quality', 'as_of': '2026-12-20'}, 'gpt-image-2.6-flare': {'label': 'GPT Image 2.6 Flare', 'provider': 'openai', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'supports_ref': True, 'max_refs': 16, 'cost_tier': 'low', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.02-0.06', 'strength_tag': 'fast drafts and quick iteration', 'weakness_tag': 'less dense label precision', 'as_of': '2026-12-20'}, 'gemini-nano-banana-3': {'label': 'Gemini Nano Banana 3', 'provider': 'gemini', 'formats': ['png', 'svg'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 14, 'timeout_seconds': 300, 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.04-0.10', 'strength_tag': 'strong reasoning and diagram fidelity', 'weakness_tag': 'no quality tier flag', 'as_of': '2026-12-20'}, 'gemini-nano-banana-2.1': {'label': 'Gemini Nano Banana 2.1', 'provider': 'gemini', 'formats': ['png'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 14, 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.02-0.05', 'strength_tag': 'fast raster generation', 'weakness_tag': 'png only, older text rendering', 'as_of': '2026-12-20'}, 'bytedance-seed/seedream-5-5': {'label': 'Seedream 5.5', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 10, 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.02-0.04', 'strength_tag': 'balanced editorial polish and cost', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}, 'black-forest-labs/flux-3-1-image': {'label': 'FLUX 3.1 Image', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': ['draft', 'high'], 'supports_ref': True, 'max_refs': 10, 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.01-0.05', 'strength_tag': 'clean lighting and visual depth', 'weakness_tag': 'low/high quality only, weaker tiny text', 'as_of': '2026-12-20'}, 'recraft/recraft-v4.1-flash-v2': {'label': 'Recraft V4.1 Flash V2', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'supports_ref': False, 'max_refs': 0, 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.007', 'strength_tag': 'fast flat graphic design', 'weakness_tag': 'raster only, no quality flag', 'as_of': '2026-12-20'}, 'recraft/recraft-v4.1-vector': {'label': 'Recraft V4.1 Vector', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 1, 'cost_tier': 'medium', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.08', 'strength_tag': 'native clean SVG vector paths', 'weakness_tag': 'avoid photorealistic textures', 'as_of': '2026-12-20'}, 'sourceful/riverflow-v2.6-pro': {'label': 'Riverflow V2.6 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 10, 'timeout_seconds': 300, 'cost_tier': 'high', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.13-0.17', 'strength_tag': 'high-detail typography and composition', 'weakness_tag': 'higher latency and cost, no quality flag', 'as_of': '2026-12-20'}, 'qwen/qwen-image-2.1-pro': {'label': 'Qwen Image 2.1 Pro', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 10, 'cost_tier': 'low', 'billing_unit': 'per_image', 'est_usd_1k_range': '~$0.04-0.05', 'strength_tag': 'strong multilingual label rendering', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}, 'google/gemini-nano-banana-3': {'label': 'Nano Banana 3', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 14, 'timeout_seconds': 300, 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.05-0.12', 'strength_tag': 'strong reasoning via OpenRouter', 'weakness_tag': 'longer timeout, no quality flag', 'as_of': '2026-12-20'}, 'openai/gpt-image-2.6-sunburst': {'label': 'GPT Image 2.6 Sunburst', 'provider': 'openrouter', 'formats': ['png', 'svg'], 'quality_tiers': ['draft', 'standard', 'high'], 'supports_ref': True, 'max_refs': 16, 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.05-0.14', 'strength_tag': 'sharp text via OpenRouter', 'weakness_tag': 'intermediary markup over direct API', 'as_of': '2026-12-20'}, 'microsoft/mai-image-2.7': {'label': 'MAI-Image-2.7', 'provider': 'openrouter', 'formats': ['png'], 'quality_tiers': [], 'supports_ref': True, 'max_refs': 5, 'cost_tier': 'medium', 'billing_unit': 'per_token', 'est_usd_1k_range': '~$0.03-0.04', 'strength_tag': 'clean enterprise diagram aesthetic', 'weakness_tag': 'raster png only, no quality flag', 'as_of': '2026-12-20'}}, 'modes': {'standard': {'allow_openrouter_discovery': True, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']}, 'openrouter': {'default': 'bytedance-seed/seedream-5-5', 'models': ['bytedance-seed/seedream-5-5', 'black-forest-labs/flux-3-1-image', 'recraft/recraft-v4.1-flash-v2', 'recraft/recraft-v4.1-vector', 'sourceful/riverflow-v2.6-pro', 'qwen/qwen-image-2.1-pro', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst', 'microsoft/mai-image-2.7']}}, 'vector': {'allow_openrouter_discovery': False, 'openai': {'default': 'gpt-image-2.6-sunburst', 'models': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']}, 'gemini': {'default': 'gemini-nano-banana-3', 'models': ['gemini-nano-banana-3']}, 'openrouter': {'default': 'recraft/recraft-v4.1-vector', 'models': ['recraft/recraft-v4.1-vector', 'google/gemini-nano-banana-3', 'openai/gpt-image-2.6-sunburst']}}}}
 THEME_PRESETS = {'schema_version': 1, 'presets': {'editorial-slate': {'label': 'Editorial Slate', 'best_for': 'Reports, technical documentation, infographics, and clean executive slides', 'light': {'bg': '#F8FAFC', 'surface': '#FFFFFF', 'text': '#0F172A', 'muted': '#475569', 'accent': '#1D4ED8', 'accent2': '#0F766E', 'border': '#CBD5E1'}, 'dark': {'bg': '#0F172A', 'surface': '#1E293B', 'text': '#F8FAFC', 'muted': '#CBD5E1', 'accent': '#60A5FA', 'accent2': '#2DD4BF', 'border': '#334155'}}, 'warm-studio': {'label': 'Warm Studio', 'best_for': 'Whiteboards, approachable teaching guides, craft infographics, and storytelling decks', 'light': {'bg': '#FAF6F0', 'surface': '#FFFFFF', 'text': '#2B2118', 'muted': '#5C4B3B', 'accent': '#B45309', 'accent2': '#3F6212', 'border': '#D6C7B7'}, 'dark': {'bg': '#1C1714', 'surface': '#2A221D', 'text': '#F5EFE6', 'muted': '#D4C5B4', 'accent': '#F59E0B', 'accent2': '#A3E635', 'border': '#4A3D34'}}, 'nordic-blueprint': {'label': 'Nordic Blueprint', 'best_for': 'System architectures, sequence diagrams, ER/state charts, and engineering specs', 'light': {'bg': '#F1F5F9', 'surface': '#FFFFFF', 'text': '#0B1E3B', 'muted': '#3B5272', 'accent': '#0369A1', 'accent2': '#1D4ED8', 'border': '#BFD0E0'}, 'dark': {'bg': '#0B1E3B', 'surface': '#132B4F', 'text': '#F8FAFC', 'muted': '#C8D7E8', 'accent': '#38BDF8', 'accent2': '#FBBF24', 'border': '#264673'}}, 'high-contrast-mono': {'label': 'High-Contrast Mono', 'best_for': 'Accessible print diagrams, wireframes, IKEA-style manuals, and crisp monochrome exports', 'light': {'bg': '#FFFFFF', 'surface': '#F4F4F5', 'text': '#09090B', 'muted': '#3F3F46', 'accent': '#18181B', 'accent2': '#2563EB', 'border': '#A1A1AA'}, 'dark': {'bg': '#09090B', 'surface': '#18181B', 'text': '#FAFAFA', 'muted': '#D4D4D8', 'accent': '#F4F4F5', 'accent2': '#60A5FA', 'border': '#52525B'}}}}
 # END_BAKED_CONFIG
 THEME_TOKENS = ("bg", "surface", "text", "muted", "accent", "accent2", "border")
@@ -57,6 +58,11 @@ MAX_HTTP_RETRIES = 2
 MAX_RETRY_AFTER_SECONDS = 30.0
 MAX_JSON_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 50 * 1024 * 1024
+MAX_REF_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_RIVERFLOW_REF_BYTES = 3 * 1024 * 1024
+MAX_UNLISTED_REFS = 10
+REPEATABLE_FLAGS = {"ref"}
+REF_IMAGE_MIME = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 MAX_IMAGE_REDIRECTS = 3
 MIN_DIMENSION = 256
 MAX_DIMENSION = 4096
@@ -578,6 +584,33 @@ def prompt_gaps(prompt, style_config, variant=None):
     return gaps
 
 
+def validate_refs_for_model(ref_count, model, models_config=None):
+    """Fail fast when reference image count is unsupported or exceeds the model's cap."""
+    if ref_count <= 0:
+        return
+    cfg = models_config or get_models_config()
+    catalog = cfg.get("catalog")
+    meta = catalog.get(model) if isinstance(catalog, dict) else None
+    if isinstance(meta, dict):
+        supports_ref = bool(meta.get("supports_ref", False))
+        max_refs = int(meta.get("max_refs", 0))
+        if not supports_ref or max_refs <= 0:
+            raise UserError(
+                f'Model "{model}" does not support --ref reference images. '
+                "Choose a ref-capable model or omit --ref."
+            )
+        if ref_count > max_refs:
+            raise UserError(
+                f'Model "{model}" accepts at most {max_refs} reference image(s), got {ref_count}.'
+            )
+        return
+    if ref_count > MAX_UNLISTED_REFS:
+        raise UserError(
+            f'Too many reference images for unlisted model "{model}" '
+            f"(max {MAX_UNLISTED_REFS}, got {ref_count})."
+        )
+
+
 def _model_timeout_seconds(cfg, mode, provider, model):
     """Look up optional per-model timeout_seconds from models.json."""
     try:
@@ -821,26 +854,56 @@ class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
         return redirected
 
 
-def _request_json(
+def encode_multipart_form_data(
+    fields: list[tuple[str, str]],
+    files: list[tuple[str, str, str, bytes]],
+    boundary: str | None = None,
+) -> tuple[bytes, str]:
+    """Build an RFC-clean multipart/form-data payload using only Python stdlib."""
+    token = boundary or f"visualkan-{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, value in fields:
+        safe_name = re.sub(r'["\r\n]+', "_", str(name))
+        chunks.append(
+            f"--{token}\r\n"
+            f'Content-Disposition: form-data; name="{safe_name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+    for field_name, filename, content_type, data in files:
+        safe_field = re.sub(r'["\r\n]+', "_", str(field_name))
+        safe_file = re.sub(r'["\r\n\\/]+', "_", str(filename)) or "reference.png"
+        safe_ctype = re.sub(r"[\r\n]+", "", str(content_type)) or "application/octet-stream"
+        chunks.append(
+            f"--{token}\r\n"
+            f'Content-Disposition: form-data; name="{safe_field}"; filename="{safe_file}"\r\n'
+            f"Content-Type: {safe_ctype}\r\n\r\n".encode("utf-8")
+        )
+        chunks.append(data)
+        chunks.append(b"\r\n")
+    chunks.append(f"--{token}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={token}"
+
+
+def _request_raw_json(
     method,
     url,
-    body=None,
+    raw_data=None,
+    content_type=None,
     headers=None,
     timeout=DISCOVERY_TIMEOUT_SECONDS,
     retry_statuses=(),
     sleep_fn=time.sleep,
 ):
-    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    """Perform an HTTPS request without redirects, with bounded retries and secret redaction."""
     parsed = assert_https_url(url)
     host = parsed.hostname
     secrets = list((headers or {}).values())
-    data = json.dumps(body).encode("utf-8") if body is not None else None
     opener = urllib.request.build_opener(_NoRedirectHandler())
 
     for attempt in range(MAX_HTTP_RETRIES + 1):
-        request = urllib.request.Request(url, data=data, method=method)
-        if data is not None:
-            request.add_header("Content-Type", "application/json")
+        request = urllib.request.Request(url, data=raw_data, method=method)
+        if content_type:
+            request.add_header("Content-Type", content_type)
         for key, value in (headers or {}).items():
             request.add_header(key, value)
         try:
@@ -876,6 +939,51 @@ def _request_json(
     except json.JSONDecodeError:
         safe_text = _redact_secrets(text[:300], secrets)
         raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+
+def _request_json(
+    method,
+    url,
+    body=None,
+    headers=None,
+    timeout=DISCOVERY_TIMEOUT_SECONDS,
+    retry_statuses=(),
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    return _request_raw_json(
+        method,
+        url,
+        raw_data=data,
+        content_type="application/json" if data is not None else None,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=retry_statuses,
+        sleep_fn=sleep_fn,
+    )
+
+
+def post_multipart(
+    url,
+    fields,
+    files,
+    headers=None,
+    timeout=GENERATE_TIMEOUT_SECONDS,
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS multipart/form-data POST without redirects, retrying HTTP 429 only."""
+    raw_data, content_type = encode_multipart_form_data(fields, files)
+    return _request_raw_json(
+        "POST",
+        url,
+        raw_data=raw_data,
+        content_type=content_type,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429,),
+        sleep_fn=sleep_fn,
+    )
 
 
 def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time.sleep):
@@ -1788,7 +1896,17 @@ def retheme_svg(data, palette, title=None, id_prefix=None):
 
 # --- providers.py ---
 
-def call_provider(provider, model, prompt, size, output_format, env, models_config=None, quality="high"):
+def call_provider(
+    provider,
+    model,
+    prompt,
+    size,
+    output_format,
+    env,
+    models_config=None,
+    quality="high",
+    ref_images=None,
+):
     """Call the selected provider endpoint with header-only authentication."""
     cfg = models_config or get_models_config()
     if quality not in QUALITY_MAP_OPENAI:
@@ -1796,11 +1914,41 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         raise UserError(f'Unknown quality "{quality}". Choose one of: {choices}.')
     mode = format_to_mode(output_format)
     timeout = _model_timeout_seconds(cfg, mode, provider, model)
+    refs: list[dict[str, Any]] = list(ref_images or [])
+    if refs:
+        validate_refs_for_model(len(refs), model, cfg)
+        if (
+            model == "sourceful/riverflow-v2.6-pro"
+            and sum(len(r["data"]) for r in refs) > MAX_RIVERFLOW_REF_BYTES
+        ):
+            raise UserError(
+                f'Total reference image size exceeds Riverflow body cap ({MAX_RIVERFLOW_REF_BYTES} bytes).'
+            )
 
     if provider == "openai":
         api_key = _env_str(env, cfg["providers"]["openai"]["env"])
         if not api_key:
             raise UserError("OPENAI_API_KEY is not set.")
+        if refs:
+            edits_endpoint = cfg["providers"]["openai"].get(
+                "edits_url_template", "https://api.openai.com/v1/images/edits"
+            )
+            fields = [
+                ("model", model),
+                ("prompt", prompt),
+                ("size", size),
+                ("quality", QUALITY_MAP_OPENAI[quality]),
+                ("output_format", output_format),
+            ]
+            field_name = "image[]" if len(refs) > 1 else "image"
+            files = [(field_name, r["filename"], r["mime_type"], r["data"]) for r in refs]
+            return post_multipart(
+                edits_endpoint,
+                fields,
+                files,
+                headers={"Authorization": f"Bearer {api_key}"},
+                timeout=timeout,
+            )
         endpoint = _provider_url(cfg, "openai")
         return post_json(
             endpoint,
@@ -1830,21 +1978,27 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
             if output_format == "svg"
             else ""
         )
+        parts: list[dict[str, Any]] = [
+            {
+                "text": (
+                    f"{prompt}\n\nRender at approximately {size} pixels."
+                    f"{format_note}"
+                )
+            }
+        ]
+        for ref in refs:
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": ref["mime_type"],
+                        "data": base64.b64encode(ref["data"]).decode("ascii"),
+                    }
+                }
+            )
         return post_json(
             endpoint,
             {
-                "contents": [
-                    {
-                        "parts": [
-                            {
-                                "text": (
-                                    f"{prompt}\n\nRender at approximately {size} pixels."
-                                    f"{format_note}"
-                                )
-                            }
-                        ]
-                    }
-                ],
+                "contents": [{"parts": parts}],
                 "generationConfig": {
                     "responseModalities": ["TEXT", "IMAGE"],
                     "imageConfig": {"aspectRatio": size_to_aspect(size)},
@@ -1859,13 +2013,26 @@ def call_provider(provider, model, prompt, size, output_format, env, models_conf
         if not api_key:
             raise UserError("OPENROUTER_API_KEY is not set.")
         endpoint = _provider_url(cfg, "openrouter")
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "prompt": prompt,
             "aspect_ratio": size_to_aspect(size),
             "size": size,
             "output_format": output_format,
         }
+        if refs:
+            payload["input_references"] = [
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": (
+                            f"data:{ref['mime_type']};base64,"
+                            f"{base64.b64encode(ref['data']).decode('ascii')}"
+                        )
+                    },
+                }
+                for ref in refs
+            ]
         catalog = cfg.get("catalog")
         meta = catalog.get(model) if isinstance(catalog, dict) else None
         tiers = meta.get("quality_tiers") if isinstance(meta, dict) else None
@@ -2118,11 +2285,19 @@ def _warn_if_model_mismatch(provider, requested_model, body):
 
 
 def _fetch_and_prepare_image(
-    provider, model, prompt, size, output_format, env, cfg, quality="high"
+    provider, model, prompt, size, output_format, env, cfg, quality="high", ref_images=None
 ):
     """Call provider, extract and decode/download bytes, verify format, and sanitize SVG."""
     body = call_provider(
-        provider, model, prompt, size, output_format, env, cfg, quality=quality
+        provider,
+        model,
+        prompt,
+        size,
+        output_format,
+        env,
+        cfg,
+        quality=quality,
+        ref_images=ref_images,
     )
     _warn_if_model_mismatch(provider, model, body)
     image = extract_image(provider, body, output_format=output_format)
@@ -2276,9 +2451,24 @@ def timestamped_output_path(
     raise UserError(f'Could not find a free filename for "{stem}" in {out_dir}.')
 
 
+def _store_flag(flags, key, value):
+    if key in REPEATABLE_FLAGS:
+        if not isinstance(value, str) or not value:
+            raise UserError(f"--{key} PATH is required.")
+        existing = flags.get(key)
+        if existing is None:
+            flags[key] = [value]
+        else:
+            existing.append(value)
+        return
+    if key in flags:
+        raise UserError(f"Duplicate flag: --{key}")
+    flags[key] = value
+
+
 def parse_args(argv):
     """Split CLI arguments into --flag values and positional command tokens."""
-    flags = {}
+    flags: dict[str, Any] = {}
     positional = []
     i = 0
     end_of_options = False
@@ -2296,18 +2486,14 @@ def parse_args(argv):
             body = arg[2:]
             if "=" in body:
                 key, value = body.split("=", 1)
-                if key in flags:
-                    raise UserError(f"Duplicate flag: --{key}")
-                flags[key] = value
+                _store_flag(flags, key, value)
             else:
                 key = body
-                if key in flags:
-                    raise UserError(f"Duplicate flag: --{key}")
                 nxt = argv[i + 1] if i + 1 < len(argv) else None
                 if nxt is None or nxt.startswith("--"):
-                    flags[key] = True
+                    _store_flag(flags, key, True)
                 else:
-                    flags[key] = nxt
+                    _store_flag(flags, key, nxt)
                     i += 1
         else:
             positional.append(arg)
@@ -2801,6 +2987,52 @@ def cmd_retheme_svg(flags, stdin=None):
     _delete_temp_file_on_success(delete_input_file, input_path)
 
 
+def _load_reference_image(raw_path: str) -> dict[str, Any]:
+    """Validate and load a single raster PNG, JPEG, or WEBP reference image."""
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise UserError("--ref PATH is required.")
+    candidate = Path(raw_path)
+    if ".." in candidate.parts:
+        raise UserError(f'Refusing path traversal in --ref "{raw_path}".')
+    if candidate.is_symlink():
+        raise UserError(f'Refusing symlinked reference image "{raw_path}".')
+    for parent in candidate.parents:
+        if parent.is_symlink():
+            raise UserError(f'Refusing reference image under symlinked directory "{raw_path}".')
+    if not candidate.is_file():
+        raise UserError(f'Reference image not found: "{raw_path}".')
+    try:
+        data = candidate.read_bytes()
+    except OSError as err:
+        raise UserError(f'Could not read reference image "{raw_path}": {err}') from None
+    if not data:
+        raise UserError(f'Reference image is empty: "{raw_path}".')
+    if len(data) > MAX_REF_IMAGE_BYTES:
+        raise UserError(
+            f'Reference image "{raw_path}" exceeds maximum allowed size of {MAX_REF_IMAGE_BYTES} bytes.'
+        )
+    ext = detect_format(data)
+    if ext not in REF_IMAGE_MIME:
+        raise UserError(
+            f'Reference image "{raw_path}" must be PNG, JPEG, or WEBP (detected "{ext}").'
+        )
+    return {
+        "filename": candidate.name,
+        "mime_type": REF_IMAGE_MIME[ext],
+        "data": data,
+    }
+
+
+def _load_reference_images(flags: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = flags.get("ref")
+    if raw is None:
+        return []
+    paths = [raw] if isinstance(raw, str) else list(raw) if isinstance(raw, list) else []
+    if not paths:
+        raise UserError("--ref PATH is required.")
+    return [_load_reference_image(p) for p in paths]
+
+
 def cmd_generate(flags, env=None, stdin=None):
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
@@ -2819,6 +3051,7 @@ def cmd_generate(flags, env=None, stdin=None):
         "frame",
         "timestamp",
         "quality",
+        "ref",
         "delete-prompt-file",
     }
     _validate_allowed_flags(flags, allowed_flags)
@@ -2850,14 +3083,26 @@ def cmd_generate(flags, env=None, stdin=None):
     quality = ctx["quality"]
     out_dir = ctx["out_dir"]
     prefix = ctx["prefix"]
+    ref_images = _load_reference_images(flags)
+    validate_refs_for_model(len(ref_images), model, cfg)
 
+    ref_note = f", {len(ref_images)} ref" if ref_images else ""
     print(
-        f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {ctx['sizing']})",
+        f"Provider: {cfg['providers'][provider]['label']} "
+        f"(model {model}, {output_format}, {ctx['sizing']}{ref_note})",
         file=sys.stderr,
     )
 
     data, ext = _fetch_and_prepare_image(
-        provider, model, prompt, size, output_format, env, cfg, quality=quality
+        provider,
+        model,
+        prompt,
+        size,
+        output_format,
+        env,
+        cfg,
+        quality=quality,
+        ref_images=ref_images or None,
     )
 
     ensure_output_dir(out_dir)
@@ -2888,17 +3133,24 @@ def cmd_batch_generate(flags, env=None, stdin=None):
         "timestamp",
         "quality",
         "max-workers",
+        "ref",
+        "anchor-first",
         "delete-input-file",
     }
     _validate_allowed_flags(flags, allowed_flags)
 
     input_file = _require_str_flag(flags, "input-file")
     delete_input_file = _parse_bool_flag(flags, "delete-input-file")
+    anchor_first = _parse_bool_flag(flags, "anchor-first")
     input_path = Path(input_file) if input_file != "-" else None
 
     raw_text = _read_prompt_input(input_file, stdin=stdin)
     output_format = _optional_str_flag(flags, "output-format") or "png"
     format_to_mode(output_format)
+    if anchor_first and output_format != "png":
+        raise UserError(
+            "--anchor-first requires --output-format png because reference images must be raster PNG, JPEG, or WEBP."
+        )
     variant = _optional_str_flag(flags, "variant")
     frames = _parse_batch_frames(raw_text, STYLE_CONFIG, variant=variant)
 
@@ -2914,19 +3166,32 @@ def cmd_batch_generate(flags, env=None, stdin=None):
     quality = ctx["quality"]
     out_dir = ctx["out_dir"]
     prefix = ctx["prefix"]
+    ref_images = _load_reference_images(flags)
+    required_ref_slots = len(ref_images) + (1 if anchor_first and len(frames) > 1 else 0)
+    validate_refs_for_model(required_ref_slots, model, cfg)
 
+    anchor_note = ", anchor-first" if anchor_first else ""
+    ref_note = f", {len(ref_images)} ref" if ref_images else ""
     print(
         f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, "
-        f"{ctx['sizing']}, batch {len(frames)} frames, {max_workers} workers)",
+        f"{ctx['sizing']}, batch {len(frames)} frames, {max_workers} workers{anchor_note}{ref_note})",
         file=sys.stderr,
     )
 
     write_lock = threading.Lock()
 
-    def _run_one(item):
+    def _run_one(item, item_refs):
         try:
             data, ext = _fetch_and_prepare_image(
-                provider, model, item["prompt"], size, output_format, env, cfg, quality=quality
+                provider,
+                model,
+                item["prompt"],
+                size,
+                output_format,
+                env,
+                cfg,
+                quality=quality,
+                ref_images=item_refs or None,
             )
             with write_lock:
                 ensure_output_dir(out_dir)
@@ -2938,6 +3203,8 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "frame": item["frame"],
                 "status": "ok",
                 "path": out_path.resolve().as_posix(),
+                "ext": ext,
+                "data": data,
             }
         except UserError as err:
             return {
@@ -2952,9 +3219,27 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "error": f"Unexpected {type(err).__name__}: {_redact_secrets(err)}",
             }
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [executor.submit(_run_one, item) for item in frames]
-        results = [future.result() for future in futures]
+    if anchor_first and len(frames) > 1:
+        first_res = _run_one(frames[0], ref_images)
+        if first_res["status"] != "ok":
+            raise UserError(
+                f"Anchor frame {first_res['frame']} failed (--timestamp {timestamp}): "
+                f"{first_res['error']}. Remaining frames were not started."
+            )
+        anchor_ext = first_res["ext"]
+        anchor_ref = {
+            "filename": Path(first_res["path"]).name,
+            "mime_type": REF_IMAGE_MIME.get(anchor_ext, "image/png"),
+            "data": first_res["data"],
+        }
+        follow_refs = [*ref_images, anchor_ref]
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item, follow_refs) for item in frames[1:]]
+            results = [first_res, *(future.result() for future in futures)]
+    else:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item, ref_images) for item in frames]
+            results = [future.result() for future in futures]
 
     for res in results:
         if res["status"] == "ok":
@@ -2983,8 +3268,8 @@ RUNTIME_USAGE = """visualkan runtime
   python <this file> retheme-svg --input-file PATH|- (--preset NAME | --primary-color #HEX | --palette JSON | --profile-file PATH) [--mode light|dark] [--title TEXT] [--id-prefix PFX] [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> read-brief --input-file PATH|- [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]
-  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [options]
-  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
+  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--ref PATH ...] [options]
+  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [--ref PATH ...] [--anchor-first] [options]
 """
 
 

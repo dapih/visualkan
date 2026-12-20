@@ -3,12 +3,14 @@
 import http.client
 import ipaddress
 import json
+import re
 import socket
 import ssl
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
@@ -200,26 +202,56 @@ class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
         return redirected
 
 
-def _request_json(
+def encode_multipart_form_data(
+    fields: list[tuple[str, str]],
+    files: list[tuple[str, str, str, bytes]],
+    boundary: str | None = None,
+) -> tuple[bytes, str]:
+    """Build an RFC-clean multipart/form-data payload using only Python stdlib."""
+    token = boundary or f"visualkan-{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, value in fields:
+        safe_name = re.sub(r'["\r\n]+', "_", str(name))
+        chunks.append(
+            f"--{token}\r\n"
+            f'Content-Disposition: form-data; name="{safe_name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+    for field_name, filename, content_type, data in files:
+        safe_field = re.sub(r'["\r\n]+', "_", str(field_name))
+        safe_file = re.sub(r'["\r\n\\/]+', "_", str(filename)) or "reference.png"
+        safe_ctype = re.sub(r"[\r\n]+", "", str(content_type)) or "application/octet-stream"
+        chunks.append(
+            f"--{token}\r\n"
+            f'Content-Disposition: form-data; name="{safe_field}"; filename="{safe_file}"\r\n'
+            f"Content-Type: {safe_ctype}\r\n\r\n".encode("utf-8")
+        )
+        chunks.append(data)
+        chunks.append(b"\r\n")
+    chunks.append(f"--{token}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={token}"
+
+
+def _request_raw_json(
     method,
     url,
-    body=None,
+    raw_data=None,
+    content_type=None,
     headers=None,
     timeout=DISCOVERY_TIMEOUT_SECONDS,
     retry_statuses=(),
     sleep_fn=time.sleep,
 ):
-    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    """Perform an HTTPS request without redirects, with bounded retries and secret redaction."""
     parsed = assert_https_url(url)
     host = parsed.hostname
     secrets = list((headers or {}).values())
-    data = json.dumps(body).encode("utf-8") if body is not None else None
     opener = urllib.request.build_opener(_NoRedirectHandler())
 
     for attempt in range(MAX_HTTP_RETRIES + 1):
-        request = urllib.request.Request(url, data=data, method=method)
-        if data is not None:
-            request.add_header("Content-Type", "application/json")
+        request = urllib.request.Request(url, data=raw_data, method=method)
+        if content_type:
+            request.add_header("Content-Type", content_type)
         for key, value in (headers or {}).items():
             request.add_header(key, value)
         try:
@@ -255,6 +287,51 @@ def _request_json(
     except json.JSONDecodeError:
         safe_text = _redact_secrets(text[:300], secrets)
         raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+
+def _request_json(
+    method,
+    url,
+    body=None,
+    headers=None,
+    timeout=DISCOVERY_TIMEOUT_SECONDS,
+    retry_statuses=(),
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    return _request_raw_json(
+        method,
+        url,
+        raw_data=data,
+        content_type="application/json" if data is not None else None,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=retry_statuses,
+        sleep_fn=sleep_fn,
+    )
+
+
+def post_multipart(
+    url,
+    fields,
+    files,
+    headers=None,
+    timeout=GENERATE_TIMEOUT_SECONDS,
+    sleep_fn=time.sleep,
+):
+    """Perform an HTTPS multipart/form-data POST without redirects, retrying HTTP 429 only."""
+    raw_data, content_type = encode_multipart_form_data(fields, files)
+    return _request_raw_json(
+        "POST",
+        url,
+        raw_data=raw_data,
+        content_type=content_type,
+        headers=headers,
+        timeout=timeout,
+        retry_statuses=(429,),
+        sleep_fn=sleep_fn,
+    )
 
 
 def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time.sleep):

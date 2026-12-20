@@ -17,8 +17,11 @@ from .constants import (
     FRAME_RE,
     MAX_BATCH_FRAMES,
     MAX_BATCH_WORKERS,
+    MAX_REF_IMAGE_BYTES,
     PREFIX_RE,
     QUALITY_MAP_OPENAI,
+    REF_IMAGE_MIME,
+    REPEATABLE_FLAGS,
     STYLE_CONFIG,
     TIMESTAMP_FORMAT,
     TIMESTAMP_RE,
@@ -36,6 +39,7 @@ from .models import (
     resolve_provider,
     resolve_size,
     size_to_aspect,
+    validate_refs_for_model,
 )
 from .providers import _fetch_and_prepare_image, discover_openrouter_models
 from .svg import detect_format, sanitize_svg
@@ -166,9 +170,24 @@ def timestamped_output_path(
     raise UserError(f'Could not find a free filename for "{stem}" in {out_dir}.')
 
 
+def _store_flag(flags, key, value):
+    if key in REPEATABLE_FLAGS:
+        if not isinstance(value, str) or not value:
+            raise UserError(f"--{key} PATH is required.")
+        existing = flags.get(key)
+        if existing is None:
+            flags[key] = [value]
+        else:
+            existing.append(value)
+        return
+    if key in flags:
+        raise UserError(f"Duplicate flag: --{key}")
+    flags[key] = value
+
+
 def parse_args(argv):
     """Split CLI arguments into --flag values and positional command tokens."""
-    flags = {}
+    flags: dict[str, Any] = {}
     positional = []
     i = 0
     end_of_options = False
@@ -186,18 +205,14 @@ def parse_args(argv):
             body = arg[2:]
             if "=" in body:
                 key, value = body.split("=", 1)
-                if key in flags:
-                    raise UserError(f"Duplicate flag: --{key}")
-                flags[key] = value
+                _store_flag(flags, key, value)
             else:
                 key = body
-                if key in flags:
-                    raise UserError(f"Duplicate flag: --{key}")
                 nxt = argv[i + 1] if i + 1 < len(argv) else None
                 if nxt is None or nxt.startswith("--"):
-                    flags[key] = True
+                    _store_flag(flags, key, True)
                 else:
-                    flags[key] = nxt
+                    _store_flag(flags, key, nxt)
                     i += 1
         else:
             positional.append(arg)
@@ -691,6 +706,52 @@ def cmd_retheme_svg(flags, stdin=None):
     _delete_temp_file_on_success(delete_input_file, input_path)
 
 
+def _load_reference_image(raw_path: str) -> dict[str, Any]:
+    """Validate and load a single raster PNG, JPEG, or WEBP reference image."""
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise UserError("--ref PATH is required.")
+    candidate = Path(raw_path)
+    if ".." in candidate.parts:
+        raise UserError(f'Refusing path traversal in --ref "{raw_path}".')
+    if candidate.is_symlink():
+        raise UserError(f'Refusing symlinked reference image "{raw_path}".')
+    for parent in candidate.parents:
+        if parent.is_symlink():
+            raise UserError(f'Refusing reference image under symlinked directory "{raw_path}".')
+    if not candidate.is_file():
+        raise UserError(f'Reference image not found: "{raw_path}".')
+    try:
+        data = candidate.read_bytes()
+    except OSError as err:
+        raise UserError(f'Could not read reference image "{raw_path}": {err}') from None
+    if not data:
+        raise UserError(f'Reference image is empty: "{raw_path}".')
+    if len(data) > MAX_REF_IMAGE_BYTES:
+        raise UserError(
+            f'Reference image "{raw_path}" exceeds maximum allowed size of {MAX_REF_IMAGE_BYTES} bytes.'
+        )
+    ext = detect_format(data)
+    if ext not in REF_IMAGE_MIME:
+        raise UserError(
+            f'Reference image "{raw_path}" must be PNG, JPEG, or WEBP (detected "{ext}").'
+        )
+    return {
+        "filename": candidate.name,
+        "mime_type": REF_IMAGE_MIME[ext],
+        "data": data,
+    }
+
+
+def _load_reference_images(flags: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = flags.get("ref")
+    if raw is None:
+        return []
+    paths = [raw] if isinstance(raw, str) else list(raw) if isinstance(raw, list) else []
+    if not paths:
+        raise UserError("--ref PATH is required.")
+    return [_load_reference_image(p) for p in paths]
+
+
 def cmd_generate(flags, env=None, stdin=None):
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
@@ -709,6 +770,7 @@ def cmd_generate(flags, env=None, stdin=None):
         "frame",
         "timestamp",
         "quality",
+        "ref",
         "delete-prompt-file",
     }
     _validate_allowed_flags(flags, allowed_flags)
@@ -740,14 +802,26 @@ def cmd_generate(flags, env=None, stdin=None):
     quality = ctx["quality"]
     out_dir = ctx["out_dir"]
     prefix = ctx["prefix"]
+    ref_images = _load_reference_images(flags)
+    validate_refs_for_model(len(ref_images), model, cfg)
 
+    ref_note = f", {len(ref_images)} ref" if ref_images else ""
     print(
-        f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, {ctx['sizing']})",
+        f"Provider: {cfg['providers'][provider]['label']} "
+        f"(model {model}, {output_format}, {ctx['sizing']}{ref_note})",
         file=sys.stderr,
     )
 
     data, ext = _fetch_and_prepare_image(
-        provider, model, prompt, size, output_format, env, cfg, quality=quality
+        provider,
+        model,
+        prompt,
+        size,
+        output_format,
+        env,
+        cfg,
+        quality=quality,
+        ref_images=ref_images or None,
     )
 
     ensure_output_dir(out_dir)
@@ -778,17 +852,24 @@ def cmd_batch_generate(flags, env=None, stdin=None):
         "timestamp",
         "quality",
         "max-workers",
+        "ref",
+        "anchor-first",
         "delete-input-file",
     }
     _validate_allowed_flags(flags, allowed_flags)
 
     input_file = _require_str_flag(flags, "input-file")
     delete_input_file = _parse_bool_flag(flags, "delete-input-file")
+    anchor_first = _parse_bool_flag(flags, "anchor-first")
     input_path = Path(input_file) if input_file != "-" else None
 
     raw_text = _read_prompt_input(input_file, stdin=stdin)
     output_format = _optional_str_flag(flags, "output-format") or "png"
     format_to_mode(output_format)
+    if anchor_first and output_format != "png":
+        raise UserError(
+            "--anchor-first requires --output-format png because reference images must be raster PNG, JPEG, or WEBP."
+        )
     variant = _optional_str_flag(flags, "variant")
     frames = _parse_batch_frames(raw_text, STYLE_CONFIG, variant=variant)
 
@@ -804,19 +885,32 @@ def cmd_batch_generate(flags, env=None, stdin=None):
     quality = ctx["quality"]
     out_dir = ctx["out_dir"]
     prefix = ctx["prefix"]
+    ref_images = _load_reference_images(flags)
+    required_ref_slots = len(ref_images) + (1 if anchor_first and len(frames) > 1 else 0)
+    validate_refs_for_model(required_ref_slots, model, cfg)
 
+    anchor_note = ", anchor-first" if anchor_first else ""
+    ref_note = f", {len(ref_images)} ref" if ref_images else ""
     print(
         f"Provider: {cfg['providers'][provider]['label']} (model {model}, {output_format}, "
-        f"{ctx['sizing']}, batch {len(frames)} frames, {max_workers} workers)",
+        f"{ctx['sizing']}, batch {len(frames)} frames, {max_workers} workers{anchor_note}{ref_note})",
         file=sys.stderr,
     )
 
     write_lock = threading.Lock()
 
-    def _run_one(item):
+    def _run_one(item, item_refs):
         try:
             data, ext = _fetch_and_prepare_image(
-                provider, model, item["prompt"], size, output_format, env, cfg, quality=quality
+                provider,
+                model,
+                item["prompt"],
+                size,
+                output_format,
+                env,
+                cfg,
+                quality=quality,
+                ref_images=item_refs or None,
             )
             with write_lock:
                 ensure_output_dir(out_dir)
@@ -828,6 +922,8 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "frame": item["frame"],
                 "status": "ok",
                 "path": out_path.resolve().as_posix(),
+                "ext": ext,
+                "data": data,
             }
         except UserError as err:
             return {
@@ -842,9 +938,27 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "error": f"Unexpected {type(err).__name__}: {_redact_secrets(err)}",
             }
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [executor.submit(_run_one, item) for item in frames]
-        results = [future.result() for future in futures]
+    if anchor_first and len(frames) > 1:
+        first_res = _run_one(frames[0], ref_images)
+        if first_res["status"] != "ok":
+            raise UserError(
+                f"Anchor frame {first_res['frame']} failed (--timestamp {timestamp}): "
+                f"{first_res['error']}. Remaining frames were not started."
+            )
+        anchor_ext = first_res["ext"]
+        anchor_ref = {
+            "filename": Path(first_res["path"]).name,
+            "mime_type": REF_IMAGE_MIME.get(anchor_ext, "image/png"),
+            "data": first_res["data"],
+        }
+        follow_refs = [*ref_images, anchor_ref]
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item, follow_refs) for item in frames[1:]]
+            results = [first_res, *(future.result() for future in futures)]
+    else:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [executor.submit(_run_one, item, ref_images) for item in frames]
+            results = [future.result() for future in futures]
 
     for res in results:
         if res["status"] == "ok":
@@ -873,8 +987,8 @@ RUNTIME_USAGE = """visualkan runtime
   python <this file> retheme-svg --input-file PATH|- (--preset NAME | --primary-color #HEX | --palette JSON | --profile-file PATH) [--mode light|dark] [--title TEXT] [--id-prefix PFX] [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> write-brief --input-file PATH|- [--output DIR] [--prefix NAME] [--timestamp YYYYMMDD_HHMMSS] [--delete-input-file [true|false]]
   python <this file> read-brief --input-file PATH|- [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]
-  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [options]
-  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [options]
+  python <this file> generate --prompt-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--ref PATH ...] [options]
+  python <this file> batch-generate --input-file PATH|- [--output-format png|svg] [--timestamp YYYYMMDD_HHMMSS] [--max-workers N] [--ref PATH ...] [--anchor-first] [options]
 """
 
 

@@ -29,8 +29,8 @@ Never write inside `<skill-dir>` or config folders. Reuse one `YYYYMMDD_HHMMSS` 
   ```bash
   python3 "<skill-dir>/scripts/visualkan_runtime.py" generate --prompt-file - --output-format <format> --size <WxH> --quality <draft|standard|high> --output "<output-dir>" --timestamp "<YYYYMMDD_HHMMSS>"
   ```
-  Add `--provider`, `--model`, `--variant`, `--device`, or `--frame XofY` as selected.
-- **API Mode (`multi-frame` batch)**: Pipe `{"frames": [{"frame": "1ofN", "prompt": "..."}]}` into `batch-generate --input-file -` with `--output-format`, `--size`, `--quality`, `--output`, and `--timestamp` (up to 10 frames, concurrent threads).
+  Add `--provider`, `--model`, `--variant`, `--device`, `--frame XofY`, or repeatable `--ref <path>`.
+- **API Mode (`multi-frame` batch)**: Pipe `{"frames": [{"frame": "1ofN", "prompt": "..."}]}` into `batch-generate --input-file -` with `--output-format`, `--size`, `--quality`, `--output`, and `--timestamp` (up to 10 frames; add `--anchor-first` on `png` series or `--ref <path>` for visual consistency).
 - **Opt-in LLM-authored SVG**: When approved at Step 4 for structured styles, pipe `<svg>` XML into `visualkan_runtime.py sanitize-svg --input-file - --output "<output-dir>" --prefix "<prefix>" --timestamp "<YYYYMMDD_HHMMSS>"`.
 - **Failure recovery**: Never auto-fallback across providers/routes. Print the error verbatim, keep Step 3 and Step 5 outputs, inspect `status --mode <mode>`, get updated Step 4 approval, and re-run only failed step/frame(s) with the same `--timestamp`.
 - **Companion Markdown brief (opt-in)**: Run only when `image + markdown brief` was chosen. Pipe JSON into `visualkan_runtime.py write-brief --input-file - --output "<output-dir>" --prefix "<prefix>" --timestamp "<YYYYMMDD_HHMMSS>"` (schema `"1"` frontmatter, basenames only, secret redaction, exclusive-create; full schema in `references/api-models.md`). If Python is absent in Auto Mode, write the same structure directly without overwriting.

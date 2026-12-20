@@ -78,6 +78,12 @@ Pick a permitted model for `vector` mode or switch output format to `png` to use
 
 **Fix.** Ask your AI agent to re-read `references/style-template.md` inside the installed skill folder, rebuild the failing prompts with every required header at line start and all template brackets resolved, and verify with `validate-prompt` before generating.
 
+## `--ref` or `--anchor-first` rejected
+
+**Symptom.** `visualkan_runtime.py` exits with `does not support --ref`, `accepts at most N reference image(s)`, `exceeds Riverflow body cap`, or `--anchor-first requires --output-format png`.
+
+**Fix.** Check `Max Refs` in `references/api-models.md` (`recraft/recraft-v4.1-flash-v2` has `max_refs: 0`), keep reference images as non-symlinked PNG/JPEG/WEBP files (`<=10 MB`, `3 MB` total on `sourceful/riverflow-v2.6-pro`), and use `--output-format png` with `--anchor-first`. Visualkan never silently drops `--ref` or switches models.
+
 ## Invalid `--device`, `--size`, `--timestamp`, or batch parameter error
 
 **Symptom.** `visualkan_runtime.py` rejects `--device`, `--size`, `--timestamp`, `--max-workers`, or a `batch-generate` JSON payload with a `UserError`.
