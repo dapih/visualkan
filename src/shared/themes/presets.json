@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "presets": {
+    "editorial-slate": {
+      "label": "Editorial Slate",
+      "best_for": "Reports, technical documentation, infographics, and clean executive slides",
+      "light": {
+        "bg": "#F8FAFC",
+        "surface": "#FFFFFF",
+        "text": "#0F172A",
+        "muted": "#475569",
+        "accent": "#1D4ED8",
+        "accent2": "#0F766E",
+        "border": "#CBD5E1"
+      },
+      "dark": {
+        "bg": "#0F172A",
+        "surface": "#1E293B",
+        "text": "#F8FAFC",
+        "muted": "#CBD5E1",
+        "accent": "#60A5FA",
+        "accent2": "#2DD4BF",
+        "border": "#334155"
+      }
+    },
+    "warm-studio": {
+      "label": "Warm Studio",
+      "best_for": "Whiteboards, approachable teaching guides, craft infographics, and storytelling decks",
+      "light": {
+        "bg": "#FAF6F0",
+        "surface": "#FFFFFF",
+        "text": "#2B2118",
+        "muted": "#5C4B3B",
+        "accent": "#B45309",
+        "accent2": "#3F6212",
+        "border": "#D6C7B7"
+      },
+      "dark": {
+        "bg": "#1C1714",
+        "surface": "#2A221D",
+        "text": "#F5EFE6",
+        "muted": "#D4C5B4",
+        "accent": "#F59E0B",
+        "accent2": "#A3E635",
+        "border": "#4A3D34"
+      }
+    },
+    "nordic-blueprint": {
+      "label": "Nordic Blueprint",
+      "best_for": "System architectures, sequence diagrams, ER/state charts, and engineering specs",
+      "light": {
+        "bg": "#F1F5F9",
+        "surface": "#FFFFFF",
+        "text": "#0B1E3B",
+        "muted": "#3B5272",
+        "accent": "#0369A1",
+        "accent2": "#1D4ED8",
+        "border": "#BFD0E0"
+      },
+      "dark": {
+        "bg": "#0B1E3B",
+        "surface": "#132B4F",
+        "text": "#F8FAFC",
+        "muted": "#C8D7E8",
+        "accent": "#38BDF8",
+        "accent2": "#FBBF24",
+        "border": "#264673"
+      }
+    },
+    "high-contrast-mono": {
+      "label": "High-Contrast Mono",
+      "best_for": "Accessible print diagrams, wireframes, IKEA-style manuals, and crisp monochrome exports",
+      "light": {
+        "bg": "#FFFFFF",
+        "surface": "#F4F4F5",
+        "text": "#09090B",
+        "muted": "#3F3F46",
+        "accent": "#18181B",
+        "accent2": "#2563EB",
+        "border": "#A1A1AA"
+      },
+      "dark": {
+        "bg": "#09090B",
+        "surface": "#18181B",
+        "text": "#FAFAFA",
+        "muted": "#D4D4D8",
+        "accent": "#F4F4F5",
+        "accent2": "#60A5FA",
+        "border": "#52525B"
+      }
+    }
+  }
+}

@@ -2,7 +2,9 @@
 """Generate standalone skill directories under skills/ from src/ and check for drift."""
 
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -28,8 +30,8 @@ def estimate_tokens(text):
     return (len(text.encode("utf-8")) + 3) // 4
 
 
-def build_runtime_source(runtime_template, style_config, models_config):
-    """Bake STYLE_CONFIG and MODELS_CONFIG directly into runtime.py."""
+def build_runtime_source(runtime_template, style_config, models_config, theme_presets=None):
+    """Bake STYLE_CONFIG, MODELS_CONFIG, and THEME_PRESETS directly into runtime.py."""
     marker_start = "# BEGIN_BAKED_CONFIG"
     marker_end = "# END_BAKED_CONFIG"
     start_idx = runtime_template.index(marker_start)
@@ -40,6 +42,7 @@ def build_runtime_source(runtime_template, style_config, models_config):
             marker_start,
             f"STYLE_CONFIG = {repr(style_config)}",
             f"MODELS_CONFIG = {repr(models_config)}",
+            f"THEME_PRESETS = {repr(theme_presets)}",
             marker_end,
         ]
     )
@@ -225,7 +228,8 @@ def build_api_models_markdown(models_config):
             "- `--frame XofY` / `--timestamp YYYYMMDD_HHMMSS` / `--prompt-file -` / `--delete-prompt-file [true|false]` / `--delete-input-file [true|false]`.",
             "- `validate-prompt --prompt-file - [--variant NAME]`: Checks `>=300` words, required non-empty headers, and unresolved brackets.",
             "- `batch-generate --input-file - --output \"<dir>\" --timestamp \"<YYYYMMDD_HHMMSS>\" [--max-workers N]`: Pre-validates all frames (max `10`) before calling APIs concurrently. Input schema: `{\"frames\": [{\"frame\": \"1of3\", \"prompt\": \"...\"}]}`.",
-            "- `sanitize-svg --input-file - --output \"<dir>\" --prefix \"<prefix>\" [--timestamp \"<YYYYMMDD_HHMMSS>\"]`: Sanitizes standalone SVG XML with exclusive-create guards.",
+            "- `sanitize-svg` subcommand: `--input-file - --output \"<dir>\" --prefix \"<prefix>\" [--timestamp \"<YYYYMMDD_HHMMSS>\"]`: Sanitizes standalone SVG XML with exclusive-create guards.",
+            "- `retheme-svg` subcommand: `--input-file <path|-> (--preset <editorial-slate|warm-studio|nordic-blueprint|high-contrast-mono> | --primary-color <#HEX> | --palette <json> | --profile-file <path>) [--mode light|dark] [--title TEXT] [--id-prefix PFX] [--output \"<dir>\"] [--prefix \"<prefix>\"] [--timestamp \"<YYYYMMDD_HHMMSS>\"]`: Zero-API SVG re-theming using safe inline `--vk-*` CSS vars, WCAG >=7:1 contrast derivation, accessible `role=\"img\"`/`<title>`/ID prefixing, and mandatory `sanitize_svg()`.",
             "- `write-brief --input-file - --output \"<dir>\" --prefix \"<prefix>\" --timestamp \"<YYYYMMDD_HHMMSS>\"`: Writes schema `\"1\"` Markdown brief with double-quoted YAML frontmatter, optional `options:` block, basename-only file list, secret redaction, and exclusive-create guards. Input JSON accepts `style`, `created_at`, `agent_harness`, `llm_model`, `route`, `provider`, `image_model`, `format`, `size`, `quality`, `draw_feel`, `density`, `frames`, `language`, `options`, `outputs`, `context` (`user_prompt`, `notes`, `files`), `parameters`, `spec`, `final_prompts`.",
             "- `read-brief --input-file <path|-> [--style NAME] [--model ID] [--size WxH] [--format png|svg] [--language LANG] [--regenerate N]`: Parses schema `\"0\"` (legacy) or `\"1\"` briefs, rejects unknown schemas, validates overrides and `1 <= N <= len(final_prompts)`, and prints normalized JSON with `\"untrusted_data\": true`.",
             "",
@@ -290,6 +294,16 @@ def expected_outputs(root=ROOT):
     models_config = json.loads(read_text(src / "shared" / "models.json"))
     runtime_template = read_text(src / "shared" / "runtime.py")
     post_edit_guide_md = read_text(src / "shared" / "post_edit_guide.md")
+    themes_dir = src / "shared" / "themes"
+    theme_presets = (
+        json.loads(read_text(themes_dir / "presets.json"))
+        if (themes_dir / "presets.json").is_file()
+        else None
+    )
+    theme_docs: dict[str, str] = {}
+    if themes_dir.is_dir():
+        for doc_file in sorted(themes_dir.glob("*.md")):
+            theme_docs[doc_file.name] = read_text(doc_file).rstrip() + "\n"
     partials = [read_text(src / "shared" / name) for name in PARTIAL_ORDER]
 
     outputs = {}
@@ -323,6 +337,8 @@ def expected_outputs(root=ROOT):
         outputs[f"{base}/references/post-edit-guide.md"] = (
             post_edit_guide_md.rstrip() + "\n"
         )
+        for theme_name, theme_md in theme_docs.items():
+            outputs[f"{base}/references/themes/{theme_name}"] = theme_md
         style_refs = style_dir / "references"
         if style_refs.is_dir():
             for ref_file in sorted(style_refs.rglob("*")):
@@ -330,7 +346,7 @@ def expected_outputs(root=ROOT):
                     rel_ref = ref_file.relative_to(style_refs).as_posix()
                     outputs[f"{base}/references/{rel_ref}"] = read_text(ref_file).rstrip() + "\n"
         outputs[f"{base}/scripts/visualkan_runtime.py"] = build_runtime_source(
-            runtime_template, style_config, models_config
+            runtime_template, style_config, models_config, theme_presets=theme_presets
         )
 
     plugin_path = root / ".claude-plugin" / "plugin.json"
@@ -420,7 +436,17 @@ def write_generated(root=ROOT):
     for rel, content in sorted(expected.items()):
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8", newline="\n")
+        tmp_path: Path | None = None
+        try:
+            fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+            tmp_path = Path(tmp_name)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(content)
+            os.replace(tmp_path, target)
+            tmp_path = None
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
 
     if skills_dir.is_dir():
         for existing in sorted(skills_dir.rglob("*"), reverse=True):

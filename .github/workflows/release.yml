@@ -66,6 +66,7 @@ jobs:
           else
             python scripts/release_notes.py guard "$RELEASE_TAG"
           fi
+          python scripts/check_docs_parity.py --strict
 
   channel_smoke:
     name: channel smoke (${{ matrix.os }})

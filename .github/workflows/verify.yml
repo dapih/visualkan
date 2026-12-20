@@ -25,7 +25,7 @@ jobs:
         run: ruff check src scripts tests
 
       - name: Run mypy
-        run: mypy --explicit-package-bases src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py
+        run: mypy --explicit-package-bases src/shared/runtime.py scripts/build_skills.py scripts/release_notes.py scripts/live_smoke.py scripts/check_docs_parity.py scripts/run_evals.py
 
   verify:
     name: verify (${{ matrix.os }}, python ${{ matrix.python }})
@@ -55,6 +55,12 @@ jobs:
 
       - name: Run smoke dry-run
         run: python scripts/live_smoke.py --dry-run
+
+      - name: Check docs parity (warnings only on PRs)
+        run: python scripts/check_docs_parity.py
+
+      - name: Run deterministic eval checks
+        run: python scripts/run_evals.py --mode deterministic
 
       - name: Run pytest
         run: python -m pytest -v
