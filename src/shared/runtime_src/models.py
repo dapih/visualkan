@@ -368,9 +368,9 @@ def prompt_gaps(prompt, style_config, variant=None):
             continue
         ordered_required.append(header)
         for alt in alts:
-            owners = needed_alts.setdefault(alt, [])
-            if header not in owners:
-                owners.append(header)
+            alt_owners = needed_alts.setdefault(alt, [])
+            if header not in alt_owners:
+                alt_owners.append(header)
 
     matched_headers: dict[str, bool] = {}
     if needed_alts:
@@ -381,7 +381,7 @@ def prompt_gaps(prompt, style_config, variant=None):
                 continue
             before_colon, after_colon = line.split(":", 1)
             prefix = before_colon.rstrip()
-            owners = needed_alts.get(prefix)
+            owners: list[str] | None = needed_alts.get(prefix)
             if owners is None and prefix.endswith(")"):
                 lparen = prefix.rfind("(")
                 if lparen >= 0 and ")" not in prefix[lparen + 1 : -1]:

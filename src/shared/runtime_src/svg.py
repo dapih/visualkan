@@ -1,5 +1,7 @@
 """SVG extraction, XML allowlist sanitization, format detection, and verification."""
 
+from typing import Any
+
 from .constants import (
     BLOCKED_SVG_TAGS,
     CSS_COMMENT_RE,
@@ -95,7 +97,7 @@ def _sanitize_svg_root(root):
     while stack:
         elem = stack.pop()
         if len(elem):
-            to_remove = None
+            to_remove: list[Any] | None = None
             for child in elem:
                 tag = child.tag
                 local_tag = tag.rsplit("}", 1)[-1].lower() if "}" in tag else (tag if tag.islower() else tag.lower())
@@ -112,7 +114,7 @@ def _sanitize_svg_root(root):
 
         attrib = elem.attrib
         if attrib:
-            bad_attrs = None
+            bad_attrs: list[str] | None = None
             for attr, raw_val in attrib.items():
                 local_attr = (
                     attr.rsplit("}", 1)[-1].lower()

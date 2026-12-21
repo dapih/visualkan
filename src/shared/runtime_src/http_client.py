@@ -1,6 +1,5 @@
 """HTTPS-only DNS-pinned HTTP client, redirect guards, retries, and secret redaction."""
 
-import re
 from typing import Any
 
 from .constants import (
