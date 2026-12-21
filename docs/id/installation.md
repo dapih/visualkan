@@ -105,7 +105,7 @@ Targetkan agen tertentu atau kunci versi rilis:
 
 ```bash
 npx skills add dapih/visualkan -a claude-code
-npx skills add dapih/visualkan#v0.3.0
+npx skills add dapih/visualkan#v0.3.1
 ```
 
 Perbarui pemasangan yang sudah ada:

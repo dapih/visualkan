@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.3.1 | 2026-12-22 | Runtime and tooling performance pass (zero new caches): lazy stdlib imports and `NAT64_PREFIX_INT` cutting CLI startup by ~8x, batched git staleness and directory lookups in `check_docs_parity.py`, C-speed `str.find` SVG extraction, in-place SVG re-theming and fast-path sanitization, direct `binascii.a2b_base64` decode, single-pass `prompt_gaps`, and hoisted `build_skills.py` outputs |
 | 0.3.0 | 2026-12-20 | Modular `src/shared/runtime_src/` bundled by `scripts/build_skills.py`, anchor-sheet `--ref` and `batch-generate --anchor-first` multi-frame consistency across OpenAI/Gemini/OpenRouter (31 evals), targeted English Tier 2 prose polish, 5 new Tier 2 Bahasa Indonesia docs, 8-pair `check_docs_parity.py` enforcement, and updated engineering docs |
 | 0.2.2 | 2026-12-20 | Correctness, OpenRouter contract, and ops polish: log-ratio `size_to_aspect` with `1:1`, Gemini SVG extraction precedence and `STOP` message, live-verified OpenRouter `quality_tiers` + `QUALITY_MAP_API` + `image_output` pricing fix + `ESTIMATE` footer + `billing_unit`, `Content-Encoding` guard, returned-model mismatch warning, `presentation` `COLORS` sync + example theme fixes, 2-round stop-loss, `COMPLETE`/`PARTIAL`/`BLOCKED` QA status, `Language Lock`, and `docs/releasing.md` placeholders/rollback/checklist |
 | 0.2.1 | 2026-12-20 | Roadmap closure & security polish patch: atomic non-overwriting writes, SVG CSS/tag sanitization and SSRF multicast/NAT64/localhost hardening (plus `mypy` fix), git staleness check in `check_docs_parity.py`, `visual_style` vs `draw_feel` precedence, Deep Lane 4-lens guidance, expanded Auto Mode tool names, full Step 4 gates across all 14 examples, deduplicated README/user-guide tables, and 29 eval cases |
@@ -15,6 +16,15 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.3.1
+
+Runtime and maintenance-script performance optimization pass with zero new caches and unchanged CLI, security, and output contracts.
+
+- **Lazy stdlib imports and faster CLI startup (`src/shared/runtime_src/`)**: Deferred heavyweight stdlib imports (`urllib`, `http.client`, `socket`, `ssl`, `xml.etree.ElementTree`, `json`, `pathlib`, `datetime`, `base64`, `binascii`, `difflib`, `colorsys`, `tempfile`, `threading`, `concurrent.futures`, `uuid`, `math`) to first use with PEP 562 module `__getattr__` for lazy HTTP/redirect handler classes, and replaced `ipaddress.IPv6Network("64:ff9b::/96")` with `NAT64_PREFIX_INT = 0x0064FF9B << 64`, cutting runtime import time by ~8x and cold CLI wall time by ~4-5x.
+- **SVG extraction, sanitization, and re-theming (`svg.py`, `themes.py`, `constants.py`)**: Replaced regex negative-lookahead SVG extraction with C-speed `str.find`/`str.rfind` (`_find_innermost_svg()`, ~34-43x faster), switched `retheme_svg()` to in-place `_sanitize_svg_root()` + `_serialize_svg_root()` (avoiding double XML parse/serialize, ~2.4x faster), converted `_sanitize_svg_root()` to iterative stack traversal with `str.translate` control/whitespace tables and precompiled regexes, and kept all XSS, CSS Syntax Level 3 escape, URI, and DOCTYPE/ENTITY protections intact.
+- **Base64 decode and prompt validation (`providers.py`, `models.py`, `briefs.py`)**: Switched `_fetch_and_prepare_image()` to direct `binascii.a2b_base64(..., strict_mode=True)` with `bytes.translate` whitespace fallback (~4-5.6x faster on 4 MB payloads), rewrote `prompt_gaps()` as a single-pass `O(L)` header scan (~2.1-2.5x faster), and hoisted hot-path regexes in `briefs.py` and `http_client.py` into `constants.py`.
+- **Faster maintenance scripts (`scripts/check_docs_parity.py`, `scripts/build_skills.py`)**: Batched git translation-staleness checks (`_check_all_translation_staleness()`), grouped `os.listdir()` link verification, and reused loaded doc text in `check_docs_parity.py` (~8.8x faster overall, ~15x faster link checks); hoisted shared `api-models.md` and `post-edit-guide.md` generation outside the per-style loop in `build_skills.py`.
 
 ### v0.3.0
 
