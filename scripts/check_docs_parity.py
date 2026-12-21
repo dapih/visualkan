@@ -2,6 +2,7 @@
 """Check EN <-> Tier 1 and Tier 2 Bahasa Indonesia documentation parity, links, and README assets."""
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -70,24 +71,47 @@ def _count_h2_headings(text_no_fences: str) -> int:
     return sum(1 for line in text_no_fences.splitlines() if line.startswith("## "))
 
 
-def check_links(root: Path, rel_paths: list[str]) -> list[str]:
+def check_links(
+    root: Path, rel_paths: list[str], doc_texts: dict[str, str] | None = None
+) -> list[str]:
     errors: list[str] = []
+    root_str = str(root.resolve())
+    by_parent: dict[str, list[tuple[str, str, str]]] = {}
     for rel in rel_paths:
-        doc_path = root / rel
-        if not doc_path.is_file():
-            continue
-        text = doc_path.read_text(encoding="utf-8")
+        if doc_texts is not None:
+            text = doc_texts.get(rel)
+            if text is None:
+                continue
+        else:
+            doc_path = root / rel
+            if not doc_path.is_file():
+                continue
+            text = doc_path.read_text(encoding="utf-8")
+        doc_dir = os.path.dirname(os.path.join(root_str, rel))
         for target in LINK_RE.findall(text):
             if target.startswith(("http://", "https://", "#", "mailto:")):
                 continue
             clean = target.split("#", 1)[0].strip()
             if not clean:
                 continue
-            resolved = (doc_path.parent / clean).resolve()
-            if not resolved.exists():
+            norm = os.path.normpath(os.path.join(doc_dir, clean))
+            parent, name = os.path.split(norm)
+            by_parent.setdefault(parent, []).append((rel, target, name))
+    for parent, entries in by_parent.items():
+        try:
+            actual_names = set(os.listdir(parent))
+        except OSError:
+            for rel, target, _ in entries:
                 errors.append(f"Broken link in {rel}: {target}")
-            elif resolved.name not in {p.name for p in resolved.parent.iterdir()}:
+            continue
+        lower_names = {n.lower() for n in actual_names}
+        for rel, target, name in entries:
+            if not name or name in actual_names:
+                continue
+            if name.lower() in lower_names:
                 errors.append(f"Case-mismatched link in {rel}: {target}")
+            else:
+                errors.append(f"Broken link in {rel}: {target}")
     return errors
 
 
@@ -132,31 +156,112 @@ def _check_translation_staleness(root: Path, en_rel: str, id_rel: str, marker_sh
     return f"Stale translation: {en_rel} changed after {id_rel} (marker {marker_sha})"
 
 
+def _check_all_translation_staleness(
+    root: Path, marker_entries: list[tuple[str, str, str]]
+) -> list[str]:
+    """Batch-check translation staleness across all EN/ID pairs with minimal git spawns."""
+    if not marker_entries or not (root / ".git").exists():
+        return []
+
+    unique_paths = list(dict.fromkeys(p for en_rel, id_rel, _ in marker_entries for p in (en_rel, id_rel)))
+    try:
+        log_proc = subprocess.run(
+            ["git", "-C", str(root), "log", "--format=%x00%H", "--name-only", "--", *unique_paths],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return []
+    if log_proc.returncode != 0:
+        return []
+
+    latest_sha: dict[str, str] = {}
+    current_sha = ""
+    for line in log_proc.stdout.splitlines():
+        if line.startswith("\x00"):
+            current_sha = line[1:].strip()
+        elif line and current_sha and line not in latest_sha:
+            latest_sha[line] = current_sha
+
+    unique_markers = list(dict.fromkeys(sha for _, _, sha in marker_entries))
+    try:
+        cat_proc = subprocess.run(
+            ["git", "-C", str(root), "cat-file", "--batch-check"],
+            input="\n".join(f"{sha}^{{commit}}" for sha in unique_markers) + "\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return []
+    valid_markers: set[str] = set()
+    if cat_proc.returncode == 0:
+        for sha, out_line in zip(unique_markers, cat_proc.stdout.splitlines(), strict=False):
+            if " missing" not in out_line and " commit " in out_line:
+                valid_markers.add(sha)
+
+    by_marker: dict[str, list[tuple[str, str, str]]] = {}
+    for en_rel, id_rel, marker_sha in marker_entries:
+        if marker_sha in valid_markers:
+            by_marker.setdefault(marker_sha, []).append((en_rel, id_rel, marker_sha))
+
+    warnings: list[str] = []
+    for marker_sha, entries in by_marker.items():
+        en_paths = list(dict.fromkeys(en_rel for en_rel, _, _ in entries))
+        changed_out = _git_output(root, ["diff", "--name-only", f"{marker_sha}..HEAD", "--", *en_paths])
+        if not changed_out:
+            continue
+        changed_set = set(changed_out.splitlines())
+        for en_rel, id_rel, _ in entries:
+            if en_rel not in changed_set:
+                continue
+            en_sha = latest_sha.get(en_rel)
+            id_sha = latest_sha.get(id_rel)
+            if en_sha and id_sha:
+                if en_sha == id_sha:
+                    continue
+                anc = subprocess.run(
+                    ["git", "-C", str(root), "merge-base", "--is-ancestor", en_sha, id_sha],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    check=False,
+                )
+                if anc.returncode == 0:
+                    continue
+            warnings.append(f"Stale translation: {en_rel} changed after {id_rel} (marker {marker_sha})")
+    return warnings
+
+
 def check_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) across Tier 1 and Tier 2 EN+ID docs, links, and assets/readme/."""
     errors: list[str] = []
     warnings: list[str] = []
+    all_doc_rels = list(dict.fromkeys([*PUBLIC_EN_DOCS, *(id_rel for _, id_rel in ALL_PAIRS)]))
+    doc_texts: dict[str, str] = {}
+    for rel in all_doc_rels:
+        doc_path = root / rel
+        if doc_path.is_file():
+            doc_texts[rel] = doc_path.read_text(encoding="utf-8")
 
+    marker_entries: list[tuple[str, str, str]] = []
     for en_rel, id_rel in ALL_PAIRS:
-        en_path = root / en_rel
-        id_path = root / id_rel
-        if not en_path.is_file():
+        if en_rel not in doc_texts:
             errors.append(f"Missing EN doc: {en_rel}")
             continue
-        if not id_path.is_file():
+        if id_rel not in doc_texts:
             errors.append(f"Missing ID doc: {id_rel}")
             continue
 
-        en_text = en_path.read_text(encoding="utf-8")
-        id_text = id_path.read_text(encoding="utf-8")
+        en_text = doc_texts[en_rel]
+        id_text = doc_texts[id_rel]
 
         marker_match = MARKER_RE.search(id_text)
         if not marker_match:
             warnings.append(f"Missing translated-from-commit marker in {id_rel}")
         else:
-            stale_msg = _check_translation_staleness(root, en_rel, id_rel, marker_match.group(1))
-            if stale_msg:
-                warnings.append(stale_msg)
+            marker_entries.append((en_rel, id_rel, marker_match.group(1)))
 
         en_clean, en_blocks = _strip_fenced_blocks(en_text)
         id_clean, id_blocks = _strip_fenced_blocks(id_text)
@@ -172,17 +277,12 @@ def check_parity(root: Path = ROOT) -> tuple[list[str], list[str]]:
                 f"Fenced code block mismatch: {en_rel} ({en_blocks}) vs {id_rel} ({id_blocks})"
             )
 
-    all_doc_rels = list(dict.fromkeys([*PUBLIC_EN_DOCS, *(id_rel for _, id_rel in ALL_PAIRS)]))
-    errors.extend(check_links(root, all_doc_rels))
+    warnings.extend(_check_all_translation_staleness(root, marker_entries))
+    errors.extend(check_links(root, all_doc_rels, doc_texts=doc_texts))
 
     assets_dir = root / "assets" / "readme"
     if assets_dir.is_dir():
-        corpus_parts: list[str] = []
-        for rel in all_doc_rels:
-            doc_path = root / rel
-            if doc_path.is_file():
-                corpus_parts.append(doc_path.read_text(encoding="utf-8"))
-        corpus = "\n".join(corpus_parts)
+        corpus = "\n".join(doc_texts.values())
         for asset in sorted(assets_dir.iterdir()):
             if asset.is_file() and asset.name not in corpus:
                 warnings.append(f"Unreferenced README asset: assets/readme/{asset.name}")

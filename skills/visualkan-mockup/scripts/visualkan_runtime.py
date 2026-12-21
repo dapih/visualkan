@@ -7,31 +7,9 @@ with STYLE_CONFIG, MODELS_CONFIG, and THEME_PRESETS baked in so the installed
 skill runs with zero external files or third-party packages.
 """
 
-import base64
-import binascii
-import colorsys
-import difflib
-import http.client
-import ipaddress
-import json
-import math
 import os
 import re
-import socket
-import ssl
 import sys
-import tempfile
-import threading
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
-import uuid
-import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
-from pathlib import Path
 from typing import Any
 
 # --- constants.py ---
@@ -183,7 +161,23 @@ UNSAFE_CSS_RE = re.compile(
     re.IGNORECASE,
 )
 CSS_ESCAPE_RE = re.compile(r"\\(?:([0-9A-Fa-f]{1,6})[ \t\r\n\f]?|([^\r\n\f]))")
-SVG_INNERMOST_RE = re.compile(r"<svg\b[^>]*>(?:(?!<svg\b).)*?</svg>", re.DOTALL | re.IGNORECASE)
+SVG_DOCTYPE_RE = re.compile(r"<!\s*(?:doctype|entity)\b", re.IGNORECASE)
+CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+URL_HASH_REF_RE = re.compile(r"url\(#([A-Za-z0-9._:-]+)\)")
+QUOTED_STRING_RE = re.compile(r'"[^"\n]*"')
+FENCE_LINE_RE = re.compile(r"^(`{3,})[^\n]*$")
+INLINE_CODE_RE = re.compile(r"(`+)(.*)\1")
+BACKTICK_RUN_RE = re.compile(r"`+")
+HTML_TAG_START_RE = re.compile(r"<(\s*/?[A-Za-z!])")
+DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
+PATH_SEP_RE = re.compile(r"[\\/]+")
+UNSAFE_BASENAME_CHARS_RE = re.compile(r"[\[\]():]")
+MULTIPART_NAME_RE = re.compile(r'["\r\n]+')
+MULTIPART_FILE_RE = re.compile(r'["\r\n\\/]+')
+MULTIPART_CTYPE_RE = re.compile(r"[\r\n]+")
+CSS_STRIP_TABLE = str.maketrans("", "", "".join(chr(c) for c in range(32)) + "\x7f\\")
+URI_WS_TABLE = str.maketrans("", "", "".join(chr(c) for c in range(33)))
+B64_WS_BYTES = b" \t\r\n\f\v"
 MEDIA_TYPE_EXTENSIONS = {
     "image/png": "png",
     "image/jpeg": "jpg",
@@ -196,7 +190,7 @@ MAGIC_NUMBERS = [
     ("jpg", b"\xff\xd8\xff"),
     ("gif", b"GIF8"),
 ]
-NAT64_WELL_KNOWN_NETWORK = ipaddress.IPv6Network("64:ff9b::/96")
+NAT64_PREFIX_INT = 0x0064FF9B << 64
 
 
 class UserError(Exception):
@@ -224,6 +218,9 @@ def get_models_config():
     """Return baked MODELS_CONFIG or load src/shared/models.json in dev mode."""
     if MODELS_CONFIG is not None:
         return MODELS_CONFIG
+    import json
+    from pathlib import Path
+
     here = Path(__file__).resolve().parent
     models_path = here / "models.json"
     if not models_path.is_file():
@@ -329,6 +326,8 @@ def suggest_models(mode, provider, requested, models_config=None, limit=3):
         for key in (model_id.lower(), model_id.split("/", 1)[-1].lower(), item.get("label", "").lower()):
             if key and key not in candidates:
                 candidates[key] = model_id
+
+    import difflib
 
     matches = difflib.get_close_matches(needle, list(candidates.keys()), n=limit * 2, cutoff=0.6)
     fuzzy = []
@@ -506,6 +505,8 @@ def resolve_size(size, style_config, device=None):
 
 def size_to_aspect(size):
     """Convert WxH pixel string into the nearest standard aspect ratio by log-ratio distance."""
+    import math
+
     w, h = (int(n) for n in size.split("x"))
     ratio = w / h
     return min(STANDARD_ASPECTS, key=lambda pair: abs(math.log(ratio / pair[1])))[0]
@@ -537,36 +538,56 @@ def prompt_gaps(prompt, style_config, variant=None):
     if words < PROMPT_MIN_WORDS:
         gaps.append(f"only {words} words, and a prompt needs at least {PROMPT_MIN_WORDS}")
     required = required_headers_for_style(style_config, variant=variant)
-    missing = []
-    empty = []
-    lines = prompt.splitlines()
+    needed_alts: dict[str, list[str]] = {}
+    ordered_required: list[str] = []
     for header in required:
-        alts = [re.escape(part.strip()) for part in header.split("|") if part.strip()]
+        alts = [part.strip() for part in header.split("|") if part.strip()]
         if not alts:
             continue
-        pattern = re.compile(rf"^(?:{'|'.join(alts)})(?:\s*\([^)\n]*\))?\s*:(.*)$")
-        match_idx = None
-        rest = ""
+        ordered_required.append(header)
+        for alt in alts:
+            owners = needed_alts.setdefault(alt, [])
+            if header not in owners:
+                owners.append(header)
+
+    matched_headers: dict[str, bool] = {}
+    if needed_alts:
+        lines = prompt.splitlines()
+        line_count = len(lines)
         for idx, line in enumerate(lines):
-            m = pattern.match(line)
-            if m:
-                match_idx = idx
-                rest = m.group(1).strip()
-                break
-        if match_idx is None:
-            missing.append(header)
-            continue
-        has_content = bool(rest)
-        if not has_content:
-            for nxt in lines[match_idx + 1 :]:
-                stripped_line = nxt.strip()
-                if not stripped_line:
-                    continue
-                if ALL_CAPS_HEADER_RE.match(nxt):
+            if not line or line[0].isspace() or ":" not in line:
+                continue
+            before_colon, after_colon = line.split(":", 1)
+            prefix = before_colon.rstrip()
+            owners = needed_alts.get(prefix)
+            if owners is None and prefix.endswith(")"):
+                lparen = prefix.rfind("(")
+                if lparen >= 0 and ")" not in prefix[lparen + 1 : -1]:
+                    owners = needed_alts.get(prefix[:lparen].rstrip())
+            if not owners:
+                continue
+            if all(header in matched_headers for header in owners):
+                continue
+            has_content = bool(after_colon.strip())
+            if not has_content:
+                for nxt_idx in range(idx + 1, line_count):
+                    nxt = lines[nxt_idx]
+                    if not nxt.strip():
+                        continue
+                    if ALL_CAPS_HEADER_RE.match(nxt):
+                        break
+                    has_content = True
                     break
-                has_content = True
-                break
-        if not has_content:
+            for header in owners:
+                if header not in matched_headers:
+                    matched_headers[header] = has_content
+
+    missing = []
+    empty = []
+    for header in ordered_required:
+        if header not in matched_headers:
+            missing.append(header)
+        elif not matched_headers[header]:
             empty.append(header)
     if missing:
         plural = "s" if len(missing) > 1 else ""
@@ -574,13 +595,14 @@ def prompt_gaps(prompt, style_config, variant=None):
     if empty:
         plural = "s" if len(empty) > 1 else ""
         gaps.append(f"empty section{plural}: {', '.join(empty)}")
-    stripped = re.sub(r'"[^"\n]*"', "", prompt)
-    unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
-    if unresolved:
-        preview = ", ".join(unresolved[:3])
-        if len(unresolved) > 3:
-            preview += f" (+{len(unresolved) - 3} more)"
-        gaps.append(f"contains unresolved template bracket(s): {preview}")
+    stripped = QUOTED_STRING_RE.sub("", prompt) if '"' in prompt else prompt
+    if "[" in stripped:
+        unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
+        if unresolved:
+            preview = ", ".join(unresolved[:3])
+            if len(unresolved) > 3:
+                preview += f" (+{len(unresolved) - 3} more)"
+            gaps.append(f"contains unresolved template bracket(s): {preview}")
     return gaps
 
 
@@ -680,6 +702,15 @@ def build_status_report(mode, env, style_config=None, models_config=None):
 
 # --- http_client.py ---
 
+_LAZY_HTTP_NAMES = (
+    "urllib",
+    "_PinnedHTTPSConnection",
+    "_PinnedHTTPSHandler",
+    "_NoRedirectHandler",
+    "_SafeImageRedirectHandler",
+)
+
+
 def _redact_secrets(text, secrets=()):
     """Scrub active secret values and common API token patterns from error messages."""
     redacted = str(text)
@@ -697,6 +728,8 @@ def _redact_secrets(text, secrets=()):
 
 def assert_https_url(url):
     """Reject non-HTTPS URLs, empty hosts, or embedded userinfo credentials."""
+    import urllib.parse
+
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "https" or not parsed.netloc:
         raise UserError(f'Refusing non-HTTPS URL "{url}".')
@@ -705,8 +738,11 @@ def assert_https_url(url):
     return parsed
 
 
-def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
+def _resolve_public_https_ips(url, resolver=None):
     """Validate an HTTPS URL resolves solely to global unicast public IP addresses."""
+    import ipaddress
+    import socket
+
     parsed = assert_https_url(url)
     host = (parsed.hostname or "").lower()
     host_bare = host.rstrip(".")
@@ -714,6 +750,8 @@ def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
         raise UserError(f'Refusing local host URL "{url}".')
 
     port = parsed.port or 443
+    if resolver is None:
+        resolver = socket.getaddrinfo
     try:
         infos = resolver(host, port, type=socket.SOCK_STREAM)
     except OSError as err:
@@ -732,7 +770,7 @@ def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
         check_ip: ipaddress.IPv4Address | ipaddress.IPv6Address
         if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
             check_ip = ip_obj.ipv4_mapped
-        elif isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj in NAT64_WELL_KNOWN_NETWORK:
+        elif isinstance(ip_obj, ipaddress.IPv6Address) and (int(ip_obj) >> 32) == NAT64_PREFIX_INT:
             check_ip = ipaddress.IPv4Address(int(ip_obj) & 0xFFFFFFFF)
         else:
             check_ip = ip_obj
@@ -742,47 +780,111 @@ def _resolve_public_https_ips(url, resolver=socket.getaddrinfo):
     return parsed, validated_ips
 
 
-def assert_public_https_url(url, resolver=socket.getaddrinfo):
+def assert_public_https_url(url, resolver=None):
     """Ensure an HTTPS URL resolves only to global public IP addresses."""
     parsed, _ = _resolve_public_https_ips(url, resolver=resolver)
     return parsed
 
 
-class _PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPS connection pinned to a pre-validated IP while keeping TLS SNI/cert hostname."""
+def _init_http_handlers() -> None:
+    """Lazily import urllib/http/socket/ssl and bind handler classes once."""
+    if "_NoRedirectHandler" in globals():
+        return
+    import http.client as _http_client
+    import socket as _socket
+    import ssl as _ssl
+    import urllib as _urllib
+    import urllib.error as _urllib_error
+    import urllib.parse as _urllib_parse
+    import urllib.request as _urllib_request
 
-    def __init__(self, host, pinned_ip=None, **kwargs):
-        super().__init__(host, **kwargs)
-        self._pinned_ip = pinned_ip
+    class _PinnedHTTPSConnection(_http_client.HTTPSConnection):
+        """HTTPS connection pinned to a pre-validated IP while keeping TLS SNI/cert hostname."""
 
-    def connect(self):
-        target_host = self._pinned_ip or self.host
-        source_address = getattr(self, "source_address", None)
-        sock = socket.create_connection((target_host, self.port), self.timeout, source_address)
-        if getattr(self, "_tunnel_host", None):
-            self.sock = sock
-            self._tunnel()  # type: ignore[attr-defined]
-        context = getattr(self, "_context", None) or ssl.create_default_context()
-        self.sock = context.wrap_socket(sock, server_hostname=self.host)
+        def __init__(self, host, pinned_ip=None, **kwargs):
+            super().__init__(host, **kwargs)
+            self._pinned_ip = pinned_ip
+
+        def connect(self):
+            target_host = self._pinned_ip or self.host
+            source_address = getattr(self, "source_address", None)
+            sock = _socket.create_connection((target_host, self.port), self.timeout, source_address)
+            if getattr(self, "_tunnel_host", None):
+                self.sock = sock
+                self._tunnel()  # type: ignore[attr-defined]
+            context = getattr(self, "_context", None) or _ssl.create_default_context()
+            self.sock = context.wrap_socket(sock, server_hostname=self.host)
+
+    class _PinnedHTTPSHandler(_urllib_request.HTTPSHandler):
+        """Open HTTPS connections using DNS-pinned IP addresses populated during SSRF checks."""
+
+        def __init__(self, ip_map, **kwargs):
+            super().__init__(**kwargs)
+            self._ip_map = ip_map
+
+        def https_open(self, req):
+            hostname = (_urllib_parse.urlparse(req.full_url).hostname or "").lower()
+            pinned_ip = self._ip_map.get(hostname)
+            if not pinned_ip:
+                raise UserError(f'No validated IP pinned for "{hostname}".')
+
+            def _factory(host, **kwargs):
+                return _PinnedHTTPSConnection(host, pinned_ip=pinned_ip, **kwargs)
+
+            return self.do_open(_factory, req, context=getattr(self, "_context", None))
+
+    class _NoRedirectHandler(_urllib_request.HTTPRedirectHandler):
+        """Block all HTTP redirects on authenticated API requests."""
+
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise UserError("Refusing HTTP redirect on authenticated API request.")
+
+    class _SafeImageRedirectHandler(_urllib_request.HTTPRedirectHandler):
+        """Validate redirect targets, pin resolved IPs, and strip credentials on downloads."""
+
+        def __init__(self, resolver=None, ip_map=None):
+            super().__init__()
+            self.resolver = _socket.getaddrinfo if resolver is None else resolver
+            self.ip_map = ip_map if ip_map is not None else {}
+            self.hops = 0
+
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            self.hops += 1
+            if self.hops > MAX_IMAGE_REDIRECTS:
+                raise UserError("Too many redirects while downloading image.")
+            parsed, ips = _resolve_public_https_ips(newurl, resolver=self.resolver)
+            host = (parsed.hostname or "").lower()
+            self.ip_map[host] = ips[0]
+            redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+            if redirected is not None:
+                for hdr in list(redirected.headers.keys()):
+                    if hdr.lower() in ("authorization", "x-goog-api-key"):
+                        redirected.headers.pop(hdr, None)
+                for hdr in list(redirected.unredirected_hdrs.keys()):
+                    if hdr.lower() in ("authorization", "x-goog-api-key"):
+                        redirected.unredirected_hdrs.pop(hdr, None)
+            return redirected
+
+    globals().update(
+        {
+            "urllib": _urllib,
+            "_http_client": _http_client,
+            "_urllib_error": _urllib_error,
+            "_urllib_parse": _urllib_parse,
+            "_urllib_request": _urllib_request,
+            "_PinnedHTTPSConnection": _PinnedHTTPSConnection,
+            "_PinnedHTTPSHandler": _PinnedHTTPSHandler,
+            "_NoRedirectHandler": _NoRedirectHandler,
+            "_SafeImageRedirectHandler": _SafeImageRedirectHandler,
+        }
+    )
 
 
-class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
-    """Open HTTPS connections using DNS-pinned IP addresses populated during SSRF checks."""
-
-    def __init__(self, ip_map, **kwargs):
-        super().__init__(**kwargs)
-        self._ip_map = ip_map
-
-    def https_open(self, req):
-        hostname = (urllib.parse.urlparse(req.full_url).hostname or "").lower()
-        pinned_ip = self._ip_map.get(hostname)
-        if not pinned_ip:
-            raise UserError(f'No validated IP pinned for "{hostname}".')
-
-        def _factory(host, **kwargs):
-            return _PinnedHTTPSConnection(host, pinned_ip=pinned_ip, **kwargs)
-
-        return self.do_open(_factory, req, context=getattr(self, "_context", None))
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_HTTP_NAMES:
+        _init_http_handlers()
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _read_bounded(response, max_bytes, label):
@@ -810,6 +912,9 @@ def _parse_retry_after(headers, max_delay=MAX_RETRY_AFTER_SECONDS):
     try:
         delay = float(text)
     except ValueError:
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+
         try:
             target = parsedate_to_datetime(text)
             if target.tzinfo is None:
@@ -820,59 +925,30 @@ def _parse_retry_after(headers, max_delay=MAX_RETRY_AFTER_SECONDS):
     return max(0.0, min(delay, max_delay))
 
 
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Block all HTTP redirects on authenticated API requests."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise UserError("Refusing HTTP redirect on authenticated API request.")
-
-
-class _SafeImageRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Validate redirect targets, pin resolved IPs, and strip credentials on downloads."""
-
-    def __init__(self, resolver=socket.getaddrinfo, ip_map=None):
-        super().__init__()
-        self.resolver = resolver
-        self.ip_map = ip_map if ip_map is not None else {}
-        self.hops = 0
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        self.hops += 1
-        if self.hops > MAX_IMAGE_REDIRECTS:
-            raise UserError("Too many redirects while downloading image.")
-        parsed, ips = _resolve_public_https_ips(newurl, resolver=self.resolver)
-        host = (parsed.hostname or "").lower()
-        self.ip_map[host] = ips[0]
-        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if redirected is not None:
-            for hdr in list(redirected.headers.keys()):
-                if hdr.lower() in ("authorization", "x-goog-api-key"):
-                    redirected.headers.pop(hdr, None)
-            for hdr in list(redirected.unredirected_hdrs.keys()):
-                if hdr.lower() in ("authorization", "x-goog-api-key"):
-                    redirected.unredirected_hdrs.pop(hdr, None)
-        return redirected
-
-
 def encode_multipart_form_data(
     fields: list[tuple[str, str]],
     files: list[tuple[str, str, str, bytes]],
     boundary: str | None = None,
 ) -> tuple[bytes, str]:
     """Build an RFC-clean multipart/form-data payload using only Python stdlib."""
-    token = boundary or f"visualkan-{uuid.uuid4().hex}"
+    if boundary is None:
+        import uuid
+
+        token = f"visualkan-{uuid.uuid4().hex}"
+    else:
+        token = boundary
     chunks: list[bytes] = []
     for name, value in fields:
-        safe_name = re.sub(r'["\r\n]+', "_", str(name))
+        safe_name = MULTIPART_NAME_RE.sub("_", str(name))
         chunks.append(
             f"--{token}\r\n"
             f'Content-Disposition: form-data; name="{safe_name}"\r\n\r\n'
             f"{value}\r\n".encode("utf-8")
         )
     for field_name, filename, content_type, data in files:
-        safe_field = re.sub(r'["\r\n]+', "_", str(field_name))
-        safe_file = re.sub(r'["\r\n\\/]+', "_", str(filename)) or "reference.png"
-        safe_ctype = re.sub(r"[\r\n]+", "", str(content_type)) or "application/octet-stream"
+        safe_field = MULTIPART_NAME_RE.sub("_", str(field_name))
+        safe_file = MULTIPART_FILE_RE.sub("_", str(filename)) or "reference.png"
+        safe_ctype = MULTIPART_CTYPE_RE.sub("", str(content_type)) or "application/octet-stream"
         chunks.append(
             f"--{token}\r\n"
             f'Content-Disposition: form-data; name="{safe_field}"; filename="{safe_file}"\r\n'
@@ -892,16 +968,24 @@ def _request_raw_json(
     headers=None,
     timeout=DISCOVERY_TIMEOUT_SECONDS,
     retry_statuses=(),
-    sleep_fn=time.sleep,
+    sleep_fn=None,
 ):
     """Perform an HTTPS request without redirects, with bounded retries and secret redaction."""
+    import json
+
+    _init_http_handlers()
+    g = globals()
+    http_client = g["_http_client"]
+    urllib_mod = g["urllib"]
+    urllib_error = g["_urllib_error"]
+
     parsed = assert_https_url(url)
     host = parsed.hostname
     secrets = list((headers or {}).values())
-    opener = urllib.request.build_opener(_NoRedirectHandler())
+    opener = urllib_mod.request.build_opener(g["_NoRedirectHandler"]())
 
     for attempt in range(MAX_HTTP_RETRIES + 1):
-        request = urllib.request.Request(url, data=raw_data, method=method)
+        request = urllib_mod.request.Request(url, data=raw_data, method=method)
         if content_type:
             request.add_header("Content-Type", content_type)
         for key, value in (headers or {}).items():
@@ -914,23 +998,27 @@ def _request_raw_json(
             break
         except UserError:
             raise
-        except urllib.error.HTTPError as error:
+        except urllib_error.HTTPError as error:
             if error.code in retry_statuses and attempt < MAX_HTTP_RETRIES:
                 delay = _parse_retry_after(error.headers)
                 if delay is None:
                     delay = float(2**attempt)
+                if sleep_fn is None:
+                    import time
+
+                    sleep_fn = time.sleep
                 sleep_fn(delay)
                 continue
             try:
                 detail = error.read(1024).decode("utf-8", "replace")
-            except (OSError, http.client.HTTPException):
+            except (OSError, http_client.HTTPException):
                 detail = ""
             safe_detail = _redact_secrets(detail[:600], secrets)
             raise UserError(f"{host} returned {error.code}:\n{safe_detail}") from None
-        except urllib.error.URLError as error:
+        except urllib_error.URLError as error:
             safe_reason = _redact_secrets(error.reason, secrets)
             raise UserError(f"{host} could not be reached: {safe_reason}") from None
-        except (TimeoutError, http.client.HTTPException, OSError) as error:
+        except (TimeoutError, http_client.HTTPException, OSError) as error:
             safe_err = _redact_secrets(error, secrets)
             raise UserError(f"{host} request failed: {safe_err}") from None
 
@@ -948,10 +1036,15 @@ def _request_json(
     headers=None,
     timeout=DISCOVERY_TIMEOUT_SECONDS,
     retry_statuses=(),
-    sleep_fn=time.sleep,
+    sleep_fn=None,
 ):
     """Perform an HTTPS JSON request without redirects, with bounded retries and secret redaction."""
-    data = json.dumps(body).encode("utf-8") if body is not None else None
+    if body is not None:
+        import json
+
+        data = json.dumps(body).encode("utf-8")
+    else:
+        data = None
     return _request_raw_json(
         method,
         url,
@@ -970,7 +1063,7 @@ def post_multipart(
     files,
     headers=None,
     timeout=GENERATE_TIMEOUT_SECONDS,
-    sleep_fn=time.sleep,
+    sleep_fn=None,
 ):
     """Perform an HTTPS multipart/form-data POST without redirects, retrying HTTP 429 only."""
     raw_data, content_type = encode_multipart_form_data(fields, files)
@@ -986,7 +1079,7 @@ def post_multipart(
     )
 
 
-def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time.sleep):
+def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=None):
     """Perform an HTTPS GET request without redirects and decode a bounded JSON response."""
     return _request_json(
         "GET",
@@ -998,7 +1091,7 @@ def get_json(url, headers=None, timeout=DISCOVERY_TIMEOUT_SECONDS, sleep_fn=time
     )
 
 
-def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS, sleep_fn=time.sleep):
+def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS, sleep_fn=None):
     """Perform an HTTPS POST request without redirects, retrying only unbilled HTTP 429."""
     return _request_json(
         "POST",
@@ -1011,27 +1104,33 @@ def post_json(url, body, headers=None, timeout=GENERATE_TIMEOUT_SECONDS, sleep_f
     )
 
 
-def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getaddrinfo):
+def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=None):
     """Download bounded image bytes from a DNS-pinned public HTTPS URL."""
+    _init_http_handlers()
+    g = globals()
+    http_client = g["_http_client"]
+    urllib_mod = g["urllib"]
+    urllib_error = g["_urllib_error"]
+
     parsed, ips = _resolve_public_https_ips(url, resolver=resolver)
     host = (parsed.hostname or "").lower()
     ip_map = {host: ips[0]}
-    opener = urllib.request.build_opener(
-        _SafeImageRedirectHandler(resolver=resolver, ip_map=ip_map),
-        _PinnedHTTPSHandler(ip_map),
+    opener = urllib_mod.request.build_opener(
+        g["_SafeImageRedirectHandler"](resolver=resolver, ip_map=ip_map),
+        g["_PinnedHTTPSHandler"](ip_map),
     )
     try:
         with opener.open(url, timeout=timeout) as response:
             return _read_bounded(response, MAX_IMAGE_BYTES, "Downloaded image")
     except UserError:
         raise
-    except urllib.error.HTTPError as error:
+    except urllib_error.HTTPError as error:
         raise UserError(f"Could not download image from {parsed.hostname} ({error.code}).") from None
-    except urllib.error.URLError as error:
+    except urllib_error.URLError as error:
         raise UserError(
             f"Could not download image from {parsed.hostname}: {_redact_secrets(error.reason)}"
         ) from None
-    except (TimeoutError, http.client.HTTPException, OSError) as error:
+    except (TimeoutError, http_client.HTTPException, OSError) as error:
         raise UserError(
             f"Could not download image from {parsed.hostname}: {_redact_secrets(error)}"
         ) from None
@@ -1039,13 +1138,42 @@ def download_image(url, timeout=GENERATE_TIMEOUT_SECONDS, resolver=socket.getadd
 
 # --- svg.py ---
 
+def _find_innermost_svg(text):
+    low = text.lower()
+    search_from = 0
+    while True:
+        end_idx = low.find("</svg>", search_from)
+        if end_idx == -1:
+            return None
+        open_idx = low.rfind("<svg", search_from, end_idx)
+        while open_idx != -1:
+            after = open_idx + 4
+            if after < end_idx and not (low[after].isalnum() or low[after] == "_"):
+                if low.find(">", after, end_idx) != -1:
+                    return text[open_idx : end_idx + 6]
+                break
+            open_idx = low.rfind("<svg", search_from, open_idx)
+        search_from = end_idx + 6
+
+
 def _extract_svg_from_text(text):
-    for fenced in re.findall(r"```[^\n]*\n(.*?)```", text, re.DOTALL):
-        match = SVG_INNERMOST_RE.search(fenced)
-        if match:
-            return match.group(0)
-    match = SVG_INNERMOST_RE.search(text)
-    return match.group(0) if match else None
+    if "```" in text:
+        pos = 0
+        while True:
+            start = text.find("```", pos)
+            if start == -1:
+                break
+            nl = text.find("\n", start + 3)
+            if nl == -1:
+                break
+            end = text.find("```", nl + 1)
+            if end == -1:
+                break
+            svg = _find_innermost_svg(text[nl + 1 : end])
+            if svg is not None:
+                return svg
+            pos = end + 3
+    return _find_innermost_svg(text)
 
 
 def _local_xml_name(tag_or_attr):
@@ -1064,20 +1192,96 @@ def _decode_css_escape(match):
 
 def _normalize_css_value(value):
     """Strip CSS comments, decode CSS Syntax Level 3 escapes, and remove control characters."""
-    no_comments = re.sub(r"/\*.*?\*/", "", value, flags=re.DOTALL)
-    decoded = CSS_ESCAPE_RE.sub(_decode_css_escape, no_comments)
-    no_ctrl = re.sub(r"[\x00-\x1f\x7f]+", "", decoded)
-    return no_ctrl.replace("\\", "")
+    if "/*" in value:
+        value = CSS_COMMENT_RE.sub("", value)
+    if "\\" in value:
+        value = CSS_ESCAPE_RE.sub(_decode_css_escape, value)
+    return value.translate(CSS_STRIP_TABLE)
+
+
+def _sanitize_svg_root(root):
+    """Mutate an ElementTree <svg> root in place to strip unsafe elements and attributes."""
+    blocked = BLOCKED_SVG_TAGS
+    pres_attrs = PRESENTATION_URL_ATTRS
+    uri_attrs = URI_ATTRS
+    unsafe_css = UNSAFE_CSS_RE
+    local_url = SVG_LOCAL_URL_RE
+    safe_frag = SAFE_FRAGMENT_RE
+    safe_data = SAFE_DATA_IMAGE_RE
+    uri_ws_table = URI_WS_TABLE
+
+    stack = [root]
+    while stack:
+        elem = stack.pop()
+        if len(elem):
+            to_remove = None
+            for child in elem:
+                tag = child.tag
+                local_tag = tag.rsplit("}", 1)[-1].lower() if "}" in tag else (tag if tag.islower() else tag.lower())
+                if local_tag in blocked:
+                    if to_remove is None:
+                        to_remove = [child]
+                    else:
+                        to_remove.append(child)
+                else:
+                    stack.append(child)
+            if to_remove is not None:
+                for child in to_remove:
+                    elem.remove(child)
+
+        attrib = elem.attrib
+        if attrib:
+            bad_attrs = None
+            for attr, raw_val in attrib.items():
+                local_attr = (
+                    attr.rsplit("}", 1)[-1].lower()
+                    if "}" in attr
+                    else (attr if attr.islower() else attr.lower())
+                )
+                if local_attr.startswith("on"):
+                    pass
+                elif local_attr == "style":
+                    if not unsafe_css.search(_normalize_css_value(raw_val)):
+                        continue
+                elif local_attr in pres_attrs:
+                    if "(" not in raw_val and "\\" not in raw_val:
+                        continue
+                    norm_css = _normalize_css_value(raw_val).strip()
+                    if not ("url(" in norm_css.lower() and not local_url.fullmatch(norm_css)):
+                        continue
+                elif local_attr in uri_attrs:
+                    cleaned_val = raw_val.translate(uri_ws_table)
+                    if safe_frag.fullmatch(cleaned_val) or safe_data.fullmatch(cleaned_val):
+                        continue
+                else:
+                    continue
+                if bad_attrs is None:
+                    bad_attrs = [attr]
+                else:
+                    bad_attrs.append(attr)
+            if bad_attrs is not None:
+                for attr in bad_attrs:
+                    del attrib[attr]
+
+
+def _serialize_svg_root(root):
+    import xml.etree.ElementTree as ET
+
+    ET.register_namespace("", "http://www.w3.org/2000/svg")
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    return ET.tostring(root, encoding="unicode").encode("utf-8")
 
 
 def sanitize_svg(data):
     """Strip scripts, event handlers, foreignObject, CSS/external URLs, and unsafe URIs from SVG."""
+    import xml.etree.ElementTree as ET
+
     try:
         text = data.decode("utf-8").lstrip("\ufeff")
     except UnicodeDecodeError:
         raise UserError("Returned SVG is not valid UTF-8.") from None
 
-    if re.search(r"<!\s*(doctype|entity)\b", text, re.IGNORECASE):
+    if "<!" in text and SVG_DOCTYPE_RE.search(text):
         raise UserError("Refusing SVG containing DOCTYPE or ENTITY declarations.")
 
     try:
@@ -1088,41 +1292,8 @@ def sanitize_svg(data):
     if _local_xml_name(root.tag) != "svg":
         raise UserError("Returned XML root element is not <svg>.")
 
-    def _clean_element(elem):
-        for child in list(elem):
-            if _local_xml_name(child.tag) in BLOCKED_SVG_TAGS:
-                elem.remove(child)
-            else:
-                _clean_element(child)
-
-        for attr in list(elem.attrib):
-            local_attr = _local_xml_name(attr)
-            raw_val = elem.attrib[attr]
-            if local_attr.startswith("on"):
-                del elem.attrib[attr]
-                continue
-            if local_attr == "style":
-                norm_css = _normalize_css_value(raw_val)
-                if UNSAFE_CSS_RE.search(norm_css):
-                    del elem.attrib[attr]
-                continue
-            if local_attr in PRESENTATION_URL_ATTRS:
-                norm_css = _normalize_css_value(raw_val).strip()
-                if "url(" in norm_css.lower() and not SVG_LOCAL_URL_RE.fullmatch(norm_css):
-                    del elem.attrib[attr]
-                continue
-            if local_attr in URI_ATTRS:
-                cleaned_val = re.sub(r"[\x00-\x20]+", "", raw_val)
-                if not (
-                    SAFE_FRAGMENT_RE.fullmatch(cleaned_val)
-                    or SAFE_DATA_IMAGE_RE.fullmatch(cleaned_val)
-                ):
-                    del elem.attrib[attr]
-
-    _clean_element(root)
-    ET.register_namespace("", "http://www.w3.org/2000/svg")
-    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
-    return ET.tostring(root, encoding="utf-8")
+    _sanitize_svg_root(root)
+    return _serialize_svg_root(root)
 
 
 def _strip_leading_xml_comments(head):
@@ -1205,9 +1376,9 @@ def _sanitize_basename_list(items):
         text = UNICODE_LINE_SEP_RE.sub("", text).strip()
         if not text:
             continue
-        text = re.sub(r"^[A-Za-z]:", "", text)
-        name = re.split(r"[\\/]+", text.rstrip("\\/"))[-1].strip()
-        name = re.sub(r"[\[\]():]", "", name).strip()
+        text = DRIVE_PREFIX_RE.sub("", text)
+        name = PATH_SEP_RE.split(text.rstrip("\\/"))[-1].strip()
+        name = UNSAFE_BASENAME_CHARS_RE.sub("", name).strip()
         if not name or name in (".", "..") or name in seen:
             continue
         seen.add(name)
@@ -1217,7 +1388,9 @@ def _sanitize_basename_list(items):
 
 def _fence_for_text(text):
     """Return a backtick fence strictly longer than any backtick run inside text."""
-    runs = re.findall(r"`+", text)
+    if "`" not in text:
+        return "```"
+    runs = BACKTICK_RUN_RE.findall(text)
     longest = max((len(r) for r in runs), default=0)
     return "`" * max(3, longest + 1)
 
@@ -1225,7 +1398,11 @@ def _fence_for_text(text):
 def _escape_inline_code(value):
     """Wrap scalar text in a Markdown inline code span that cannot break out."""
     text = _clean_md_cell(value)
-    runs = re.findall(r"`+", text)
+    if "`" not in text:
+        if text.startswith(" ") and text.endswith(" "):
+            return f"` {text} `"
+        return f"`{text}`"
+    runs = BACKTICK_RUN_RE.findall(text)
     delim = "`" * (max((len(r) for r in runs), default=0) + 1)
     if text.startswith("`") or text.endswith("`") or (text.startswith(" ") and text.endswith(" ")):
         return f"{delim} {text} {delim}"
@@ -1234,7 +1411,9 @@ def _escape_inline_code(value):
 
 def _neutralize_html(text):
     """Escape raw HTML tags outside safe prose so injected markup cannot execute in viewers."""
-    return re.sub(r"<(\s*/?[A-Za-z!])", r"&lt;\1", text)
+    if "<" not in text:
+        return text
+    return HTML_TAG_START_RE.sub(r"&lt;\1", text)
 
 
 def _clean_yaml_scalar(value):
@@ -1246,6 +1425,8 @@ def _clean_yaml_scalar(value):
 
 def _yaml_double_quoted(value):
     """Emit a safe double-quoted YAML scalar using stdlib JSON encoding."""
+    import json
+
     return json.dumps(_clean_yaml_scalar(value), ensure_ascii=False)
 
 
@@ -1268,6 +1449,8 @@ def format_brief_markdown(payload, style_config=None):
         _clean_yaml_scalar(_redact_secrets(payload.get("style") or (style_config or {}).get("name") or "visualkan"))
         or "visualkan"
     )
+    from datetime import datetime, timezone
+
     created_at = (
         _clean_yaml_scalar(
             _redact_secrets(
@@ -1402,6 +1585,8 @@ def _parse_yaml_scalar(raw):
     if not text:
         return ""
     if text.startswith('"') and text.endswith('"'):
+        import json
+
         try:
             decoded = json.loads(text)
             return decoded if isinstance(decoded, str) else str(decoded)
@@ -1417,7 +1602,8 @@ def _extract_fenced_block(section_text):
     lines = section_text.splitlines()
     i = 0
     while i < len(lines):
-        m = re.match(r"^(`{3,})[^\n]*$", lines[i].strip())
+        stripped = lines[i].strip()
+        m = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
         if m:
             fence = m.group(1)
             body_lines: list[str] = []
@@ -1442,7 +1628,7 @@ def _split_markdown_sections(body, level=2):
     for line in body.splitlines():
         stripped = line.strip()
         if not in_fence:
-            fm = re.match(r"^(`{3,})[^\n]*$", stripped)
+            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
             if fm:
                 in_fence = True
                 fence_str = fm.group(1)
@@ -1460,7 +1646,9 @@ def _split_markdown_sections(body, level=2):
 
 def _strip_inline_code_cell(cell):
     text = cell.strip()
-    m = re.fullmatch(r"(`+)(.*)\1", text)
+    if not text.startswith("`"):
+        return text
+    m = INLINE_CODE_RE.fullmatch(text)
     if m:
         return m.group(2).strip()
     return text
@@ -1586,6 +1774,9 @@ def get_theme_presets():
     """Return baked THEME_PRESETS or load src/shared/themes/presets.json in dev mode."""
     if THEME_PRESETS is not None:
         return THEME_PRESETS
+    import json
+    from pathlib import Path
+
     here = Path(__file__).resolve().parent
     presets_path = here / "themes" / "presets.json"
     if not presets_path.is_file():
@@ -1636,12 +1827,16 @@ def contrast_ratio(hex1, hex2):
 
 
 def _hls_to_hex(h, lightness, s):
+    import colorsys
+
     r, g, b = colorsys.hls_to_rgb(h % 1.0, max(0.0, min(1.0, lightness)), max(0.0, min(1.0, s)))
     return _rgb_to_hex(r * 255.0, g * 255.0, b * 255.0)
 
 
 def derive_theme_from_color(primary_hex, mode="light"):
     """Derive a 7-token palette from one primary hex color with WCAG >=7:1 body text contrast."""
+    import colorsys
+
     if mode not in ("light", "dark"):
         raise UserError(f'Unknown theme mode "{mode}". Choose "light" or "dark".')
     norm = _parse_hex_color(primary_hex)
@@ -1703,6 +1898,8 @@ def parse_theme_profile(text):
     stripped = text.strip()
     palette: dict[str, str] = {}
     if stripped.startswith("{"):
+        import json
+
         try:
             loaded = json.loads(stripped)
         except json.JSONDecodeError as err:
@@ -1743,11 +1940,12 @@ def _prefix_svg_ids(root, id_prefix):
         raise UserError(
             f'Invalid --id-prefix "{id_prefix}". Start with a letter and use only letters, digits, _ or - (max 32 chars).'
         )
+    prefix_dash = f"{id_prefix}-"
     id_map: dict[str, str] = {}
     for elem in root.iter():
         old_id = elem.attrib.get("id")
-        if old_id and not old_id.startswith(f"{id_prefix}-"):
-            new_id = f"{id_prefix}-{old_id}"
+        if old_id and not old_id.startswith(prefix_dash):
+            new_id = f"{prefix_dash}{old_id}"
             id_map[old_id] = new_id
             elem.attrib["id"] = new_id
 
@@ -1759,15 +1957,28 @@ def _prefix_svg_ids(root, id_prefix):
         new_ref = id_map.get(old_ref, old_ref)
         return f"url(#{new_ref})"
 
+    uri_attrs = URI_ATTRS
+    pres_attrs = PRESENTATION_URL_ATTRS
+    url_hash_re = URL_HASH_REF_RE
     for elem in root.iter():
-        for attr, val in list(elem.attrib.items()):
-            local_attr = _local_xml_name(attr)
-            if local_attr in URI_ATTRS and val.startswith("#"):
+        attrib = elem.attrib
+        if not attrib:
+            continue
+        for attr, val in attrib.items():
+            if not val:
+                continue
+            local_attr = (
+                attr.rsplit("}", 1)[-1].lower()
+                if "}" in attr
+                else (attr if attr.islower() else attr.lower())
+            )
+            if local_attr in uri_attrs and val[0] == "#":
                 old_ref = val[1:]
-                if old_ref in id_map:
-                    elem.attrib[attr] = f"#{id_map[old_ref]}"
-            elif local_attr in PRESENTATION_URL_ATTRS and "url(#" in val:
-                elem.attrib[attr] = re.sub(r"url\(#([A-Za-z0-9._:-]+)\)", _replace_url_ref, val)
+                new_ref = id_map.get(old_ref)
+                if new_ref is not None:
+                    attrib[attr] = f"#{new_ref}"
+            elif local_attr in pres_attrs and "url(#" in val:
+                attrib[attr] = url_hash_re.sub(_replace_url_ref, val)
 
 
 def ensure_accessible_svg(root, title=None, id_prefix=None):
@@ -1783,6 +1994,8 @@ def ensure_accessible_svg(root, title=None, id_prefix=None):
             if existing_title is not None:
                 existing_title.text = clean_title
             else:
+                import xml.etree.ElementTree as ET
+
                 tag_prefix = ""
                 if root.tag.startswith("{") and "}" in root.tag:
                     tag_prefix = root.tag[: root.tag.index("}") + 1]
@@ -1842,8 +2055,10 @@ def retheme_svg(data, palette, title=None, id_prefix=None):
     except UnicodeDecodeError:
         raise UserError("Input SVG is not valid UTF-8.") from None
 
-    if re.search(r"<!\s*(doctype|entity)\b", text, re.IGNORECASE):
+    if "<!" in text and SVG_DOCTYPE_RE.search(text):
         raise UserError("Refusing SVG containing DOCTYPE or ENTITY declarations.")
+
+    import xml.etree.ElementTree as ET
 
     try:
         root = ET.fromstring(text)
@@ -1869,29 +2084,33 @@ def retheme_svg(data, palette, title=None, id_prefix=None):
             return f"var({var_name}, {new_hex})"
         return match.group(0)
 
+    hex_re = HEX_COLOR_RE
+    var_call_re = CSS_VAR_CALL_RE
     for elem in root.iter():
-        role_attr = elem.attrib.get("data-vk-role", "").strip().lower()
+        attrib = elem.attrib
+        if not attrib:
+            continue
+        role_attr = attrib.get("data-vk-role", "").strip().lower()
         for attr in ("fill", "stroke"):
-            if attr not in elem.attrib:
+            raw_val = attrib.get(attr)
+            if raw_val is None:
                 continue
-            val = elem.attrib[attr].strip()
+            val = raw_val.strip()
             if "var(--vk-" in val.lower():
-                elem.attrib[attr] = CSS_VAR_CALL_RE.sub(_replace_var_fallback, val)
+                attrib[attr] = var_call_re.sub(_replace_var_fallback, val)
                 continue
             if role_attr in normalized_palette and val.lower() != "none":
-                elem.attrib[attr] = normalized_palette[role_attr]
+                attrib[attr] = normalized_palette[role_attr]
                 continue
-            if HEX_COLOR_RE.fullmatch(val):
-                norm_val = _parse_hex_color(val)
+            if val.startswith("#") and hex_re.fullmatch(val):
+                norm_val = "#" + "".join(ch * 2 for ch in val[1:]).upper() if len(val) == 4 else val.upper()
                 mapped_role = old_hex_to_role.get(norm_val)
                 if mapped_role and mapped_role in normalized_palette:
-                    elem.attrib[attr] = normalized_palette[mapped_role]
+                    attrib[attr] = normalized_palette[mapped_role]
 
     ensure_accessible_svg(root, title=title, id_prefix=id_prefix)
-    ET.register_namespace("", "http://www.w3.org/2000/svg")
-    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
-    updated_bytes = ET.tostring(root, encoding="utf-8")
-    return sanitize_svg(updated_bytes)
+    _sanitize_svg_root(root)
+    return _serialize_svg_root(root)
 
 
 # --- providers.py ---
@@ -1986,15 +2205,18 @@ def call_provider(
                 )
             }
         ]
-        for ref in refs:
-            parts.append(
-                {
-                    "inlineData": {
-                        "mimeType": ref["mime_type"],
-                        "data": base64.b64encode(ref["data"]).decode("ascii"),
+        if refs:
+            import base64
+
+            for ref in refs:
+                parts.append(
+                    {
+                        "inlineData": {
+                            "mimeType": ref["mime_type"],
+                            "data": base64.b64encode(ref["data"]).decode("ascii"),
+                        }
                     }
-                }
-            )
+                )
         return post_json(
             endpoint,
             {
@@ -2021,6 +2243,8 @@ def call_provider(
             "output_format": output_format,
         }
         if refs:
+            import base64
+
             payload["input_references"] = [
                 {
                     "type": "image_url",
@@ -2135,6 +2359,8 @@ def extract_image(provider, body, output_format="png"):
 
 def _format_release_date(created):
     if isinstance(created, (int, float)) and created > 0:
+        from datetime import datetime, timezone
+
         try:
             return datetime.fromtimestamp(created, tz=timezone.utc).strftime("%Y-%m-%d")
         except (OverflowError, OSError, ValueError):
@@ -2308,13 +2534,25 @@ def _fetch_and_prepare_image(
     if image.get("bytes") is not None:
         data = image["bytes"]
     elif image.get("b64"):
+        import binascii
+
         raw_b64 = image["b64"]
         if not isinstance(raw_b64, str):
             raise UserError("Provider returned invalid base64 image data.")
         try:
-            data = base64.b64decode(re.sub(r"\s+", "", raw_b64), validate=True)
-        except (binascii.Error, ValueError) as err:
-            raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+            data = binascii.a2b_base64(raw_b64, strict_mode=True)
+        except (binascii.Error, ValueError):
+            try:
+                stripped = raw_b64.encode("ascii").translate(None, B64_WS_BYTES)
+            except UnicodeEncodeError:
+                try:
+                    stripped = "".join(raw_b64.split()).encode("ascii")
+                except UnicodeEncodeError as err:
+                    raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+            try:
+                data = binascii.a2b_base64(stripped, strict_mode=True)
+            except (binascii.Error, ValueError) as err:
+                raise UserError(f"Provider returned invalid base64 image data: {err}") from None
     else:
         data = download_image(image["url"])
 
@@ -2340,6 +2578,8 @@ def sanitize_prefix(prefix):
 
 def validate_output_dir(raw_output, skill_root=None, create=False):
     """Validate an output directory without allowing traversal, symlinks, or .git writes."""
+    from pathlib import Path
+
     if not isinstance(raw_output, str) or not raw_output.strip() or "\x00" in raw_output:
         raise UserError(f'Invalid output directory "{raw_output}".')
 
@@ -2416,6 +2656,8 @@ def validate_timestamp(timestamp):
         raise UserError(
             f'Invalid --timestamp "{timestamp}". Expected format YYYYMMDD_HHMMSS.'
         )
+    from datetime import datetime
+
     try:
         datetime.strptime(timestamp, TIMESTAMP_FORMAT)
     except ValueError:
@@ -2427,6 +2669,8 @@ def validate_timestamp(timestamp):
 
 def _path_occupied(path):
     """Return True if a path exists or is a dangling symlink."""
+    from pathlib import Path
+
     p = Path(path)
     return p.exists() or p.is_symlink()
 
@@ -2435,6 +2679,9 @@ def timestamped_output_path(
     directory, prefix, exists, ext="png", now=None, frame=None, timestamp=None
 ):
     """Build <prefix>_<yyyymmdd>_<hhmmss>[_f<frame>].<ext>, suffixing same-second collisions."""
+    from datetime import datetime
+    from pathlib import Path
+
     safe_prefix = sanitize_prefix(prefix)
     safe_frame = validate_frame(frame)
     safe_timestamp = validate_timestamp(timestamp)
@@ -2533,6 +2780,8 @@ def _read_prompt_input(prompt_file, stdin=None):
         except (OSError, UnicodeDecodeError) as err:
             raise UserError(f"Could not read prompt from stdin: {err}") from None
     else:
+        from pathlib import Path
+
         prompt_path = Path(prompt_file)
         if not prompt_path.is_file():
             raise UserError(f"Prompt file not found: {prompt_file}")
@@ -2560,6 +2809,8 @@ def _read_binary_input(input_file, stdin=None):
         except (OSError, UnicodeEncodeError) as err:
             raise UserError(f"Could not read input from stdin: {err}") from None
     else:
+        from pathlib import Path
+
         input_path = Path(input_file)
         if not input_path.is_file():
             raise UserError(f"Input file not found: {input_file}")
@@ -2575,6 +2826,9 @@ def _read_binary_input(input_file, stdin=None):
 
 def _write_exclusive_bytes(out_path, data):
     """Write output bytes atomically without overwriting existing files or following symlinks."""
+    import tempfile
+    from pathlib import Path
+
     if out_path.is_symlink():
         raise UserError(f'Refusing symlinked output file "{out_path}".')
     tmp_path: Path | None = None
@@ -2624,6 +2878,8 @@ def _delete_temp_file_on_success(should_delete, path_obj):
 
 def _parse_batch_frames(raw_text, style_config, variant=None):
     """Parse and pre-flight validate a batch-generate JSON payload before any API call."""
+    import json
+
     try:
         payload = json.loads(raw_text)
     except json.JSONDecodeError as err:
@@ -2706,6 +2962,8 @@ def _resolve_max_workers(raw_value, frame_count):
 
 def _prepare_generation_context(flags, env, style_config):
     """Validate shared generation flags and resolve provider, model, sizing, and output path."""
+    from pathlib import Path
+
     output_format = _optional_str_flag(flags, "output-format") or "png"
     mode = format_to_mode(output_format)
     variant = _optional_str_flag(flags, "variant")
@@ -2786,6 +3044,8 @@ def cmd_validate_prompt(flags, stdin=None):
 
 
 def cmd_sanitize_svg(flags, stdin=None):
+    from pathlib import Path
+
     _validate_allowed_flags(
         flags, {"input-file", "output", "prefix", "frame", "timestamp", "delete-input-file"}
     )
@@ -2818,6 +3078,9 @@ def cmd_sanitize_svg(flags, stdin=None):
 
 def cmd_write_brief(flags, stdin=None):
     """Write a companion Markdown run brief safely with exclusive-create guards."""
+    import json
+    from pathlib import Path
+
     _validate_allowed_flags(
         flags, {"input-file", "output", "prefix", "timestamp", "delete-input-file"}
     )
@@ -2906,6 +3169,8 @@ def cmd_read_brief(flags, stdin=None):
         parsed["regenerate_frame"] = regen_frame
         parsed["selected_prompt"] = parsed["final_prompts"][regen_frame - 1]
 
+    import json
+
     print(json.dumps(parsed, indent=2, ensure_ascii=False))
 
 
@@ -2942,6 +3207,8 @@ def _resolve_retheme_palette(flags):
 
 def cmd_retheme_svg(flags, stdin=None):
     """Retheme standalone SVG locally with zero API calls, enforcing sanitize_svg and xb writes."""
+    from pathlib import Path
+
     _validate_allowed_flags(
         flags,
         {
@@ -2989,6 +3256,8 @@ def cmd_retheme_svg(flags, stdin=None):
 
 def _load_reference_image(raw_path: str) -> dict[str, Any]:
     """Validate and load a single raster PNG, JPEG, or WEBP reference image."""
+    from pathlib import Path
+
     if not isinstance(raw_path, str) or not raw_path.strip():
         raise UserError("--ref PATH is required.")
     candidate = Path(raw_path)
@@ -3034,6 +3303,8 @@ def _load_reference_images(flags: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def cmd_generate(flags, env=None, stdin=None):
+    from pathlib import Path
+
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
     env = env if env is not None else os.environ
@@ -3116,6 +3387,11 @@ def cmd_generate(flags, env=None, stdin=None):
 
 def cmd_batch_generate(flags, env=None, stdin=None):
     """Validate a multi-frame JSON batch up front and generate frames concurrently."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime
+    from pathlib import Path
+
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
     env = env if env is not None else os.environ

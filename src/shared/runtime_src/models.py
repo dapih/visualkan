@@ -1,10 +1,5 @@
 """Model registry loading, routing, sizing, prompt validation, and status reporting."""
 
-import difflib
-import json
-import math
-import re
-from pathlib import Path
 from typing import Any
 
 from .constants import (
@@ -18,6 +13,7 @@ from .constants import (
     MODELS_CONFIG,
     OUTPUT_FORMATS,
     PROMPT_MIN_WORDS,
+    QUOTED_STRING_RE,
     STANDARD_ASPECTS,
     TEMPLATE_BRACKET_RE,
     VALID_MODES,
@@ -44,6 +40,9 @@ def get_models_config():
     """Return baked MODELS_CONFIG or load src/shared/models.json in dev mode."""
     if MODELS_CONFIG is not None:
         return MODELS_CONFIG
+    import json
+    from pathlib import Path
+
     here = Path(__file__).resolve().parent
     models_path = here / "models.json"
     if not models_path.is_file():
@@ -149,6 +148,8 @@ def suggest_models(mode, provider, requested, models_config=None, limit=3):
         for key in (model_id.lower(), model_id.split("/", 1)[-1].lower(), item.get("label", "").lower()):
             if key and key not in candidates:
                 candidates[key] = model_id
+
+    import difflib
 
     matches = difflib.get_close_matches(needle, list(candidates.keys()), n=limit * 2, cutoff=0.6)
     fuzzy = []
@@ -326,6 +327,8 @@ def resolve_size(size, style_config, device=None):
 
 def size_to_aspect(size):
     """Convert WxH pixel string into the nearest standard aspect ratio by log-ratio distance."""
+    import math
+
     w, h = (int(n) for n in size.split("x"))
     ratio = w / h
     return min(STANDARD_ASPECTS, key=lambda pair: abs(math.log(ratio / pair[1])))[0]
@@ -357,36 +360,56 @@ def prompt_gaps(prompt, style_config, variant=None):
     if words < PROMPT_MIN_WORDS:
         gaps.append(f"only {words} words, and a prompt needs at least {PROMPT_MIN_WORDS}")
     required = required_headers_for_style(style_config, variant=variant)
-    missing = []
-    empty = []
-    lines = prompt.splitlines()
+    needed_alts: dict[str, list[str]] = {}
+    ordered_required: list[str] = []
     for header in required:
-        alts = [re.escape(part.strip()) for part in header.split("|") if part.strip()]
+        alts = [part.strip() for part in header.split("|") if part.strip()]
         if not alts:
             continue
-        pattern = re.compile(rf"^(?:{'|'.join(alts)})(?:\s*\([^)\n]*\))?\s*:(.*)$")
-        match_idx = None
-        rest = ""
+        ordered_required.append(header)
+        for alt in alts:
+            owners = needed_alts.setdefault(alt, [])
+            if header not in owners:
+                owners.append(header)
+
+    matched_headers: dict[str, bool] = {}
+    if needed_alts:
+        lines = prompt.splitlines()
+        line_count = len(lines)
         for idx, line in enumerate(lines):
-            m = pattern.match(line)
-            if m:
-                match_idx = idx
-                rest = m.group(1).strip()
-                break
-        if match_idx is None:
-            missing.append(header)
-            continue
-        has_content = bool(rest)
-        if not has_content:
-            for nxt in lines[match_idx + 1 :]:
-                stripped_line = nxt.strip()
-                if not stripped_line:
-                    continue
-                if ALL_CAPS_HEADER_RE.match(nxt):
+            if not line or line[0].isspace() or ":" not in line:
+                continue
+            before_colon, after_colon = line.split(":", 1)
+            prefix = before_colon.rstrip()
+            owners = needed_alts.get(prefix)
+            if owners is None and prefix.endswith(")"):
+                lparen = prefix.rfind("(")
+                if lparen >= 0 and ")" not in prefix[lparen + 1 : -1]:
+                    owners = needed_alts.get(prefix[:lparen].rstrip())
+            if not owners:
+                continue
+            if all(header in matched_headers for header in owners):
+                continue
+            has_content = bool(after_colon.strip())
+            if not has_content:
+                for nxt_idx in range(idx + 1, line_count):
+                    nxt = lines[nxt_idx]
+                    if not nxt.strip():
+                        continue
+                    if ALL_CAPS_HEADER_RE.match(nxt):
+                        break
+                    has_content = True
                     break
-                has_content = True
-                break
-        if not has_content:
+            for header in owners:
+                if header not in matched_headers:
+                    matched_headers[header] = has_content
+
+    missing = []
+    empty = []
+    for header in ordered_required:
+        if header not in matched_headers:
+            missing.append(header)
+        elif not matched_headers[header]:
             empty.append(header)
     if missing:
         plural = "s" if len(missing) > 1 else ""
@@ -394,13 +417,14 @@ def prompt_gaps(prompt, style_config, variant=None):
     if empty:
         plural = "s" if len(empty) > 1 else ""
         gaps.append(f"empty section{plural}: {', '.join(empty)}")
-    stripped = re.sub(r'"[^"\n]*"', "", prompt)
-    unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
-    if unresolved:
-        preview = ", ".join(unresolved[:3])
-        if len(unresolved) > 3:
-            preview += f" (+{len(unresolved) - 3} more)"
-        gaps.append(f"contains unresolved template bracket(s): {preview}")
+    stripped = QUOTED_STRING_RE.sub("", prompt) if '"' in prompt else prompt
+    if "[" in stripped:
+        unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
+        if unresolved:
+            preview = ", ".join(unresolved[:3])
+            if len(unresolved) > 3:
+                preview += f" (+{len(unresolved) - 3} more)"
+            gaps.append(f"contains unresolved template bracket(s): {preview}")
     return gaps
 
 

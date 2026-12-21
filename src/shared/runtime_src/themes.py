@@ -1,11 +1,5 @@
 """WCAG contrast math, theme presets, profile parsing, and accessible SVG re-theming."""
 
-import colorsys
-import json
-import re
-import xml.etree.ElementTree as ET
-from pathlib import Path
-
 from .briefs import _clean_yaml_scalar
 from .constants import (
     CSS_VAR_CALL_RE,
@@ -13,19 +7,24 @@ from .constants import (
     HEX_COLOR_RE,
     ID_PREFIX_RE,
     PRESENTATION_URL_ATTRS,
+    SVG_DOCTYPE_RE,
     THEME_PRESETS,
     THEME_TOKENS,
     URI_ATTRS,
+    URL_HASH_REF_RE,
     UserError,
 )
 from .http_client import _redact_secrets
-from .svg import _local_xml_name, sanitize_svg
+from .svg import _local_xml_name, _sanitize_svg_root, _serialize_svg_root
 
 
 def get_theme_presets():
     """Return baked THEME_PRESETS or load src/shared/themes/presets.json in dev mode."""
     if THEME_PRESETS is not None:
         return THEME_PRESETS
+    import json
+    from pathlib import Path
+
     here = Path(__file__).resolve().parent
     presets_path = here / "themes" / "presets.json"
     if not presets_path.is_file():
@@ -76,12 +75,16 @@ def contrast_ratio(hex1, hex2):
 
 
 def _hls_to_hex(h, lightness, s):
+    import colorsys
+
     r, g, b = colorsys.hls_to_rgb(h % 1.0, max(0.0, min(1.0, lightness)), max(0.0, min(1.0, s)))
     return _rgb_to_hex(r * 255.0, g * 255.0, b * 255.0)
 
 
 def derive_theme_from_color(primary_hex, mode="light"):
     """Derive a 7-token palette from one primary hex color with WCAG >=7:1 body text contrast."""
+    import colorsys
+
     if mode not in ("light", "dark"):
         raise UserError(f'Unknown theme mode "{mode}". Choose "light" or "dark".')
     norm = _parse_hex_color(primary_hex)
@@ -143,6 +146,8 @@ def parse_theme_profile(text):
     stripped = text.strip()
     palette: dict[str, str] = {}
     if stripped.startswith("{"):
+        import json
+
         try:
             loaded = json.loads(stripped)
         except json.JSONDecodeError as err:
@@ -183,11 +188,12 @@ def _prefix_svg_ids(root, id_prefix):
         raise UserError(
             f'Invalid --id-prefix "{id_prefix}". Start with a letter and use only letters, digits, _ or - (max 32 chars).'
         )
+    prefix_dash = f"{id_prefix}-"
     id_map: dict[str, str] = {}
     for elem in root.iter():
         old_id = elem.attrib.get("id")
-        if old_id and not old_id.startswith(f"{id_prefix}-"):
-            new_id = f"{id_prefix}-{old_id}"
+        if old_id and not old_id.startswith(prefix_dash):
+            new_id = f"{prefix_dash}{old_id}"
             id_map[old_id] = new_id
             elem.attrib["id"] = new_id
 
@@ -199,15 +205,28 @@ def _prefix_svg_ids(root, id_prefix):
         new_ref = id_map.get(old_ref, old_ref)
         return f"url(#{new_ref})"
 
+    uri_attrs = URI_ATTRS
+    pres_attrs = PRESENTATION_URL_ATTRS
+    url_hash_re = URL_HASH_REF_RE
     for elem in root.iter():
-        for attr, val in list(elem.attrib.items()):
-            local_attr = _local_xml_name(attr)
-            if local_attr in URI_ATTRS and val.startswith("#"):
+        attrib = elem.attrib
+        if not attrib:
+            continue
+        for attr, val in attrib.items():
+            if not val:
+                continue
+            local_attr = (
+                attr.rsplit("}", 1)[-1].lower()
+                if "}" in attr
+                else (attr if attr.islower() else attr.lower())
+            )
+            if local_attr in uri_attrs and val[0] == "#":
                 old_ref = val[1:]
-                if old_ref in id_map:
-                    elem.attrib[attr] = f"#{id_map[old_ref]}"
-            elif local_attr in PRESENTATION_URL_ATTRS and "url(#" in val:
-                elem.attrib[attr] = re.sub(r"url\(#([A-Za-z0-9._:-]+)\)", _replace_url_ref, val)
+                new_ref = id_map.get(old_ref)
+                if new_ref is not None:
+                    attrib[attr] = f"#{new_ref}"
+            elif local_attr in pres_attrs and "url(#" in val:
+                attrib[attr] = url_hash_re.sub(_replace_url_ref, val)
 
 
 def ensure_accessible_svg(root, title=None, id_prefix=None):
@@ -223,6 +242,8 @@ def ensure_accessible_svg(root, title=None, id_prefix=None):
             if existing_title is not None:
                 existing_title.text = clean_title
             else:
+                import xml.etree.ElementTree as ET
+
                 tag_prefix = ""
                 if root.tag.startswith("{") and "}" in root.tag:
                     tag_prefix = root.tag[: root.tag.index("}") + 1]
@@ -282,8 +303,10 @@ def retheme_svg(data, palette, title=None, id_prefix=None):
     except UnicodeDecodeError:
         raise UserError("Input SVG is not valid UTF-8.") from None
 
-    if re.search(r"<!\s*(doctype|entity)\b", text, re.IGNORECASE):
+    if "<!" in text and SVG_DOCTYPE_RE.search(text):
         raise UserError("Refusing SVG containing DOCTYPE or ENTITY declarations.")
+
+    import xml.etree.ElementTree as ET
 
     try:
         root = ET.fromstring(text)
@@ -309,26 +332,30 @@ def retheme_svg(data, palette, title=None, id_prefix=None):
             return f"var({var_name}, {new_hex})"
         return match.group(0)
 
+    hex_re = HEX_COLOR_RE
+    var_call_re = CSS_VAR_CALL_RE
     for elem in root.iter():
-        role_attr = elem.attrib.get("data-vk-role", "").strip().lower()
+        attrib = elem.attrib
+        if not attrib:
+            continue
+        role_attr = attrib.get("data-vk-role", "").strip().lower()
         for attr in ("fill", "stroke"):
-            if attr not in elem.attrib:
+            raw_val = attrib.get(attr)
+            if raw_val is None:
                 continue
-            val = elem.attrib[attr].strip()
+            val = raw_val.strip()
             if "var(--vk-" in val.lower():
-                elem.attrib[attr] = CSS_VAR_CALL_RE.sub(_replace_var_fallback, val)
+                attrib[attr] = var_call_re.sub(_replace_var_fallback, val)
                 continue
             if role_attr in normalized_palette and val.lower() != "none":
-                elem.attrib[attr] = normalized_palette[role_attr]
+                attrib[attr] = normalized_palette[role_attr]
                 continue
-            if HEX_COLOR_RE.fullmatch(val):
-                norm_val = _parse_hex_color(val)
+            if val.startswith("#") and hex_re.fullmatch(val):
+                norm_val = "#" + "".join(ch * 2 for ch in val[1:]).upper() if len(val) == 4 else val.upper()
                 mapped_role = old_hex_to_role.get(norm_val)
                 if mapped_role and mapped_role in normalized_palette:
-                    elem.attrib[attr] = normalized_palette[mapped_role]
+                    attrib[attr] = normalized_palette[mapped_role]
 
     ensure_accessible_svg(root, title=title, id_prefix=id_prefix)
-    ET.register_namespace("", "http://www.w3.org/2000/svg")
-    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
-    updated_bytes = ET.tostring(root, encoding="utf-8")
-    return sanitize_svg(updated_bytes)
+    _sanitize_svg_root(root)
+    return _serialize_svg_root(root)

@@ -1,18 +1,22 @@
 """Companion Markdown brief formatting, YAML escaping, and schema 0/1 parsing."""
 
-import json
-import re
-from datetime import datetime, timezone
 from typing import Any
 
 from .constants import (
     ANSI_ESCAPE_RE,
+    BACKTICK_RUN_RE,
     BRIEF_OPTION_KEYS,
     BRIEF_SCHEMA_VERSION,
     BRIEF_TOP_LEVEL_KEYS,
     CTRL_CHARS_RE,
+    DRIVE_PREFIX_RE,
+    FENCE_LINE_RE,
+    HTML_TAG_START_RE,
+    INLINE_CODE_RE,
+    PATH_SEP_RE,
     SUPPORTED_BRIEF_SCHEMAS,
     UNICODE_LINE_SEP_RE,
+    UNSAFE_BASENAME_CHARS_RE,
     UserError,
 )
 from .http_client import _redact_secrets
@@ -42,9 +46,9 @@ def _sanitize_basename_list(items):
         text = UNICODE_LINE_SEP_RE.sub("", text).strip()
         if not text:
             continue
-        text = re.sub(r"^[A-Za-z]:", "", text)
-        name = re.split(r"[\\/]+", text.rstrip("\\/"))[-1].strip()
-        name = re.sub(r"[\[\]():]", "", name).strip()
+        text = DRIVE_PREFIX_RE.sub("", text)
+        name = PATH_SEP_RE.split(text.rstrip("\\/"))[-1].strip()
+        name = UNSAFE_BASENAME_CHARS_RE.sub("", name).strip()
         if not name or name in (".", "..") or name in seen:
             continue
         seen.add(name)
@@ -54,7 +58,9 @@ def _sanitize_basename_list(items):
 
 def _fence_for_text(text):
     """Return a backtick fence strictly longer than any backtick run inside text."""
-    runs = re.findall(r"`+", text)
+    if "`" not in text:
+        return "```"
+    runs = BACKTICK_RUN_RE.findall(text)
     longest = max((len(r) for r in runs), default=0)
     return "`" * max(3, longest + 1)
 
@@ -62,7 +68,11 @@ def _fence_for_text(text):
 def _escape_inline_code(value):
     """Wrap scalar text in a Markdown inline code span that cannot break out."""
     text = _clean_md_cell(value)
-    runs = re.findall(r"`+", text)
+    if "`" not in text:
+        if text.startswith(" ") and text.endswith(" "):
+            return f"` {text} `"
+        return f"`{text}`"
+    runs = BACKTICK_RUN_RE.findall(text)
     delim = "`" * (max((len(r) for r in runs), default=0) + 1)
     if text.startswith("`") or text.endswith("`") or (text.startswith(" ") and text.endswith(" ")):
         return f"{delim} {text} {delim}"
@@ -71,7 +81,9 @@ def _escape_inline_code(value):
 
 def _neutralize_html(text):
     """Escape raw HTML tags outside safe prose so injected markup cannot execute in viewers."""
-    return re.sub(r"<(\s*/?[A-Za-z!])", r"&lt;\1", text)
+    if "<" not in text:
+        return text
+    return HTML_TAG_START_RE.sub(r"&lt;\1", text)
 
 
 def _clean_yaml_scalar(value):
@@ -83,6 +95,8 @@ def _clean_yaml_scalar(value):
 
 def _yaml_double_quoted(value):
     """Emit a safe double-quoted YAML scalar using stdlib JSON encoding."""
+    import json
+
     return json.dumps(_clean_yaml_scalar(value), ensure_ascii=False)
 
 
@@ -105,6 +119,8 @@ def format_brief_markdown(payload, style_config=None):
         _clean_yaml_scalar(_redact_secrets(payload.get("style") or (style_config or {}).get("name") or "visualkan"))
         or "visualkan"
     )
+    from datetime import datetime, timezone
+
     created_at = (
         _clean_yaml_scalar(
             _redact_secrets(
@@ -239,6 +255,8 @@ def _parse_yaml_scalar(raw):
     if not text:
         return ""
     if text.startswith('"') and text.endswith('"'):
+        import json
+
         try:
             decoded = json.loads(text)
             return decoded if isinstance(decoded, str) else str(decoded)
@@ -254,7 +272,8 @@ def _extract_fenced_block(section_text):
     lines = section_text.splitlines()
     i = 0
     while i < len(lines):
-        m = re.match(r"^(`{3,})[^\n]*$", lines[i].strip())
+        stripped = lines[i].strip()
+        m = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
         if m:
             fence = m.group(1)
             body_lines: list[str] = []
@@ -279,7 +298,7 @@ def _split_markdown_sections(body, level=2):
     for line in body.splitlines():
         stripped = line.strip()
         if not in_fence:
-            fm = re.match(r"^(`{3,})[^\n]*$", stripped)
+            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
             if fm:
                 in_fence = True
                 fence_str = fm.group(1)
@@ -297,7 +316,9 @@ def _split_markdown_sections(body, level=2):
 
 def _strip_inline_code_cell(cell):
     text = cell.strip()
-    m = re.fullmatch(r"(`+)(.*)\1", text)
+    if not text.startswith("`"):
+        return text
+    m = INLINE_CODE_RE.fullmatch(text)
     if m:
         return m.group(2).strip()
     return text

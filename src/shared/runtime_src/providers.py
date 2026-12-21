@@ -1,14 +1,11 @@
 """Provider request builders, response extraction, OpenRouter discovery, and fetch pipeline."""
 
-import base64
-import binascii
-import re
 import sys
-from datetime import datetime, timezone
 from typing import Any
 
 from .briefs import _clean_cell, _clean_md_cell
 from .constants import (
+    B64_WS_BYTES,
     DISCOVERY_TIMEOUT_SECONDS,
     MAX_RIVERFLOW_REF_BYTES,
     MODEL_SLUG_RE,
@@ -121,15 +118,18 @@ def call_provider(
                 )
             }
         ]
-        for ref in refs:
-            parts.append(
-                {
-                    "inlineData": {
-                        "mimeType": ref["mime_type"],
-                        "data": base64.b64encode(ref["data"]).decode("ascii"),
+        if refs:
+            import base64
+
+            for ref in refs:
+                parts.append(
+                    {
+                        "inlineData": {
+                            "mimeType": ref["mime_type"],
+                            "data": base64.b64encode(ref["data"]).decode("ascii"),
+                        }
                     }
-                }
-            )
+                )
         return post_json(
             endpoint,
             {
@@ -156,6 +156,8 @@ def call_provider(
             "output_format": output_format,
         }
         if refs:
+            import base64
+
             payload["input_references"] = [
                 {
                     "type": "image_url",
@@ -270,6 +272,8 @@ def extract_image(provider, body, output_format="png"):
 
 def _format_release_date(created):
     if isinstance(created, (int, float)) and created > 0:
+        from datetime import datetime, timezone
+
         try:
             return datetime.fromtimestamp(created, tz=timezone.utc).strftime("%Y-%m-%d")
         except (OverflowError, OSError, ValueError):
@@ -443,13 +447,25 @@ def _fetch_and_prepare_image(
     if image.get("bytes") is not None:
         data = image["bytes"]
     elif image.get("b64"):
+        import binascii
+
         raw_b64 = image["b64"]
         if not isinstance(raw_b64, str):
             raise UserError("Provider returned invalid base64 image data.")
         try:
-            data = base64.b64decode(re.sub(r"\s+", "", raw_b64), validate=True)
-        except (binascii.Error, ValueError) as err:
-            raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+            data = binascii.a2b_base64(raw_b64, strict_mode=True)
+        except (binascii.Error, ValueError):
+            try:
+                stripped = raw_b64.encode("ascii").translate(None, B64_WS_BYTES)
+            except UnicodeEncodeError:
+                try:
+                    stripped = "".join(raw_b64.split()).encode("ascii")
+                except UnicodeEncodeError as err:
+                    raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+            try:
+                data = binascii.a2b_base64(stripped, strict_mode=True)
+            except (binascii.Error, ValueError) as err:
+                raise UserError(f"Provider returned invalid base64 image data: {err}") from None
     else:
         data = download_image(image["url"])
 

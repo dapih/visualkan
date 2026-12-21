@@ -414,6 +414,8 @@ def expected_outputs(root=ROOT):
     if not style_dirs:
         raise ValueError("No style directories found under src/styles/.")
 
+    api_models_md = build_api_models_markdown(models_config)
+    post_edit_guide_out = post_edit_guide_md.rstrip() + "\n"
     seen_names = set()
     for style_dir in style_dirs:
         style_config = json.loads(read_text(style_dir / "style.json"))
@@ -431,12 +433,8 @@ def expected_outputs(root=ROOT):
         )
         outputs[f"{base}/agents/openai.yaml"] = build_openai_agent_yaml(style_config)
         outputs[f"{base}/references/style-template.md"] = template_md.rstrip() + "\n"
-        outputs[f"{base}/references/api-models.md"] = build_api_models_markdown(
-            models_config
-        )
-        outputs[f"{base}/references/post-edit-guide.md"] = (
-            post_edit_guide_md.rstrip() + "\n"
-        )
+        outputs[f"{base}/references/api-models.md"] = api_models_md
+        outputs[f"{base}/references/post-edit-guide.md"] = post_edit_guide_out
         for theme_name, theme_md in theme_docs.items():
             outputs[f"{base}/references/themes/{theme_name}"] = theme_md
         style_refs = style_dir / "references"
@@ -484,10 +482,11 @@ def check_drift(root=ROOT):
                     f"(ceiling {MAX_SKILL_EST_TOKENS})"
                 )
         target = root / rel
-        if not target.is_file():
+        try:
+            actual_bytes = target.read_bytes()
+        except (FileNotFoundError, IsADirectoryError):
             drifts.append(f"Missing generated file: {rel}")
             continue
-        actual_bytes = target.read_bytes()
         expected_bytes = content.encode("utf-8")
         if actual_bytes != expected_bytes:
             drifts.append(f"Out-of-date generated file: {rel}")

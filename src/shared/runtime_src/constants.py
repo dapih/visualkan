@@ -1,6 +1,5 @@
 """Runtime constants, compiled regexes, baked configuration markers, and UserError."""
 
-import ipaddress
 import re
 from typing import Any
 
@@ -151,7 +150,23 @@ UNSAFE_CSS_RE = re.compile(
     re.IGNORECASE,
 )
 CSS_ESCAPE_RE = re.compile(r"\\(?:([0-9A-Fa-f]{1,6})[ \t\r\n\f]?|([^\r\n\f]))")
-SVG_INNERMOST_RE = re.compile(r"<svg\b[^>]*>(?:(?!<svg\b).)*?</svg>", re.DOTALL | re.IGNORECASE)
+SVG_DOCTYPE_RE = re.compile(r"<!\s*(?:doctype|entity)\b", re.IGNORECASE)
+CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+URL_HASH_REF_RE = re.compile(r"url\(#([A-Za-z0-9._:-]+)\)")
+QUOTED_STRING_RE = re.compile(r'"[^"\n]*"')
+FENCE_LINE_RE = re.compile(r"^(`{3,})[^\n]*$")
+INLINE_CODE_RE = re.compile(r"(`+)(.*)\1")
+BACKTICK_RUN_RE = re.compile(r"`+")
+HTML_TAG_START_RE = re.compile(r"<(\s*/?[A-Za-z!])")
+DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
+PATH_SEP_RE = re.compile(r"[\\/]+")
+UNSAFE_BASENAME_CHARS_RE = re.compile(r"[\[\]():]")
+MULTIPART_NAME_RE = re.compile(r'["\r\n]+')
+MULTIPART_FILE_RE = re.compile(r'["\r\n\\/]+')
+MULTIPART_CTYPE_RE = re.compile(r"[\r\n]+")
+CSS_STRIP_TABLE = str.maketrans("", "", "".join(chr(c) for c in range(32)) + "\x7f\\")
+URI_WS_TABLE = str.maketrans("", "", "".join(chr(c) for c in range(33)))
+B64_WS_BYTES = b" \t\r\n\f\v"
 MEDIA_TYPE_EXTENSIONS = {
     "image/png": "png",
     "image/jpeg": "jpg",
@@ -164,7 +179,7 @@ MAGIC_NUMBERS = [
     ("jpg", b"\xff\xd8\xff"),
     ("gif", b"GIF8"),
 ]
-NAT64_WELL_KNOWN_NETWORK = ipaddress.IPv6Network("64:ff9b::/96")
+NAT64_PREFIX_INT = 0x0064FF9B << 64
 
 
 class UserError(Exception):

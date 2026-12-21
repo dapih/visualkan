@@ -1,13 +1,7 @@
 """Output path validation, atomic writes, CLI argument parsing, command handlers, and main()."""
 
-import json
 import os
 import sys
-import tempfile
-import threading
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from .briefs import format_brief_markdown, parse_brief_markdown
@@ -59,6 +53,8 @@ def sanitize_prefix(prefix):
 
 def validate_output_dir(raw_output, skill_root=None, create=False):
     """Validate an output directory without allowing traversal, symlinks, or .git writes."""
+    from pathlib import Path
+
     if not isinstance(raw_output, str) or not raw_output.strip() or "\x00" in raw_output:
         raise UserError(f'Invalid output directory "{raw_output}".')
 
@@ -135,6 +131,8 @@ def validate_timestamp(timestamp):
         raise UserError(
             f'Invalid --timestamp "{timestamp}". Expected format YYYYMMDD_HHMMSS.'
         )
+    from datetime import datetime
+
     try:
         datetime.strptime(timestamp, TIMESTAMP_FORMAT)
     except ValueError:
@@ -146,6 +144,8 @@ def validate_timestamp(timestamp):
 
 def _path_occupied(path):
     """Return True if a path exists or is a dangling symlink."""
+    from pathlib import Path
+
     p = Path(path)
     return p.exists() or p.is_symlink()
 
@@ -154,6 +154,9 @@ def timestamped_output_path(
     directory, prefix, exists, ext="png", now=None, frame=None, timestamp=None
 ):
     """Build <prefix>_<yyyymmdd>_<hhmmss>[_f<frame>].<ext>, suffixing same-second collisions."""
+    from datetime import datetime
+    from pathlib import Path
+
     safe_prefix = sanitize_prefix(prefix)
     safe_frame = validate_frame(frame)
     safe_timestamp = validate_timestamp(timestamp)
@@ -252,6 +255,8 @@ def _read_prompt_input(prompt_file, stdin=None):
         except (OSError, UnicodeDecodeError) as err:
             raise UserError(f"Could not read prompt from stdin: {err}") from None
     else:
+        from pathlib import Path
+
         prompt_path = Path(prompt_file)
         if not prompt_path.is_file():
             raise UserError(f"Prompt file not found: {prompt_file}")
@@ -279,6 +284,8 @@ def _read_binary_input(input_file, stdin=None):
         except (OSError, UnicodeEncodeError) as err:
             raise UserError(f"Could not read input from stdin: {err}") from None
     else:
+        from pathlib import Path
+
         input_path = Path(input_file)
         if not input_path.is_file():
             raise UserError(f"Input file not found: {input_file}")
@@ -294,6 +301,9 @@ def _read_binary_input(input_file, stdin=None):
 
 def _write_exclusive_bytes(out_path, data):
     """Write output bytes atomically without overwriting existing files or following symlinks."""
+    import tempfile
+    from pathlib import Path
+
     if out_path.is_symlink():
         raise UserError(f'Refusing symlinked output file "{out_path}".')
     tmp_path: Path | None = None
@@ -343,6 +353,8 @@ def _delete_temp_file_on_success(should_delete, path_obj):
 
 def _parse_batch_frames(raw_text, style_config, variant=None):
     """Parse and pre-flight validate a batch-generate JSON payload before any API call."""
+    import json
+
     try:
         payload = json.loads(raw_text)
     except json.JSONDecodeError as err:
@@ -425,6 +437,8 @@ def _resolve_max_workers(raw_value, frame_count):
 
 def _prepare_generation_context(flags, env, style_config):
     """Validate shared generation flags and resolve provider, model, sizing, and output path."""
+    from pathlib import Path
+
     output_format = _optional_str_flag(flags, "output-format") or "png"
     mode = format_to_mode(output_format)
     variant = _optional_str_flag(flags, "variant")
@@ -505,6 +519,8 @@ def cmd_validate_prompt(flags, stdin=None):
 
 
 def cmd_sanitize_svg(flags, stdin=None):
+    from pathlib import Path
+
     _validate_allowed_flags(
         flags, {"input-file", "output", "prefix", "frame", "timestamp", "delete-input-file"}
     )
@@ -537,6 +553,9 @@ def cmd_sanitize_svg(flags, stdin=None):
 
 def cmd_write_brief(flags, stdin=None):
     """Write a companion Markdown run brief safely with exclusive-create guards."""
+    import json
+    from pathlib import Path
+
     _validate_allowed_flags(
         flags, {"input-file", "output", "prefix", "timestamp", "delete-input-file"}
     )
@@ -625,6 +644,8 @@ def cmd_read_brief(flags, stdin=None):
         parsed["regenerate_frame"] = regen_frame
         parsed["selected_prompt"] = parsed["final_prompts"][regen_frame - 1]
 
+    import json
+
     print(json.dumps(parsed, indent=2, ensure_ascii=False))
 
 
@@ -661,6 +682,8 @@ def _resolve_retheme_palette(flags):
 
 def cmd_retheme_svg(flags, stdin=None):
     """Retheme standalone SVG locally with zero API calls, enforcing sanitize_svg and xb writes."""
+    from pathlib import Path
+
     _validate_allowed_flags(
         flags,
         {
@@ -708,6 +731,8 @@ def cmd_retheme_svg(flags, stdin=None):
 
 def _load_reference_image(raw_path: str) -> dict[str, Any]:
     """Validate and load a single raster PNG, JPEG, or WEBP reference image."""
+    from pathlib import Path
+
     if not isinstance(raw_path, str) or not raw_path.strip():
         raise UserError("--ref PATH is required.")
     candidate = Path(raw_path)
@@ -753,6 +778,8 @@ def _load_reference_images(flags: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def cmd_generate(flags, env=None, stdin=None):
+    from pathlib import Path
+
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
     env = env if env is not None else os.environ
@@ -835,6 +862,11 @@ def cmd_generate(flags, env=None, stdin=None):
 
 def cmd_batch_generate(flags, env=None, stdin=None):
     """Validate a multi-frame JSON batch up front and generate frames concurrently."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime
+    from pathlib import Path
+
     if STYLE_CONFIG is None:
         raise UserError("STYLE_CONFIG is not baked in. Run scripts/build_skills.py first.")
     env = env if env is not None else os.environ
