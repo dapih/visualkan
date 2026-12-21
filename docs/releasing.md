@@ -33,12 +33,13 @@ Before tagging a release:
    ```bash
    python scripts/release_notes.py guard v<version> --check-main
    ```
-8. Commit, tag, and push:
+8. Commit and push `main` first, verify GitHub Actions `ci` passes on `main`, and only then tag and push:
    ```bash
    git add -A
    git commit -m "chore: release v<version>"
-   git tag -a v<version> -m "Release v<version>"
    git push origin main
+   # Wait for GitHub Actions `ci` on `main` (ruff, mypy, Python 3.10-3.14 matrix) to pass.
+   git tag -a v<version> -m "Release v<version>"
    git push origin refs/tags/v<version>
    ```
 

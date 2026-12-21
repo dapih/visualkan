@@ -423,6 +423,34 @@ def _warn_if_model_mismatch(provider, requested_model, body):
     )
 
 
+def _decode_strict_base64(raw_b64):
+    """Strictly decode a base64 string, stripping whitespace while rejecting invalid chars."""
+    import binascii
+
+    if not isinstance(raw_b64, str):
+        raise UserError("Provider returned invalid base64 image data.")
+    if sys.version_info >= (3, 11):
+        try:
+            return binascii.a2b_base64(raw_b64, strict_mode=True)
+        except (binascii.Error, ValueError):
+            pass
+    try:
+        stripped = raw_b64.encode("ascii").translate(None, B64_WS_BYTES)
+    except UnicodeEncodeError:
+        try:
+            stripped = "".join(raw_b64.split()).encode("ascii")
+        except UnicodeEncodeError as err:
+            raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+    try:
+        if sys.version_info >= (3, 11):
+            return binascii.a2b_base64(stripped, strict_mode=True)
+        import base64
+
+        return base64.b64decode(stripped, validate=True)
+    except (binascii.Error, ValueError) as err:
+        raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+
+
 def _fetch_and_prepare_image(
     provider, model, prompt, size, output_format, env, cfg, quality="high", ref_images=None
 ):
@@ -447,25 +475,7 @@ def _fetch_and_prepare_image(
     if image.get("bytes") is not None:
         data = image["bytes"]
     elif image.get("b64"):
-        import binascii
-
-        raw_b64 = image["b64"]
-        if not isinstance(raw_b64, str):
-            raise UserError("Provider returned invalid base64 image data.")
-        try:
-            data = binascii.a2b_base64(raw_b64, strict_mode=True)
-        except (binascii.Error, ValueError):
-            try:
-                stripped = raw_b64.encode("ascii").translate(None, B64_WS_BYTES)
-            except UnicodeEncodeError:
-                try:
-                    stripped = "".join(raw_b64.split()).encode("ascii")
-                except UnicodeEncodeError as err:
-                    raise UserError(f"Provider returned invalid base64 image data: {err}") from None
-            try:
-                data = binascii.a2b_base64(stripped, strict_mode=True)
-            except (binascii.Error, ValueError) as err:
-                raise UserError(f"Provider returned invalid base64 image data: {err}") from None
+        data = _decode_strict_base64(image["b64"])
     else:
         data = download_image(image["url"])
 
