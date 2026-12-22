@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.3.2 | 2026-12-22 | Raised minimum Python requirement to 3.11+ across `pyproject.toml`, CI matrix (`3.11`-`3.14`), runtime/build templates, and EN/ID documentation; simplified strict base64 decoding to native Python 3.11+ `binascii.a2b_base64(..., strict_mode=True)`; and decoupled advisory macOS CI into standalone `.github/workflows/macos.yml` |
 | 0.3.1 | 2026-12-22 | Runtime and tooling performance pass (zero new caches): lazy stdlib imports and `NAT64_PREFIX_INT` cutting CLI startup by ~8x, batched git staleness and directory lookups in `check_docs_parity.py`, C-speed `str.find` SVG extraction, in-place SVG re-theming and fast-path sanitization, direct `binascii.a2b_base64` decode, single-pass `prompt_gaps`, and hoisted `build_skills.py` outputs |
 | 0.3.0 | 2026-12-20 | Modular `src/shared/runtime_src/` bundled by `scripts/build_skills.py`, anchor-sheet `--ref` and `batch-generate --anchor-first` multi-frame consistency across OpenAI/Gemini/OpenRouter (31 evals), targeted English Tier 2 prose polish, 5 new Tier 2 Bahasa Indonesia docs, 8-pair `check_docs_parity.py` enforcement, and updated engineering docs |
 | 0.2.2 | 2026-12-20 | Correctness, OpenRouter contract, and ops polish: log-ratio `size_to_aspect` with `1:1`, Gemini SVG extraction precedence and `STOP` message, live-verified OpenRouter `quality_tiers` + `QUALITY_MAP_API` + `image_output` pricing fix + `ESTIMATE` footer + `billing_unit`, `Content-Encoding` guard, returned-model mismatch warning, `presentation` `COLORS` sync + example theme fixes, 2-round stop-loss, `COMPLETE`/`PARTIAL`/`BLOCKED` QA status, `Language Lock`, and `docs/releasing.md` placeholders/rollback/checklist |
@@ -16,6 +17,13 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.3.2
+
+Raises the minimum supported Python version to 3.11+ across packaging, static checks, CI, generated skills, and documentation.
+
+- **Python 3.11+ minimum requirement**: Updated `requires-python = ">=3.11"`, Ruff `target-version = "py311"`, and Mypy `python_version = "3.11"` in `pyproject.toml`; updated `.github/workflows/verify.yml` to test Python `3.11`, `3.12`, and `3.13` on Ubuntu and Windows (plus `3.14` on Ubuntu); and simplified `_decode_strict_base64()` in `src/shared/runtime_src/providers.py` to use Python 3.11+'s native `binascii.a2b_base64(..., strict_mode=True)` directly.
+- **Documentation and generated skill sync**: Updated Python `3.11+` requirement wording across `README.md`, `README.id.md`, `CONTRIBUTING.md`, `docs/architecture.md`, `docs/releasing.md`, `docs/installation.md`, `docs/id/installation.md`, `docs/user-guide.md`, `docs/id/user-guide.md`, `docs/troubleshooting.md`, `docs/id/troubleshooting.md`, `docs/faq.md`, `docs/id/faq.md`, and `scripts/build_skills.py` (regenerating `src/shared/runtime.py`, all 6 `skills/*/scripts/visualkan_runtime.py`, `skills/*/references/api-models.md`, and `.claude-plugin/{plugin,marketplace}.json`), and bumped installation tag examples to `#v0.3.2`.
 
 ### v0.3.1
 
