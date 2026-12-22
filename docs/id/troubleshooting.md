@@ -19,7 +19,7 @@ Gunakan solusi berikut untuk kesalahan umum instalasi, lingkungan, dan pembuatan
 **Gejala.** Menjalankan `python3 --version` membuka aplikasi Microsoft Store atau menampilkan `The file cannot be accessed by the system`.
 
 **Solusi:**
-1. Unduh Python 3.10 atau lebih baru dari [python.org/downloads](https://www.python.org/downloads/).
+1. Unduh Python 3.11 atau lebih baru dari [python.org/downloads](https://www.python.org/downloads/).
 2. Jalankan pemasang dan centang **Add python.exe to PATH**.
 3. Buka jendela terminal baru dan jalankan `python --version` (atau `py -3 --version`) untuk memastikan.
 
@@ -121,7 +121,7 @@ Pilih model yang diizinkan untuk mode `vector` atau ubah format keluaran ke `png
 **Gejala.** Auto Mode mencapai batas kuota langganan, atau penyedia API mengembalikan `401 Unauthorized`, `402 Payment Required`, atau `429 Too Many Requests`.
 
 **Solusi:**
-- **Batas kuota Auto Mode.** Konfirmasikan peralihan manual ke API Mode jika Python 3.10+ dan kunci API sudah tersedia. Visualkan menjaga Analisis Konten dan prompt yang sudah disetujui tetap utuh dan hanya mengulang Langkah 6 setelah konfirmasi.
+- **Batas kuota Auto Mode.** Konfirmasikan peralihan manual ke API Mode jika Python 3.11+ dan kunci API sudah tersedia. Visualkan menjaga Analisis Konten dan prompt yang sudah disetujui tetap utuh dan hanya mengulang Langkah 6 setelah konfirmasi.
 - **401.** Kunci API tidak valid, sudah dicabut, atau tersalin dengan spasi berlebih. Buat ulang kunci dan perbarui variabel lingkungan Anda.
 - **402 dan kesalahan penagihan.** Akun OpenAI, Gemini, atau OpenRouter Anda membutuhkan kredit penagihan atau metode pembayaran aktif, atau konfirmasikan peralihan manual ke penyedia lain yang tersedia maupun Auto Mode.
 - **429.** Tunggu sebentar lalu coba ulang, atau konfirmasikan peralihan manual ke penyedia lain yang tersedia maupun Auto Mode. Visualkan tidak pernah berpindah rute otomatis dan menyimpan Analisis Konten serta prompt tetap utuh agar Anda tidak perlu mengulang dari Langkah 0. Pada kegagalan parsial `batch-generate`, bingkai yang sudah selesai tetap ada di disk sehingga Anda cukup mengulang bingkai yang gagal dengan `--timestamp` yang dilaporkan.

@@ -2503,20 +2503,18 @@ def test_batch_generate_anchor_first_chains_frame1_and_handles_failures(
     assert all(len(c["refs"]) == 1 and c["refs"][0]["data"] == anchor_bytes for c in calls[1:])
 
 
-def test_decode_strict_base64_python310_fallback_and_strictness(monkeypatch):
+def test_decode_strict_base64_whitespace_and_strictness():
     payload = b"\x89PNG\r\n\x1a\nstrict-b64-test"
     clean_b64 = base64.b64encode(payload).decode("ascii")
     ascii_wrapped = f"  {clean_b64[:8]}\r\n{clean_b64[8:16]}\n {clean_b64[16:]}  "
     unicode_wrapped = f"{clean_b64[:8]}\u00a0{clean_b64[8:]}"
 
-    for simulated_ver in (sys.version_info, (3, 10, 14, "final", 0)):
-        monkeypatch.setattr(sys, "version_info", simulated_ver)
-        assert runtime._decode_strict_base64(clean_b64) == payload
-        assert runtime._decode_strict_base64(ascii_wrapped) == payload
-        assert runtime._decode_strict_base64(unicode_wrapped) == payload
+    assert runtime._decode_strict_base64(clean_b64) == payload
+    assert runtime._decode_strict_base64(ascii_wrapped) == payload
+    assert runtime._decode_strict_base64(unicode_wrapped) == payload
 
-        for bad in ("!!!not-base64!!!", clean_b64[:-1], f"{clean_b64}\u2603", 123):
-            with pytest.raises(runtime.UserError, match="invalid base64 image data"):
-                runtime._decode_strict_base64(bad)
+    for bad in ("!!!not-base64!!!", clean_b64[:-1], f"{clean_b64}\u2603", 123):
+        with pytest.raises(runtime.UserError, match="invalid base64 image data"):
+            runtime._decode_strict_base64(bad)
 
 

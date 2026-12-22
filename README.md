@@ -91,7 +91,7 @@ For AI agent specific or manual installation, see [Install Visualkan](#install-v
 
 ### 2. Set an API key only if needed
 
-Antigravity, Codex CLI, and ChatGPT Desktop run in Auto Mode with no API key or Python setup. Claude Code, Cursor, and OpenCode run in API Mode, which requires Python 3.10 or later and an `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` environment variable. See [Option 2: API Mode](#option-2-api-mode-openai-gemini-or-openrouter) for setup steps.
+Antigravity, Codex CLI, and ChatGPT Desktop run in Auto Mode with no API key or Python setup. Claude Code, Cursor, and OpenCode run in API Mode, which requires Python 3.11 or later and an `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` environment variable. See [Option 2: API Mode](#option-2-api-mode-openai-gemini-or-openrouter) for setup steps.
 
 ### 3. Run your first visual in chat
 
@@ -112,10 +112,10 @@ See the [Quick start guide](docs/quick-start.md) for the full five-minute walkth
 | Mode | Supported AI agents | Requirements |
 | --- | --- | --- |
 | Auto Mode | Antigravity (all CLI, Desktop, and IDE apps), Codex CLI, ChatGPT Desktop app | Ready to use. No extra setup, API key, or Python required |
-| API Mode | Claude Code, Cursor, OpenCode, and AI agents without built-in AI image models | Python 3.10 or newer, plus `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` |
+| API Mode | Claude Code, Cursor, OpenCode, and AI agents without built-in AI image models | Python 3.11 or newer, plus `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` |
 
 > [!NOTE]
-> When in Auto Mode, you can switch any run to API Mode if you have Python 3.10+ installed and set an API key. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all supported AI agents and detailed instructions.
+> When in Auto Mode, you can switch any run to API Mode if you have Python 3.11+ installed and set an API key. See [Installation and configuration](docs/installation.md#supported-ai-agents) for all supported AI agents and detailed instructions.
 > You may need to use API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a Google AI or OpenAI paid subscription, since neither of them offers free access to their image generation models.
 
 See [Set up model generation](#set-up-image-generation) for more details, and [Use API mode and specific image models](docs/user-guide.md#use-api-mode-and-specific-image-models) for use cases.
@@ -316,22 +316,22 @@ Replace `<skill-dir>` with the absolute path to installed skill directory, such 
 Visualkan works in two modes depending on your AI agent.
 
 <p align="center">
-  <img src="assets/readme/set-up-image-generation.jpg" width="100%" alt="Decision flowchart comparing Option 1 Auto Mode with built-in agent image generation and Option 2 API Mode setup with Python 3.10+, provider API key, environment variables, and optional overrides" />
+  <img src="assets/readme/set-up-image-generation.jpg" width="100%" alt="Decision flowchart comparing Option 1 Auto Mode with built-in agent image generation and Option 2 API Mode setup with Python 3.11+, provider API key, environment variables, and optional overrides" />
 </p>
 
 ### Option 1: Auto Mode (no API key or Python needed)
 
-Antigravity CLI, Antigravity Desktop, Antigravity IDE, Codex CLI, and ChatGPT Desktop include built-in image generation using Google's Nano Banana or OpenAI's GPT-Image models. You don't need an API key, model list, Python installation, or any extra setup. You can still switch to API Mode for any run in your prompt if you install Python 3.10 or newer and set a provider API key.
+Antigravity CLI, Antigravity Desktop, Antigravity IDE, Codex CLI, and ChatGPT Desktop include built-in image generation using Google's Nano Banana or OpenAI's GPT-Image models. You don't need an API key, model list, Python installation, or any extra setup. You can still switch to API Mode for any run in your prompt if you install Python 3.11 or newer and set a provider API key.
 Please note that you may need API mode in Antigravity, Codex CLI, or ChatGPT Desktop app if you don't have a paid subscription, considering you will only get very limited image generation on a Google AI or ChatGPT free plan.
 
 ### Option 2: API Mode (OpenAI, Gemini, or OpenRouter)
 
-Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in image tool use API Mode. Each skill bundles `scripts/visualkan_runtime.py`, built from `src/shared/runtime_src/`, which runs on Python 3.10 or later using only the Python standard library without requiring external package installations.
+Claude Code, OpenCode, Cursor, and other AI agents that don't have a built-in image tool use API Mode. Each skill bundles `scripts/visualkan_runtime.py`, built from `src/shared/runtime_src/`, which runs on Python 3.11 or later using only the Python standard library without requiring external package installations.
 
 > [!NOTE]
 > Python is not needed to install Visualkan skills or to run Auto Mode. AI agents do not install Python automatically, but most macOS and Linux distributions already include Python 3.xx. Windows users who want to use API mode can install it from [python.org/downloads](https://www.python.org/downloads/).
 
-1. **Confirm Python 3.10 or newer.** For API Mode only, run `python3 --version` on macOS or Linux, or `python --version` on Windows.
+1. **Confirm Python 3.11 or newer.** For API Mode only, run `python3 --version` on macOS or Linux, or `python --version` on Windows.
 2. **Create one API key.** Get a key from your chosen provider:
    - OpenAI (`OPENAI_API_KEY`): [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
    - Google Gemini (`GEMINI_API_KEY`): [aistudio.google.com/apikey](https://aistudio.google.com/apikey)

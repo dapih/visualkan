@@ -18,7 +18,7 @@ Use these fixes for common installation, environment, and image generation error
 **Symptom.** Running `python3 --version` opens the Microsoft Store app or prints `The file cannot be accessed by the system`.
 
 **Fix:**
-1. Download Python 3.10 or later from [python.org/downloads](https://www.python.org/downloads/).
+1. Download Python 3.11 or later from [python.org/downloads](https://www.python.org/downloads/).
 2. Run the installer and check **Add python.exe to PATH**.
 3. Open a new terminal window and run `python --version` (or `py -3 --version`) to verify.
 
@@ -120,7 +120,7 @@ Pick a permitted model for `vector` mode or switch output format to `png` to use
 **Symptom.** Auto Mode hits a subscription quota limit, or an API provider returns `401 Unauthorized`, `402 Payment Required`, or `429 Too Many Requests`.
 
 **Fix:**
-- **Auto Mode quota limit.** Confirm a manual switch to API Mode if Python 3.10 or later and an API key are set. Visualkan keeps your approved Content Analysis and prompts intact and retries only Step 6 after confirmation.
+- **Auto Mode quota limit.** Confirm a manual switch to API Mode if Python 3.11 or later and an API key are set. Visualkan keeps your approved Content Analysis and prompts intact and retries only Step 6 after confirmation.
 - **401.** Your API key is invalid, revoked, or copied with extra whitespace. Regenerate it and update your environment variable.
 - **402 and billing errors.** Your OpenAI, Gemini, or OpenRouter account needs billing credits or an active payment method, or confirm a manual switch to another configured provider or Auto Mode.
 - **429.** Wait a moment and retry, or confirm a manual switch to another configured provider or Auto Mode. Visualkan never silently auto-switches routes and keeps your approved Content Analysis and prompt intact so you do not have to restart from Step 0. On partial `batch-generate` failures, completed frames remain on disk and only the failed frames need retrying with the reported `--timestamp`.

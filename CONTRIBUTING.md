@@ -11,7 +11,7 @@ Thank you for helping improve Visualkan. Follow the guidelines below so changes 
 ## Core invariants
 
 Every contribution must preserve:
-1. **Python 3.10+ standard library only** inside `src/shared/runtime_src/` (bundled by `scripts/build_skills.py` into `src/shared/runtime.py` and generated `skills/*/scripts/visualkan_runtime.py`).
+1. **Python 3.11+ standard library only** inside `src/shared/runtime_src/` (bundled by `scripts/build_skills.py` into `src/shared/runtime.py` and generated `skills/*/scripts/visualkan_runtime.py`).
 2. **Standalone isolation** inside each `skills/visualkan-<style>/` directory (zero cross-skill relative paths or `visualkan-*` leaks in shared partials).
 3. **Strict security boundaries**: `allowed-tools: Bash, Read, Write`, untrusted-data framing, header-only auth, `https://`-only requests with DNS-pinned image downloads, exclusive `"xb"` writes, and strict `sanitize_svg()` allowlist guards.
 4. **No silent fallbacks**: never switch automatically across Auto Mode, API Mode, providers, or models.

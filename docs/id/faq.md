@@ -9,7 +9,7 @@ Temukan jawaban atas pertanyaan umum mengenai pemasangan, konfigurasi, dan pengg
 
 Hanya jika Anda memakai API Mode, atau menjalankan `sanitize-svg` untuk keluaran SVG buatan LLM. Anda tidak perlu Python untuk memasang skill Visualkan, dan tidak perlu Python pada Auto Mode di Antigravity, Codex CLI, ChatGPT Desktop, atau Gemini CLI enterprise/API key. Brief Markdown pendamping memakai `visualkan_runtime.py write-brief` bila Python terpasang dan beralih ke `Write` bawaan pada Auto Mode bila Python tidak tersedia.
 
-Agen AI tidak memasang Python secara otomatis. Sebagian besar sistem macOS dan Linux sudah memiliki Python 3, sementara pengguna Windows yang menjalankan API Mode dapat memasang Python 3.10 atau lebih baru dari [python.org/downloads](https://www.python.org/downloads/). Skrip Visualkan hanya memakai pustaka standar Python, sehingga tidak memerlukan `pip install`.
+Agen AI tidak memasang Python secara otomatis. Sebagian besar sistem macOS dan Linux sudah memiliki Python 3, sementara pengguna Windows yang menjalankan API Mode dapat memasang Python 3.11 atau lebih baru dari [python.org/downloads](https://www.python.org/downloads/). Skrip Visualkan hanya memakai pustaka standar Python, sehingga tidak memerlukan `pip install`.
 
 ## Apakah saya perlu kunci API untuk menggunakan Visualkan?
 
@@ -62,7 +62,7 @@ Visualkan hanya mendukung `png` dan `svg`. Keluaran animated GIF dan static GIF 
 
 ## Bisakah saya berpindah antara Auto Mode dan API Mode?
 
-- **Auto Mode ke API Mode (Antigravity, Codex CLI, ChatGPT Desktop).** Bisa. Pastikan Python 3.10+ dan kunci API penyedia tujuan (`OPENAI_API_KEY`, `GEMINI_API_KEY`, atau `OPENROUTER_API_KEY`) sudah diatur di lingkungan Anda, lalu minta API Mode, penyedia, atau model tertentu (misalnya `Use Nano Banana 2.1`). Jika kunci belum diatur, Visualkan berhenti dengan panduan pengaturan dan menanyakan apakah Anda ingin mengatur kunci atau tetap di Auto Mode tanpa berpindah diam-diam.
+- **Auto Mode ke API Mode (Antigravity, Codex CLI, ChatGPT Desktop).** Bisa. Pastikan Python 3.11+ dan kunci API penyedia tujuan (`OPENAI_API_KEY`, `GEMINI_API_KEY`, atau `OPENROUTER_API_KEY`) sudah diatur di lingkungan Anda, lalu minta API Mode, penyedia, atau model tertentu (misalnya `Use Nano Banana 2.1`). Jika kunci belum diatur, Visualkan berhenti dengan panduan pengaturan dan menanyakan apakah Anda ingin mengatur kunci atau tetap di Auto Mode tanpa berpindah diam-diam.
 - **Agen khusus API ke Auto Mode (Claude Code, OpenCode, Cursor, Pi).** Agen tersebut tidak menyertakan alat gambar bawaan. Jika Anda meminta Auto Mode di sana, Visualkan menyampaikannya secara transparan tanpa menagih kunci API diam-diam, lalu menawarkan API Mode atau SVG buatan LLM tanpa biaya bila didukung.
 
 ## Apa yang terjadi jika kuota langganan atau kredit API habis di tengah proses?

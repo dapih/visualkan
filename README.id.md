@@ -41,7 +41,7 @@ Lihat [Pilih gaya yang Anda butuhkan](#pilih-gaya-yang-anda-butuhkan) untuk keen
 
 ### 2. Atur kunci API hanya jika diperlukan
 
-Antigravity, Codex CLI, dan ChatGPT Desktop berjalan dalam Mode Otomatis tanpa kunci API atau Python. Claude Code, Cursor, dan OpenCode berjalan dalam Mode API yang membutuhkan Python 3.10+ dan salah satu variabel lingkungan `OPENAI_API_KEY`, `GEMINI_API_KEY`, atau `OPENROUTER_API_KEY`.
+Antigravity, Codex CLI, dan ChatGPT Desktop berjalan dalam Mode Otomatis tanpa kunci API atau Python. Claude Code, Cursor, dan OpenCode berjalan dalam Mode API yang membutuhkan Python 3.11+ dan salah satu variabel lingkungan `OPENAI_API_KEY`, `GEMINI_API_KEY`, atau `OPENROUTER_API_KEY`.
 
 ### 3. Jalankan visual pertama di chat
 
@@ -62,7 +62,7 @@ Lihat [Panduan mulai cepat](docs/id/quick-start.md) untuk langkah lengkap lima m
 | Mode | Agen AI yang didukung | Persyaratan |
 | --- | --- | --- |
 | Auto Mode | Antigravity (CLI, Desktop, IDE), Codex CLI, ChatGPT Desktop | Siap pakai tanpa kunci API atau Python |
-| API Mode | Claude Code, Cursor, OpenCode, dan agen tanpa model gambar bawaan | Python 3.10+, serta `OPENAI_API_KEY`, `GEMINI_API_KEY`, atau `OPENROUTER_API_KEY` |
+| API Mode | Claude Code, Cursor, OpenCode, dan agen tanpa model gambar bawaan | Python 3.11+, serta `OPENAI_API_KEY`, `GEMINI_API_KEY`, atau `OPENROUTER_API_KEY` |
 
 ## Pilih gaya yang Anda butuhkan
 
@@ -211,11 +211,11 @@ Visualkan mendukung dua mode pembuatan gambar.
 
 ### Opsi 1: Auto Mode (tanpa kunci API atau Python)
 
-Antigravity, Codex CLI, dan ChatGPT Desktop menyediakan pembuatan gambar bawaan tanpa konfigurasi tambahan. Anda tetap dapat berpindah ke Mode API kapan saja jika Python 3.10+ dan kunci API sudah disiapkan.
+Antigravity, Codex CLI, dan ChatGPT Desktop menyediakan pembuatan gambar bawaan tanpa konfigurasi tambahan. Anda tetap dapat berpindah ke Mode API kapan saja jika Python 3.11+ dan kunci API sudah disiapkan.
 
 ### Opsi 2: API Mode (OpenAI, Gemini, atau OpenRouter)
 
-Agen tanpa alat gambar bawaan memakai `scripts/visualkan_runtime.py` yang dirakit dari `src/shared/runtime_src/` (Python 3.10+ pustaka standar saja):
+Agen tanpa alat gambar bawaan memakai `scripts/visualkan_runtime.py` yang dirakit dari `src/shared/runtime_src/` (Python 3.11+ pustaka standar saja):
 
 - Windows PowerShell (sementara):
 

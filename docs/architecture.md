@@ -35,7 +35,7 @@ Each generated skill directory contains seven parts (plus optional style-specifi
 4. `references/api-models.md`. Operating system Python commands, the auto-generated `ESTIMATE` model catalog (costs/strengths from `src/shared/models.json` schema v2), the 4 detailed route/model resolution playbooks, OpenRouter live discovery steps, read-only environment variable setup snippets, and CLI/JSON schemas (`batch-generate`, `sanitize-svg`, `retheme-svg`, `write-brief`, `read-brief`).
 5. `references/post-edit-guide.md`. On-demand surgical post-generation editing guide v2 (strict scope, pixel bounds, polygon masking, SVG XML edits + `sanitize-svg`, zero-API `retheme-svg`, 6 targeted model-edit micro-prompts, and optional `PROMPTS.md` rejection log).
 6. `references/themes/*.md`. Four curated WCAG >=7:1 theme presets (`editorial-slate`, `warm-studio`, `nordic-blueprint`, `high-contrast-mono`) loaded lazily on demand.
-7. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.10+ script with `STYLE_CONFIG`, `MODELS_CONFIG` (schema v2), and `THEME_PRESETS` embedded.
+7. `scripts/visualkan_runtime.py`. Standard-library-only Python 3.11+ script with `STYLE_CONFIG`, `MODELS_CONFIG` (schema v2), and `THEME_PRESETS` embedded.
 
 Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, baking shared rules and configs into each skill prevents cross-skill dependencies whether a user installs one skill or all six. `python scripts/build_skills.py --check` fails in CI if generated files drift from `src/`.
 

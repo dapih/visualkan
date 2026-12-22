@@ -8,7 +8,7 @@ Find answers to common questions about installing, configuring, and running Visu
 
 Only if you use API Mode, or run `sanitize-svg` for LLM-written SVG output. You do not need Python to install Visualkan skills, and you do not need Python in Auto Mode on Antigravity, Codex CLI, ChatGPT Desktop, or enterprise/API-key Gemini CLI. Companion Markdown briefs use `visualkan_runtime.py write-brief` when Python is installed and fall back to native `Write` in Auto Mode when Python is absent.
 
-AI agents do not install Python automatically. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install Python 3.10 or later from [python.org/downloads](https://www.python.org/downloads/). Visualkan's script uses only the Python standard library, so no `pip install` steps are needed.
+AI agents do not install Python automatically. Most macOS and Linux systems already include Python 3, while Windows users running API Mode can install Python 3.11 or later from [python.org/downloads](https://www.python.org/downloads/). Visualkan's script uses only the Python standard library, so no `pip install` steps are needed.
 
 ## Do I need an API key to use Visualkan?
 
@@ -61,7 +61,7 @@ Visualkan supports `png` and `svg` only. Animated GIF and static GIF output were
 
 ## Can I switch between Auto Mode and API Mode?
 
-- **Auto Mode to API Mode (Antigravity, Codex CLI, ChatGPT Desktop).** Yes. Ensure Python 3.10 or later and your target provider's API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) are set in your environment, then ask for API Mode, a provider, or a specific model (such as `Use Nano Banana 2.1`). If no key is set, Visualkan pauses with setup instructions and asks whether to configure a key or stay in Auto Mode rather than switching silently.
+- **Auto Mode to API Mode (Antigravity, Codex CLI, ChatGPT Desktop).** Yes. Ensure Python 3.11 or later and your target provider's API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`) are set in your environment, then ask for API Mode, a provider, or a specific model (such as `Use Nano Banana 2.1`). If no key is set, Visualkan pauses with setup instructions and asks whether to configure a key or stay in Auto Mode rather than switching silently.
 - **API-only agents to Auto Mode (Claude Code, OpenCode, Cursor, Pi).** These agents do not include a built-in image tool. If you ask for Auto Mode there, Visualkan informs you transparently instead of billing an API key silently, and offers API Mode or zero-cost LLM-authored SVG where supported.
 
 ## What happens if my subscription quota or API credits run out mid-run?

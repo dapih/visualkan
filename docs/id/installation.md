@@ -126,7 +126,7 @@ Antigravity, Codex CLI, ChatGPT Desktop, dan Gemini CLI enterprise/API key mendu
 
 ### API Mode (OpenAI, Gemini, atau OpenRouter)
 
-#### Langkah 1: Periksa Python 3.10+
+#### Langkah 1: Periksa Python 3.11+
 
 ```bash
 python3 --version

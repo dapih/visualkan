@@ -141,7 +141,7 @@ Antigravity, Codex CLI, ChatGPT Desktop, and enterprise/API-key Gemini CLI inclu
 - No Python installation is needed.
 - No model setup is needed.
 
-You can still switch to API Mode for any run in your prompt, the Part 1 interview, or the Step 4 confirmation gate if Python 3.10 or later and the target provider API key are set.
+You can still switch to API Mode for any run in your prompt, the Part 1 interview, or the Step 4 confirmation gate if Python 3.11 or later and the target provider API key are set.
 
 ### API Mode (OpenAI, Gemini, or OpenRouter)
 
@@ -150,20 +150,20 @@ Claude Code, OpenCode, Cursor, and other AI agents without a built-in image tool
 #### Do you need Python?
 
 - You do not need Python to install Visualkan skills.
-- You do not need Python in Auto Mode for image generation. Companion Markdown briefs use `visualkan_runtime.py write-brief` when Python 3.10 or later is installed, and fall back to native `Write` in Auto Mode when Python is absent.
-- You do need Python 3.10 or later in API Mode. The bundled helper script `scripts/visualkan_runtime.py` runs with Python's standard library and requires no `pip install` packages.
+- You do not need Python in Auto Mode for image generation. Companion Markdown briefs use `visualkan_runtime.py write-brief` when Python 3.11 or later is installed, and fall back to native `Write` in Auto Mode when Python is absent.
+- You do need Python 3.11 or later in API Mode. The bundled helper script `scripts/visualkan_runtime.py` runs with Python's standard library and requires no `pip install` packages.
 
 > [!NOTE]
 > AI agents such as Antigravity, Codex, and Claude Code do not install Python automatically. Most macOS and Linux computers already include Python 3, while Windows users running API Mode may need to install it once.
 
-#### Step 1: Check Python 3.10 or later
+#### Step 1: Check Python 3.11 or later
 
 1. Open your terminal and run:
    ```bash
    python3 --version
    ```
    On Windows PowerShell, you can also run `python --version` (or `py -3 --version`).
-2. If the printed version is `3.10` or higher, continue to Step 2.
+2. If the printed version is `3.11` or higher, continue to Step 2.
 3. If the command fails, prints an older version, or opens the Microsoft Store on Windows:
    1. Download the installer from [python.org/downloads](https://www.python.org/downloads/).
    2. On Windows, check **Add python.exe to PATH** on the first installer screen.

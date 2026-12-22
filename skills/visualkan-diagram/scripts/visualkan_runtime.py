@@ -2,7 +2,7 @@
 """Visualkan standalone runtime.
 
 Assembled from src/shared/runtime_src/ by scripts/build_skills.py. Do not edit directly.
-Stdlib-only Python 3.10+ module. Copied into each standalone skill directory
+Stdlib-only Python 3.11+ module. Copied into each standalone skill directory
 with STYLE_CONFIG, MODELS_CONFIG, and THEME_PRESETS baked in so the installed
 skill runs with zero external files or third-party packages.
 """
@@ -2516,11 +2516,10 @@ def _decode_strict_base64(raw_b64):
 
     if not isinstance(raw_b64, str):
         raise UserError("Provider returned invalid base64 image data.")
-    if sys.version_info >= (3, 11):
-        try:
-            return binascii.a2b_base64(raw_b64, strict_mode=True)
-        except (binascii.Error, ValueError):
-            pass
+    try:
+        return binascii.a2b_base64(raw_b64, strict_mode=True)
+    except (binascii.Error, ValueError):
+        pass
     try:
         stripped = raw_b64.encode("ascii").translate(None, B64_WS_BYTES)
     except UnicodeEncodeError:
@@ -2529,11 +2528,7 @@ def _decode_strict_base64(raw_b64):
         except UnicodeEncodeError as err:
             raise UserError(f"Provider returned invalid base64 image data: {err}") from None
     try:
-        if sys.version_info >= (3, 11):
-            return binascii.a2b_base64(stripped, strict_mode=True)
-        import base64
-
-        return base64.b64decode(stripped, validate=True)
+        return binascii.a2b_base64(stripped, strict_mode=True)
     except (binascii.Error, ValueError) as err:
         raise UserError(f"Provider returned invalid base64 image data: {err}") from None
 
