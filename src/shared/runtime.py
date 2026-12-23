@@ -10,6 +10,7 @@ skill runs with zero external files or third-party packages.
 import os
 import re
 import sys
+import threading
 from typing import Any
 
 # --- constants.py ---
@@ -40,6 +41,8 @@ MAX_REF_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_RIVERFLOW_REF_BYTES = 3 * 1024 * 1024
 MAX_UNLISTED_REFS = 10
 REPEATABLE_FLAGS = {"ref"}
+BOOL_FLAGS = {"anchor-first", "delete-prompt-file", "delete-input-file"}
+BOOL_VALUE_TOKENS = {"true", "false", "1", "0"}
 REF_IMAGE_MIME = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 MAX_IMAGE_REDIRECTS = 3
 MIN_DIMENSION = 256
@@ -165,7 +168,7 @@ SVG_DOCTYPE_RE = re.compile(r"<!\s*(?:doctype|entity)\b", re.IGNORECASE)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 URL_HASH_REF_RE = re.compile(r"url\(#([A-Za-z0-9._:-]+)\)")
 QUOTED_STRING_RE = re.compile(r'"[^"\n]*"')
-FENCE_LINE_RE = re.compile(r"^(`{3,})[^\n]*$")
+FENCE_LINE_RE = re.compile(r"^(`{3,}|~{3,})[^\n]*$")
 INLINE_CODE_RE = re.compile(r"(`+)(.*)\1")
 BACKTICK_RUN_RE = re.compile(r"`+")
 HTML_TAG_START_RE = re.compile(r"<(\s*/?[A-Za-z!])")
@@ -531,8 +534,20 @@ def required_headers_for_style(style_config, variant=None):
     return style_config.get("required_headers", [])
 
 
+def _header_prefix(line: str) -> str | None:
+    """Return the normalized header name for an unindented 'HEADER [(note)]:' line, or None."""
+    if not line or line[0].isspace() or ":" not in line:
+        return None
+    prefix = line.split(":", 1)[0].rstrip()
+    if prefix.endswith(")"):
+        lparen = prefix.rfind("(")
+        if lparen >= 0 and ")" not in prefix[lparen + 1 : -1]:
+            return prefix[:lparen].rstrip()
+    return prefix
+
+
 def prompt_gaps(prompt, style_config, variant=None):
-    """Check prompt word count, required headers, empty sections, and unresolved template brackets."""
+    """Check prompt word count, required headers, empty sections, duplicates, and unresolved template brackets."""
     gaps = []
     words = len(prompt.split())
     if words < PROMPT_MIN_WORDS:
@@ -550,7 +565,15 @@ def prompt_gaps(prompt, style_config, variant=None):
             if header not in alt_owners:
                 alt_owners.append(header)
 
+    raw_known = style_config.get("known_headers")
+    stop_headers: set[str] | None = (
+        set(needed_alts.keys()) | set(raw_known)
+        if isinstance(raw_known, list) and raw_known
+        else None
+    )
+
     matched_headers: dict[str, bool] = {}
+    duplicate_headers: list[str] = []
     if needed_alts:
         lines = prompt.splitlines()
         line_count = len(lines)
@@ -566,6 +589,11 @@ def prompt_gaps(prompt, style_config, variant=None):
                     owners = needed_alts.get(prefix[:lparen].rstrip())
             if not owners:
                 continue
+            already_seen = [header for header in owners if header in matched_headers]
+            if already_seen:
+                for header in already_seen:
+                    if header not in duplicate_headers:
+                        duplicate_headers.append(header)
             if all(header in matched_headers for header in owners):
                 continue
             has_content = bool(after_colon.strip())
@@ -574,7 +602,10 @@ def prompt_gaps(prompt, style_config, variant=None):
                     nxt = lines[nxt_idx]
                     if not nxt.strip():
                         continue
-                    if ALL_CAPS_HEADER_RE.match(nxt):
+                    if stop_headers is not None:
+                        if _header_prefix(nxt) in stop_headers:
+                            break
+                    elif ALL_CAPS_HEADER_RE.match(nxt):
                         break
                     has_content = True
                     break
@@ -595,6 +626,9 @@ def prompt_gaps(prompt, style_config, variant=None):
     if empty:
         plural = "s" if len(empty) > 1 else ""
         gaps.append(f"empty section{plural}: {', '.join(empty)}")
+    if duplicate_headers:
+        plural = "s" if len(duplicate_headers) > 1 else ""
+        gaps.append(f"duplicate section{plural}: {', '.join(duplicate_headers)}")
     stripped = QUOTED_STRING_RE.sub("", prompt) if '"' in prompt else prompt
     if "[" in stripped:
         unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))
@@ -702,6 +736,7 @@ def build_status_report(mode, env, style_config=None, models_config=None):
 
 # --- http_client.py ---
 
+_HTTP_INIT_LOCK = threading.Lock()
 _LAZY_HTTP_NAMES = (
     "urllib",
     "_PinnedHTTPSConnection",
@@ -790,6 +825,13 @@ def _init_http_handlers() -> None:
     """Lazily import urllib/http/socket/ssl and bind handler classes once."""
     if "_NoRedirectHandler" in globals():
         return
+    with _HTTP_INIT_LOCK:
+        if "_NoRedirectHandler" in globals():
+            return
+        _do_init_http_handlers()
+
+
+def _do_init_http_handlers() -> None:
     import http.client as _http_client
     import socket as _socket
     import ssl as _ssl
@@ -995,7 +1037,6 @@ def _request_raw_json(
                 text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
                     "utf-8", "replace"
                 )
-            break
         except UserError:
             raise
         except urllib_error.HTTPError as error:
@@ -1016,17 +1057,33 @@ def _request_raw_json(
             safe_detail = _redact_secrets(detail[:600], secrets)
             raise UserError(f"{host} returned {error.code}:\n{safe_detail}") from None
         except urllib_error.URLError as error:
+            if method == "GET" and retry_statuses and attempt < MAX_HTTP_RETRIES:
+                if sleep_fn is None:
+                    import time
+
+                    sleep_fn = time.sleep
+                sleep_fn(float(2**attempt))
+                continue
             safe_reason = _redact_secrets(error.reason, secrets)
             raise UserError(f"{host} could not be reached: {safe_reason}") from None
         except (TimeoutError, http_client.HTTPException, OSError) as error:
+            if method == "GET" and retry_statuses and attempt < MAX_HTTP_RETRIES:
+                if sleep_fn is None:
+                    import time
+
+                    sleep_fn = time.sleep
+                sleep_fn(float(2**attempt))
+                continue
             safe_err = _redact_secrets(error, secrets)
             raise UserError(f"{host} request failed: {safe_err}") from None
 
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        safe_text = _redact_secrets(text[:300], secrets)
-        raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            safe_text = _redact_secrets(text[:300], secrets)
+            raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+    raise UserError(f"{host} request exhausted retries.")
 
 
 def _request_json(
@@ -1410,10 +1467,42 @@ def _escape_inline_code(value):
 
 
 def _neutralize_html(text):
-    """Escape raw HTML tags outside safe prose so injected markup cannot execute in viewers."""
+    """Escape HTML-like tag starts unconditionally so injected markup cannot execute in viewers."""
     if "<" not in text:
         return text
     return HTML_TAG_START_RE.sub(r"&lt;\1", text)
+
+
+def _is_closing_fence(stripped: str, fence_str: str) -> bool:
+    """Return True if stripped closes an open CommonMark code fence of length >= opening."""
+    return bool(fence_str) and len(stripped) >= len(fence_str) and set(stripped) == {fence_str[0]}
+
+
+def _neutralize_prose_block(text: str) -> str:
+    """Neutralize HTML, demote colliding ##/### headings outside fences, and close dangling fences."""
+    safe = _neutralize_html(text)
+    out_lines: list[str] = []
+    in_fence = False
+    fence_str = ""
+    for line in safe.splitlines():
+        stripped = line.strip()
+        if not in_fence:
+            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith(("```", "~~~")) else None
+            if fm:
+                in_fence = True
+                fence_str = fm.group(1)
+                out_lines.append(line)
+                continue
+            if line.startswith("## ") or line.startswith("### "):
+                out_lines.append(f"#### {line.lstrip('#').lstrip()}")
+                continue
+        elif _is_closing_fence(stripped, fence_str):
+            in_fence = False
+            fence_str = ""
+        out_lines.append(line)
+    if in_fence:
+        out_lines.append(fence_str)
+    return "\n".join(out_lines)
 
 
 def _clean_yaml_scalar(value):
@@ -1542,7 +1631,7 @@ def format_brief_markdown(payload, style_config=None):
     lines.extend(["", "## Context input", ""])
     lines.extend(["### User prompt", "", f"{prompt_fence}text", prompt_body, prompt_fence])
     if context_notes:
-        lines.extend(["", "### Context notes", "", _neutralize_html(context_notes)])
+        lines.extend(["", "### Context notes", "", _neutralize_prose_block(context_notes)])
     lines.extend(["", "### Referenced files (names only)", ""])
     if context_files:
         for fname in context_files:
@@ -1558,7 +1647,7 @@ def format_brief_markdown(payload, style_config=None):
     else:
         lines.append("None recorded.")
 
-    safe_spec = _neutralize_html(spec) if spec else "None recorded."
+    safe_spec = _neutralize_prose_block(spec) if spec else "None recorded."
     lines.extend(["", "## Visual specification", "", safe_spec])
 
     if len(final_prompts) > 1:
@@ -1598,18 +1687,18 @@ def _parse_yaml_scalar(raw):
 
 
 def _extract_fenced_block(section_text):
-    """Extract the first fenced code block body from Markdown text, supporting variable backtick lengths."""
+    """Extract the first fenced code block body from Markdown text, supporting variable fence lengths."""
     lines = section_text.splitlines()
     i = 0
     while i < len(lines):
         stripped = lines[i].strip()
-        m = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
+        m = FENCE_LINE_RE.match(stripped) if stripped.startswith(("```", "~~~")) else None
         if m:
             fence = m.group(1)
             body_lines: list[str] = []
             i += 1
             while i < len(lines):
-                if lines[i].strip() == fence:
+                if _is_closing_fence(lines[i].strip(), fence):
                     return "\n".join(body_lines).strip()
                 body_lines.append(lines[i])
                 i += 1
@@ -1628,11 +1717,11 @@ def _split_markdown_sections(body, level=2):
     for line in body.splitlines():
         stripped = line.strip()
         if not in_fence:
-            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
+            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith(("```", "~~~")) else None
             if fm:
                 in_fence = True
                 fence_str = fm.group(1)
-        elif stripped == fence_str:
+        elif _is_closing_fence(stripped, fence_str):
             in_fence = False
             fence_str = ""
         if not in_fence and line.startswith(marker) and not line.startswith("#" * (level + 1)):
@@ -1688,9 +1777,9 @@ def parse_brief_markdown(text):
     frontmatter: dict[str, Any] = {}
     in_options = False
     for line in fm_text.splitlines():
-        if not line.strip():
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
-        if in_options and line.startswith("  ") and ":" in line:
+        if in_options and line[0] in (" ", "\t") and ":" in line:
             opt_key, opt_val = line.strip().split(":", 1)
             frontmatter.setdefault("options", {})[opt_key.strip()] = _parse_yaml_scalar(opt_val)
             continue
@@ -1856,12 +1945,17 @@ def derive_theme_from_color(primary_hex, mode="light"):
         accent = norm
         acc_l = lightness
         while contrast_ratio(accent, bg) < 4.5 and acc_l > 0.08:
-            acc_l -= 0.04
+            acc_l = max(0.08, acc_l - 0.04)
             accent = _hls_to_hex(h, acc_l, accent_s)
-        accent2 = _hls_to_hex(h + 0.08, min(acc_l, 0.38), min(accent_s, 0.72))
-        while contrast_ratio(accent2, bg) < 4.5 and acc_l > 0.08:
-            acc_l -= 0.04
-            accent2 = _hls_to_hex(h + 0.08, max(0.10, acc_l), min(accent_s, 0.72))
+        if contrast_ratio(accent, bg) < 4.5:
+            accent = text
+        acc2_l = min(acc_l, 0.38)
+        accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.72))
+        while contrast_ratio(accent2, bg) < 4.5 and acc2_l > 0.08:
+            acc2_l = max(0.08, acc2_l - 0.04)
+            accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.72))
+        if contrast_ratio(accent2, bg) < 4.5:
+            accent2 = text
     else:
         bg = _hls_to_hex(h, 0.10, min(tint_s, 0.28))
         surface = _hls_to_hex(h, 0.16, min(tint_s, 0.26))
@@ -1873,12 +1967,17 @@ def derive_theme_from_color(primary_hex, mode="light"):
         accent = norm
         acc_l = lightness
         while contrast_ratio(accent, bg) < 4.5 and acc_l < 0.92:
-            acc_l += 0.04
+            acc_l = min(0.92, acc_l + 0.04)
             accent = _hls_to_hex(h, acc_l, accent_s)
-        accent2 = _hls_to_hex(h + 0.08, max(acc_l, 0.65), min(accent_s, 0.75))
-        while contrast_ratio(accent2, bg) < 4.5 and acc_l < 0.92:
-            acc_l += 0.04
-            accent2 = _hls_to_hex(h + 0.08, min(0.92, acc_l), min(accent_s, 0.75))
+        if contrast_ratio(accent, bg) < 4.5:
+            accent = text
+        acc2_l = max(acc_l, 0.65)
+        accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.75))
+        while contrast_ratio(accent2, bg) < 4.5 and acc2_l < 0.92:
+            acc2_l = min(0.92, acc2_l + 0.04)
+            accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.75))
+        if contrast_ratio(accent2, bg) < 4.5:
+            accent2 = text
 
     return {
         "bg": bg,
@@ -2742,7 +2841,13 @@ def parse_args(argv):
             else:
                 key = body
                 nxt = argv[i + 1] if i + 1 < len(argv) else None
-                if nxt is None or nxt.startswith("--"):
+                if key in BOOL_FLAGS:
+                    if nxt is not None and nxt.strip().lower() in BOOL_VALUE_TOKENS:
+                        _store_flag(flags, key, nxt)
+                        i += 1
+                    else:
+                        _store_flag(flags, key, True)
+                elif nxt is None or nxt.startswith("--"):
                     _store_flag(flags, key, True)
                 else:
                     _store_flag(flags, key, nxt)
@@ -3500,6 +3605,7 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "error": f"Unexpected {type(err).__name__}: {_redact_secrets(err)}",
             }
 
+    anchor_path: str | None = None
     if anchor_first and len(frames) > 1:
         first_res = _run_one(frames[0], ref_images)
         if first_res["status"] != "ok":
@@ -3507,9 +3613,10 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 f"Anchor frame {first_res['frame']} failed (--timestamp {timestamp}): "
                 f"{first_res['error']}. Remaining frames were not started."
             )
+        anchor_path = first_res["path"]
         anchor_ext = first_res["ext"]
         anchor_ref = {
-            "filename": Path(first_res["path"]).name,
+            "filename": Path(anchor_path).name,
             "mime_type": REF_IMAGE_MIME.get(anchor_ext, "image/png"),
             "data": first_res["data"],
         }
@@ -3532,10 +3639,22 @@ def cmd_batch_generate(flags, env=None, stdin=None):
         failed_lines = "\n".join(
             f"  - Frame {res['frame']}: {res['error']}" for res in errors
         )
+        failed_tags = ", ".join(res["frame"] for res in errors)
+        if anchor_path:
+            retry_hint = (
+                f"Saved frames remain on disk; retry only the failed frame(s) ({failed_tags}) "
+                f'with --timestamp {timestamp} --ref "{anchor_path}" '
+                "(use generate --frame XofY for one frame, or batch-generate without --anchor-first for multiple)."
+            )
+        else:
+            retry_hint = (
+                f"Saved frames remain on disk; retry only the failed frame(s) ({failed_tags}) "
+                f"with --timestamp {timestamp}."
+            )
         raise UserError(
             f"Batch generation had failures ({ok_count}/{len(results)} succeeded; "
             f"--timestamp {timestamp}):\n{failed_lines}\n"
-            f"Saved frames remain on disk; retry only the failed frame(s) with --timestamp {timestamp}."
+            f"{retry_hint}"
         )
     _delete_temp_file_on_success(delete_input_file, input_path)
 

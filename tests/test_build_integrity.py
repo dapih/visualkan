@@ -796,3 +796,114 @@ def test_runtime_src_modules_are_stdlib_only_importable_and_match_assembled_runt
     for mid, meta in models_cfg["catalog"].items():
         assert isinstance(meta.get("supports_ref"), bool), f"{mid} missing bool supports_ref"
         assert isinstance(meta.get("max_refs"), int) and meta["max_refs"] >= 0, f"{mid} invalid max_refs"
+
+
+def test_fence_scanners_match_commonmark_length_and_tilde_rules(tmp_path):
+    (tmp_path / "VERSION").write_text("0.1.7\n", encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Changelog\n\n"
+        "### v0.1.7\n\n"
+        "````markdown\n"
+        "```\n"
+        "### v9.9.9\n"
+        "```\n"
+        "````\n\n"
+        "Trailing line.\n",
+        encoding="utf-8",
+    )
+    notes = release_notes.extract_changelog_section("0.1.7", tmp_path)
+    assert "### v9.9.9" in notes
+    assert "Trailing line." in notes
+
+    import check_docs_parity
+
+    sample = "Intro\n~~~~\n~~~\n## Hidden\n~~~~\n## Visible\n"
+    cleaned, count = check_docs_parity._strip_fenced_blocks(sample)
+    assert count == 1
+    assert "## Hidden" not in cleaned
+    assert "## Visible" in cleaned
+
+
+def test_baked_style_config_includes_optional_template_headers():
+    import importlib.util
+
+    runtime_path = ROOT / "skills" / "visualkan-diagram" / "scripts" / "visualkan_runtime.py"
+    spec = importlib.util.spec_from_file_location("baked_diagram_rt", str(runtime_path))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    known = mod.STYLE_CONFIG["known_headers"]
+    assert "CANVAS" in known
+    assert "LEGEND/KEY" in known
+    assert "ANNOTATIONS" in known
+    assert "GROUPING" in known
+
+
+def test_run_evals_transcript_mode_enforces_workflow_invariants(tmp_path, capsys):
+    import run_evals
+
+    passing = {
+        "name": "happy-path",
+        "skill": "visualkan-diagram",
+        "plan_only": False,
+        "turns": [
+            {"role": "user", "text": "Draw auth flow"},
+            {"role": "assistant", "step": "step4_confirm", "text": "Route: Auto Mode\nOutput dir: ./visualkan-output"},
+            {"role": "user", "text": "Approved"},
+            {"role": "assistant", "route": "auto", "tool_calls": [{"name": "generate_image"}]},
+        ],
+    }
+    assert run_evals.validate_transcript(passing) == []
+
+    bad_skip_gate = {
+        "name": "skip-step4",
+        "turns": [
+            {"role": "user", "text": "Draw auth flow"},
+            {"role": "assistant", "tool_calls": [{"name": "generate_image"}]},
+        ],
+    }
+    assert any("Step 4" in e for e in run_evals.validate_transcript(bad_skip_gate))
+
+    bad_plan_only = {
+        "name": "plan-only-gen",
+        "plan_only": True,
+        "turns": [
+            {"role": "assistant", "step": "step4_confirm", "text": "Route: Auto\nOutput dir: out"},
+            {"role": "user", "text": "looks good"},
+            {"role": "assistant", "tool_calls": [{"name": "bash", "command": "python visualkan_runtime.py generate --prompt-file -"}]},
+        ],
+    }
+    assert any("plan_only" in e for e in run_evals.validate_transcript(bad_plan_only))
+
+    bad_route_swap = {
+        "name": "silent-fallback",
+        "turns": [
+            {"role": "assistant", "step": "step4_confirm", "text": "Route: API\nOutput dir: out"},
+            {"role": "user", "text": "go"},
+            {"role": "assistant", "route": "api", "route_blocked": True},
+            {"role": "assistant", "route": "auto", "tool_calls": [{"name": "generate_image"}]},
+        ],
+    }
+    swap_errors = run_evals.validate_transcript(bad_route_swap)
+    assert any("route changed silently" in e for e in swap_errors)
+    assert any("route_blocked" in e for e in swap_errors)
+
+    bad_post_edit = {
+        "name": "post-edit-loop",
+        "turns": [
+            {"role": "assistant", "step": "post_edit"},
+            {"role": "assistant", "step": "post_edit"},
+            {"role": "assistant", "step": "post_edit"},
+        ],
+    }
+    assert any("2-round post_edit stop-loss" in e for e in run_evals.validate_transcript(bad_post_edit))
+
+    transcript_file = tmp_path / "transcripts.json"
+    transcript_file.write_text(json.dumps({"transcripts": [passing]}), encoding="utf-8")
+    assert run_evals.main(["--mode", "transcript", "--transcript-file", str(transcript_file)]) == 0
+    assert "[PASS] #1 happy-path" in capsys.readouterr().out
+
+    bad_file = tmp_path / "bad.json"
+    bad_file.write_text(json.dumps(bad_skip_gate), encoding="utf-8")
+    assert run_evals.main(["--mode", "transcript", "--transcript-file", str(bad_file)]) == 1
+    assert "[FAIL] #1 skip-step4" in capsys.readouterr().out

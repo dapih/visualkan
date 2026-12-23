@@ -80,10 +80,42 @@ def _escape_inline_code(value):
 
 
 def _neutralize_html(text):
-    """Escape raw HTML tags outside safe prose so injected markup cannot execute in viewers."""
+    """Escape HTML-like tag starts unconditionally so injected markup cannot execute in viewers."""
     if "<" not in text:
         return text
     return HTML_TAG_START_RE.sub(r"&lt;\1", text)
+
+
+def _is_closing_fence(stripped: str, fence_str: str) -> bool:
+    """Return True if stripped closes an open CommonMark code fence of length >= opening."""
+    return bool(fence_str) and len(stripped) >= len(fence_str) and set(stripped) == {fence_str[0]}
+
+
+def _neutralize_prose_block(text: str) -> str:
+    """Neutralize HTML, demote colliding ##/### headings outside fences, and close dangling fences."""
+    safe = _neutralize_html(text)
+    out_lines: list[str] = []
+    in_fence = False
+    fence_str = ""
+    for line in safe.splitlines():
+        stripped = line.strip()
+        if not in_fence:
+            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith(("```", "~~~")) else None
+            if fm:
+                in_fence = True
+                fence_str = fm.group(1)
+                out_lines.append(line)
+                continue
+            if line.startswith("## ") or line.startswith("### "):
+                out_lines.append(f"#### {line.lstrip('#').lstrip()}")
+                continue
+        elif _is_closing_fence(stripped, fence_str):
+            in_fence = False
+            fence_str = ""
+        out_lines.append(line)
+    if in_fence:
+        out_lines.append(fence_str)
+    return "\n".join(out_lines)
 
 
 def _clean_yaml_scalar(value):
@@ -212,7 +244,7 @@ def format_brief_markdown(payload, style_config=None):
     lines.extend(["", "## Context input", ""])
     lines.extend(["### User prompt", "", f"{prompt_fence}text", prompt_body, prompt_fence])
     if context_notes:
-        lines.extend(["", "### Context notes", "", _neutralize_html(context_notes)])
+        lines.extend(["", "### Context notes", "", _neutralize_prose_block(context_notes)])
     lines.extend(["", "### Referenced files (names only)", ""])
     if context_files:
         for fname in context_files:
@@ -228,7 +260,7 @@ def format_brief_markdown(payload, style_config=None):
     else:
         lines.append("None recorded.")
 
-    safe_spec = _neutralize_html(spec) if spec else "None recorded."
+    safe_spec = _neutralize_prose_block(spec) if spec else "None recorded."
     lines.extend(["", "## Visual specification", "", safe_spec])
 
     if len(final_prompts) > 1:
@@ -268,18 +300,18 @@ def _parse_yaml_scalar(raw):
 
 
 def _extract_fenced_block(section_text):
-    """Extract the first fenced code block body from Markdown text, supporting variable backtick lengths."""
+    """Extract the first fenced code block body from Markdown text, supporting variable fence lengths."""
     lines = section_text.splitlines()
     i = 0
     while i < len(lines):
         stripped = lines[i].strip()
-        m = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
+        m = FENCE_LINE_RE.match(stripped) if stripped.startswith(("```", "~~~")) else None
         if m:
             fence = m.group(1)
             body_lines: list[str] = []
             i += 1
             while i < len(lines):
-                if lines[i].strip() == fence:
+                if _is_closing_fence(lines[i].strip(), fence):
                     return "\n".join(body_lines).strip()
                 body_lines.append(lines[i])
                 i += 1
@@ -298,11 +330,11 @@ def _split_markdown_sections(body, level=2):
     for line in body.splitlines():
         stripped = line.strip()
         if not in_fence:
-            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith("```") else None
+            fm = FENCE_LINE_RE.match(stripped) if stripped.startswith(("```", "~~~")) else None
             if fm:
                 in_fence = True
                 fence_str = fm.group(1)
-        elif stripped == fence_str:
+        elif _is_closing_fence(stripped, fence_str):
             in_fence = False
             fence_str = ""
         if not in_fence and line.startswith(marker) and not line.startswith("#" * (level + 1)):
@@ -358,9 +390,9 @@ def parse_brief_markdown(text):
     frontmatter: dict[str, Any] = {}
     in_options = False
     for line in fm_text.splitlines():
-        if not line.strip():
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
-        if in_options and line.startswith("  ") and ":" in line:
+        if in_options and line[0] in (" ", "\t") and ":" in line:
             opt_key, opt_val = line.strip().split(":", 1)
             frontmatter.setdefault("options", {})[opt_key.strip()] = _parse_yaml_scalar(opt_val)
             continue

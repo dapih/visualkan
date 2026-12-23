@@ -1,5 +1,6 @@
 """HTTPS-only DNS-pinned HTTP client, redirect guards, retries, and secret redaction."""
 
+import threading
 from typing import Any
 
 from .constants import (
@@ -18,6 +19,7 @@ from .constants import (
     UserError,
 )
 
+_HTTP_INIT_LOCK = threading.Lock()
 _LAZY_HTTP_NAMES = (
     "urllib",
     "_PinnedHTTPSConnection",
@@ -106,6 +108,13 @@ def _init_http_handlers() -> None:
     """Lazily import urllib/http/socket/ssl and bind handler classes once."""
     if "_NoRedirectHandler" in globals():
         return
+    with _HTTP_INIT_LOCK:
+        if "_NoRedirectHandler" in globals():
+            return
+        _do_init_http_handlers()
+
+
+def _do_init_http_handlers() -> None:
     import http.client as _http_client
     import socket as _socket
     import ssl as _ssl
@@ -311,7 +320,6 @@ def _request_raw_json(
                 text = _read_bounded(response, MAX_JSON_BYTES, f"{host} response").decode(
                     "utf-8", "replace"
                 )
-            break
         except UserError:
             raise
         except urllib_error.HTTPError as error:
@@ -332,17 +340,33 @@ def _request_raw_json(
             safe_detail = _redact_secrets(detail[:600], secrets)
             raise UserError(f"{host} returned {error.code}:\n{safe_detail}") from None
         except urllib_error.URLError as error:
+            if method == "GET" and retry_statuses and attempt < MAX_HTTP_RETRIES:
+                if sleep_fn is None:
+                    import time
+
+                    sleep_fn = time.sleep
+                sleep_fn(float(2**attempt))
+                continue
             safe_reason = _redact_secrets(error.reason, secrets)
             raise UserError(f"{host} could not be reached: {safe_reason}") from None
         except (TimeoutError, http_client.HTTPException, OSError) as error:
+            if method == "GET" and retry_statuses and attempt < MAX_HTTP_RETRIES:
+                if sleep_fn is None:
+                    import time
+
+                    sleep_fn = time.sleep
+                sleep_fn(float(2**attempt))
+                continue
             safe_err = _redact_secrets(error, secrets)
             raise UserError(f"{host} request failed: {safe_err}") from None
 
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        safe_text = _redact_secrets(text[:300], secrets)
-        raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            safe_text = _redact_secrets(text[:300], secrets)
+            raise UserError(f"{host} returned a response that is not JSON:\n{safe_text}") from None
+
+    raise UserError(f"{host} request exhausted retries.")
 
 
 def _request_json(

@@ -4,10 +4,13 @@
 import ast
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+
+TEMPLATE_HEADER_RE = re.compile(r"^([A-Z][A-Z0-9 /&-]{1,40})(?:\s*\([^)\n]*\))?\s*:")
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -120,6 +123,42 @@ def assemble_runtime_template(runtime_src_dir: Path) -> str:
         raise ValueError("Assembled runtime template is missing baked config markers.")
     ast.parse(assembled, filename="runtime.py")
     return assembled
+
+
+def extract_template_headers(template_md: str) -> list[str]:
+    """Extract deduplicated column-0 ALL-CAPS section headers from a style template."""
+    headers: list[str] = []
+    seen: set[str] = set()
+    for line in template_md.splitlines():
+        match = TEMPLATE_HEADER_RE.match(line)
+        if not match:
+            continue
+        name = match.group(1).strip()
+        if name and name not in seen:
+            seen.add(name)
+            headers.append(name)
+    return headers
+
+
+def _collect_known_headers(style_config: dict[str, Any], template_md: str) -> list[str]:
+    """Combine required headers, variant headers, and template headers in order."""
+    known: list[str] = []
+    seen: set[str] = set()
+
+    def _add(raw_headers: list[str]) -> None:
+        for entry in raw_headers:
+            for alt in entry.split("|"):
+                name = alt.strip()
+                if name and name not in seen:
+                    seen.add(name)
+                    known.append(name)
+
+    _add(list(style_config.get("required_headers") or []))
+    for variant_cfg in (style_config.get("variants") or {}).values():
+        if isinstance(variant_cfg, dict):
+            _add(list(variant_cfg.get("required_headers") or []))
+    _add(extract_template_headers(template_md))
+    return known
 
 
 def build_runtime_source(runtime_template, style_config, models_config, theme_presets=None):
@@ -421,6 +460,7 @@ def expected_outputs(root=ROOT):
         style_config = json.loads(read_text(style_dir / "style.json"))
         intro_md = read_text(style_dir / "intro.md")
         template_md = read_text(style_dir / "template.md")
+        style_config["known_headers"] = _collect_known_headers(style_config, template_md)
 
         skill_name = style_config["name"]
         if skill_name in seen_names:

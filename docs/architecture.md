@@ -44,11 +44,16 @@ Because `npx skills add` copies only the subtree under a skill's `SKILL.md`, bak
 ```mermaid
 flowchart TD
   start("Invoke /visualkan-<style>") --> s0("Step 0: Read input, pre-fill options, parse Mermaid")
-  s0 --> s1("Step 1: Part 1 options + mode routing (or 'use defaults')")
-  s1 --> s2("Step 2: Part 2 adaptive brainstorming")
-  s2 --> s3("Step 3: Read style-template.md + 7-field Content Analysis")
-  s3 --> s4{"Step 4: User confirms plan?"}
-  s4 -->|No| s1
+  s0 -->|"Brief rerun (read-brief)"| s4{"Step 4: User confirms plan?"}
+  s0 -->|"New topic / Mermaid"| s1("Step 1: Part 1 options + mode routing")
+  s1 -->|"Fast Lane ('use defaults')"| s3("Step 3: Read style-template.md + 7-field Content Analysis")
+  s1 -->|"Normal / Deep Lane"| s2("Step 2: Part 2 adaptive brainstorming")
+  s2 -->|"Below density floor: ask facts / lower density"| s2
+  s2 -->|"Declined & <3 real sections"| stop_thin("Stop (no invented claims)")
+  s2 -->|"Density met or textbook opt-in"| s3
+  s3 --> s4
+  s4 -->|No / revise| s1
+  s4 -->|"plan_only approved"| stop_plan("Stop (plan only)")
   s4 -->|Yes| s5("Step 5: Build 300+ word prompt + validate-prompt")
   s5 --> route{"Auto Mode, API Mode, or LLM SVG?"}
   route -->|Auto Mode| native("Platform native image tool (parallel for multi-frame)")
@@ -56,11 +61,18 @@ flowchart TD
   route -->|LLM SVG| svg_guard("sanitize-svg XML guard")
   gate -->|Fail| fix("UserError before network call")
   gate -->|Pass| api["Hardcoded HTTPS endpoint (per-model timeout; batch-generate threaded)"]
+  api -->|"Failure: no silent fallback"| recover("Inspect status, re-approve")
+  recover --> s4
   native --> save["visualkan-output/<prefix>_<timestamp>[_fXofY].<ext>"]
   api --> save
   svg_guard --> save
   save --> brief["Optional write-brief: <prefix>_<timestamp>.md"]
-  brief --> s7("Step 7 + 7b: Summary and optional read-only vision check / delta retry")
+  brief --> s7("Step 7a + 7b: Delivery summary and optional read-only vision check")
+  s7 -->|"Single-frame retry (--frame XofY)"| route
+  s7 -->|"Localized edit (round < 2)"| patch("Post-edit patch + erased-canvas check")
+  patch -->|"Zoomed crop QA"| s7
+  patch -->|"2-round stop-loss"| stop_edit("Stop and ask user")
+  s7 --> done("COMPLETE / PARTIAL / BLOCKED")
 ```
 
 ### Runtime subcommands and contracts

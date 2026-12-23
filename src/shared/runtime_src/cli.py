@@ -6,6 +6,8 @@ from typing import Any
 
 from .briefs import format_brief_markdown, parse_brief_markdown
 from .constants import (
+    BOOL_FLAGS,
+    BOOL_VALUE_TOKENS,
     DEFAULT_BATCH_WORKERS,
     DEFAULT_OUTPUT_DIR,
     FRAME_RE,
@@ -212,7 +214,13 @@ def parse_args(argv):
             else:
                 key = body
                 nxt = argv[i + 1] if i + 1 < len(argv) else None
-                if nxt is None or nxt.startswith("--"):
+                if key in BOOL_FLAGS:
+                    if nxt is not None and nxt.strip().lower() in BOOL_VALUE_TOKENS:
+                        _store_flag(flags, key, nxt)
+                        i += 1
+                    else:
+                        _store_flag(flags, key, True)
+                elif nxt is None or nxt.startswith("--"):
                     _store_flag(flags, key, True)
                 else:
                     _store_flag(flags, key, nxt)
@@ -970,6 +978,7 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 "error": f"Unexpected {type(err).__name__}: {_redact_secrets(err)}",
             }
 
+    anchor_path: str | None = None
     if anchor_first and len(frames) > 1:
         first_res = _run_one(frames[0], ref_images)
         if first_res["status"] != "ok":
@@ -977,9 +986,10 @@ def cmd_batch_generate(flags, env=None, stdin=None):
                 f"Anchor frame {first_res['frame']} failed (--timestamp {timestamp}): "
                 f"{first_res['error']}. Remaining frames were not started."
             )
+        anchor_path = first_res["path"]
         anchor_ext = first_res["ext"]
         anchor_ref = {
-            "filename": Path(first_res["path"]).name,
+            "filename": Path(anchor_path).name,
             "mime_type": REF_IMAGE_MIME.get(anchor_ext, "image/png"),
             "data": first_res["data"],
         }
@@ -1002,10 +1012,22 @@ def cmd_batch_generate(flags, env=None, stdin=None):
         failed_lines = "\n".join(
             f"  - Frame {res['frame']}: {res['error']}" for res in errors
         )
+        failed_tags = ", ".join(res["frame"] for res in errors)
+        if anchor_path:
+            retry_hint = (
+                f"Saved frames remain on disk; retry only the failed frame(s) ({failed_tags}) "
+                f'with --timestamp {timestamp} --ref "{anchor_path}" '
+                "(use generate --frame XofY for one frame, or batch-generate without --anchor-first for multiple)."
+            )
+        else:
+            retry_hint = (
+                f"Saved frames remain on disk; retry only the failed frame(s) ({failed_tags}) "
+                f"with --timestamp {timestamp}."
+            )
         raise UserError(
             f"Batch generation had failures ({ok_count}/{len(results)} succeeded; "
             f"--timestamp {timestamp}):\n{failed_lines}\n"
-            f"Saved frames remain on disk; retry only the failed frame(s) with --timestamp {timestamp}."
+            f"{retry_hint}"
         )
     _delete_temp_file_on_success(delete_input_file, input_path)
 

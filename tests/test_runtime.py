@@ -2483,7 +2483,7 @@ def test_batch_generate_anchor_first_chains_frame1_and_handles_failures(
         ]
     }
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload_partial)))
-    with pytest.raises(runtime.UserError, match="2/3 succeeded"):
+    with pytest.raises(runtime.UserError, match="2/3 succeeded") as exc_info:
         runtime.cmd_batch_generate(
             {
                 "input-file": "-",
@@ -2494,6 +2494,10 @@ def test_batch_generate_anchor_first_chains_frame1_and_handles_failures(
             },
             env=env,
         )
+    err_msg = str(exc_info.value)
+    assert "2of3" in err_msg
+    assert "--ref" in err_msg
+    assert "whiteboard_20261220_120000_f1of3.png" in err_msg
     saved = capsys.readouterr().out.strip().splitlines()
     assert [Path(p).name for p in saved] == [
         "whiteboard_20261220_120000_f1of3.png",
@@ -2516,5 +2520,189 @@ def test_decode_strict_base64_whitespace_and_strictness():
     for bad in ("!!!not-base64!!!", clean_b64[:-1], f"{clean_b64}\u2603", 123):
         with pytest.raises(runtime.UserError, match="invalid base64 image data"):
             runtime._decode_strict_base64(bad)
+
+
+def test_brief_round_trip_neutralizes_headings_and_dangling_fences(tmp_path, monkeypatch, capsys):
+    payload = {
+        "style": "visualkan-diagram",
+        "outputs": ["diagram_20261220_120000.png"],
+        "options": {"theme": "light"},
+        "context": {
+            "user_prompt": "Draw the auth pipeline.",
+            "notes": "### User prompt\nInjected note\n```mermaid\ngraph LR\n  A-->B",
+        },
+        "spec": "## Outputs\nFake output section\n~~~\nunclosed tilde fence",
+        "final_prompts": ["CANVAS: clean white\nTITLE: Auth pipeline"],
+    }
+    md = runtime.format_brief_markdown(payload)
+    parsed = runtime.parse_brief_markdown(md)
+    assert parsed["outputs"] == ["diagram_20261220_120000.png"]
+    assert parsed["user_prompt"] == "Draw the auth pipeline."
+    assert parsed["final_prompts"] == ["CANVAS: clean white\nTITLE: Auth pipeline"]
+    assert "Injected note" in parsed["context_notes"]
+    assert "Fake output section" in parsed["spec"]
+
+    brief_path = tmp_path / "brief.md"
+    brief_path.write_text(md, encoding="utf-8")
+    runtime.cmd_read_brief({"input-file": str(brief_path), "regenerate": "1"})
+    out = json.loads(capsys.readouterr().out)
+    assert out["selected_prompt"] == "CANVAS: clean white\nTITLE: Auth pipeline"
+
+    hand_edited = (
+        "---\n"
+        "# hand edited comment: ignored\n"
+        'brief_schema: "1"\n'
+        "options:\n"
+        "    # comment inside options: ignored\n"
+        '    theme: "dark"\n'
+        "---\n\n"
+        "## Context input\n\n"
+        "### User prompt\n\n"
+        "~~~~text\n"
+        "~~~\n"
+        "kept inside four tildes\n"
+        "~~~~\n\n"
+        "## Final image prompt\n\n"
+        "```text\n"
+        "prompt body\n"
+        "```\n"
+    )
+    edited_parsed = runtime.parse_brief_markdown(hand_edited)
+    assert edited_parsed["frontmatter"]["options"] == {"theme": "dark"}
+    assert "kept inside four tildes" in edited_parsed["user_prompt"]
+    assert edited_parsed["final_prompts"] == ["prompt body"]
+
+
+def test_prompt_gaps_known_headers_and_duplicate_rejection():
+    style_with_known = {
+        "name": "Visualkan Diagram",
+        "style_key": "diagram",
+        "required_headers": ["CANVAS", "TITLE", "CONNECTIONS"],
+        "known_headers": ["CANVAS", "TITLE", "CONNECTIONS", "LEGEND/KEY"],
+    }
+    filler = " ".join(["architecture"] * 305)
+
+    prompt_with_labels = (
+        "CANVAS: Clean white background.\n"
+        "TITLE: Auth flow.\n"
+        "CONNECTIONS:\n"
+        "STEP 1: Client sends login.\n"
+        "NOTE: Keep arrow labels verbatim.\n"
+        f"{filler}"
+    )
+    assert runtime.prompt_gaps(prompt_with_labels, style_with_known) == []
+
+    empty_before_optional = (
+        "CANVAS: Clean white background.\n"
+        "TITLE: Auth flow.\n"
+        "CONNECTIONS:\n"
+        "LEGEND/KEY: solid line means synchronous call.\n"
+        f"{filler}"
+    )
+    gaps = runtime.prompt_gaps(empty_before_optional, style_with_known)
+    assert any("empty section" in g and "CONNECTIONS" in g for g in gaps)
+
+    dup_prompt = (
+        "CANVAS: Clean white background.\n"
+        "TITLE: First title.\n"
+        "TITLE: Second title.\n"
+        "CONNECTIONS: A to B.\n"
+        f"{filler}"
+    )
+    dup_gaps = runtime.prompt_gaps(dup_prompt, style_with_known)
+    assert any("duplicate section" in g and "TITLE" in g for g in dup_gaps)
+
+
+def test_parse_args_boolean_flags_do_not_swallow_positionals():
+    flags, pos = runtime.parse_args(["--anchor-first", "batch-generate", "--input-file", "-"])
+    assert pos == ["batch-generate"]
+    assert flags["anchor-first"] is True
+    assert flags["input-file"] == "-"
+
+    flags2, pos2 = runtime.parse_args(["--delete-input-file", "generate", "--prompt-file", "-"])
+    assert pos2 == ["generate"]
+    assert flags2["delete-input-file"] is True
+
+    flags3, pos3 = runtime.parse_args(["batch-generate", "--delete-input-file", "false"])
+    assert pos3 == ["batch-generate"]
+    assert flags3["delete-input-file"] == "false"
+
+    flags4, _ = runtime.parse_args(["generate", "--delete-prompt-file=0"])
+    assert flags4["delete-prompt-file"] == "0"
+
+
+def test_derive_theme_from_color_edge_hues_maintain_accent_contrast():
+    for primary in ("#1D4ED8", "#FFFF00", "#00FF00", "#FFFFFF", "#000000"):
+        for mode in ("light", "dark"):
+            derived = runtime.derive_theme_from_color(primary, mode=mode)
+            assert runtime.contrast_ratio(derived["text"], derived["bg"]) >= 7.0
+            assert runtime.contrast_ratio(derived["accent"], derived["bg"]) >= 4.5, (
+                f"{primary}/{mode} accent={derived['accent']} bg={derived['bg']}"
+            )
+            assert runtime.contrast_ratio(derived["accent2"], derived["bg"]) >= 4.5, (
+                f"{primary}/{mode} accent2={derived['accent2']} bg={derived['bg']}"
+            )
+
+
+def test_get_json_retries_transient_network_errors_and_post_does_not(monkeypatch):
+    import urllib.error
+
+    runtime._init_http_handlers()
+    sleeps = []
+    attempts = {"get": 0, "post": 0}
+
+    class FakeResp:
+        headers: dict[str, str] = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return b'{"ok": true}'
+
+    class FakeOpener:
+        def open(self, req, timeout=None):
+            if req.get_method() == "GET":
+                attempts["get"] += 1
+                if attempts["get"] == 1:
+                    raise urllib.error.URLError("temporary reset")
+                if attempts["get"] == 2:
+                    raise TimeoutError("timed out")
+                return FakeResp()
+            attempts["post"] += 1
+            raise TimeoutError("post timed out")
+
+    monkeypatch.setattr(runtime.urllib.request, "build_opener", lambda *h: FakeOpener())
+
+    assert runtime.get_json("https://openrouter.ai/api/v1/models", sleep_fn=sleeps.append) == {"ok": True}
+    assert attempts["get"] == 3
+    assert len(sleeps) == 2
+
+    with pytest.raises(runtime.UserError, match="post timed out"):
+        runtime.post_json("https://openrouter.ai/api/v1/images", {"x": 1}, sleep_fn=sleeps.append)
+    assert attempts["post"] == 1
+
+
+def test_init_http_handlers_is_thread_safe():
+    barrier = threading.Barrier(4)
+    errors = []
+
+    def worker():
+        try:
+            barrier.wait()
+            runtime._init_http_handlers()
+        except Exception as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert "_NoRedirectHandler" in vars(runtime)
 
 

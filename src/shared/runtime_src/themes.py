@@ -104,12 +104,17 @@ def derive_theme_from_color(primary_hex, mode="light"):
         accent = norm
         acc_l = lightness
         while contrast_ratio(accent, bg) < 4.5 and acc_l > 0.08:
-            acc_l -= 0.04
+            acc_l = max(0.08, acc_l - 0.04)
             accent = _hls_to_hex(h, acc_l, accent_s)
-        accent2 = _hls_to_hex(h + 0.08, min(acc_l, 0.38), min(accent_s, 0.72))
-        while contrast_ratio(accent2, bg) < 4.5 and acc_l > 0.08:
-            acc_l -= 0.04
-            accent2 = _hls_to_hex(h + 0.08, max(0.10, acc_l), min(accent_s, 0.72))
+        if contrast_ratio(accent, bg) < 4.5:
+            accent = text
+        acc2_l = min(acc_l, 0.38)
+        accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.72))
+        while contrast_ratio(accent2, bg) < 4.5 and acc2_l > 0.08:
+            acc2_l = max(0.08, acc2_l - 0.04)
+            accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.72))
+        if contrast_ratio(accent2, bg) < 4.5:
+            accent2 = text
     else:
         bg = _hls_to_hex(h, 0.10, min(tint_s, 0.28))
         surface = _hls_to_hex(h, 0.16, min(tint_s, 0.26))
@@ -121,12 +126,17 @@ def derive_theme_from_color(primary_hex, mode="light"):
         accent = norm
         acc_l = lightness
         while contrast_ratio(accent, bg) < 4.5 and acc_l < 0.92:
-            acc_l += 0.04
+            acc_l = min(0.92, acc_l + 0.04)
             accent = _hls_to_hex(h, acc_l, accent_s)
-        accent2 = _hls_to_hex(h + 0.08, max(acc_l, 0.65), min(accent_s, 0.75))
-        while contrast_ratio(accent2, bg) < 4.5 and acc_l < 0.92:
-            acc_l += 0.04
-            accent2 = _hls_to_hex(h + 0.08, min(0.92, acc_l), min(accent_s, 0.75))
+        if contrast_ratio(accent, bg) < 4.5:
+            accent = text
+        acc2_l = max(acc_l, 0.65)
+        accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.75))
+        while contrast_ratio(accent2, bg) < 4.5 and acc2_l < 0.92:
+            acc2_l = min(0.92, acc2_l + 0.04)
+            accent2 = _hls_to_hex(h + 0.08, acc2_l, min(accent_s, 0.75))
+        if contrast_ratio(accent2, bg) < 4.5:
+            accent2 = text
 
     return {
         "bg": bg,

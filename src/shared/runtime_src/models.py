@@ -353,8 +353,20 @@ def required_headers_for_style(style_config, variant=None):
     return style_config.get("required_headers", [])
 
 
+def _header_prefix(line: str) -> str | None:
+    """Return the normalized header name for an unindented 'HEADER [(note)]:' line, or None."""
+    if not line or line[0].isspace() or ":" not in line:
+        return None
+    prefix = line.split(":", 1)[0].rstrip()
+    if prefix.endswith(")"):
+        lparen = prefix.rfind("(")
+        if lparen >= 0 and ")" not in prefix[lparen + 1 : -1]:
+            return prefix[:lparen].rstrip()
+    return prefix
+
+
 def prompt_gaps(prompt, style_config, variant=None):
-    """Check prompt word count, required headers, empty sections, and unresolved template brackets."""
+    """Check prompt word count, required headers, empty sections, duplicates, and unresolved template brackets."""
     gaps = []
     words = len(prompt.split())
     if words < PROMPT_MIN_WORDS:
@@ -372,7 +384,15 @@ def prompt_gaps(prompt, style_config, variant=None):
             if header not in alt_owners:
                 alt_owners.append(header)
 
+    raw_known = style_config.get("known_headers")
+    stop_headers: set[str] | None = (
+        set(needed_alts.keys()) | set(raw_known)
+        if isinstance(raw_known, list) and raw_known
+        else None
+    )
+
     matched_headers: dict[str, bool] = {}
+    duplicate_headers: list[str] = []
     if needed_alts:
         lines = prompt.splitlines()
         line_count = len(lines)
@@ -388,6 +408,11 @@ def prompt_gaps(prompt, style_config, variant=None):
                     owners = needed_alts.get(prefix[:lparen].rstrip())
             if not owners:
                 continue
+            already_seen = [header for header in owners if header in matched_headers]
+            if already_seen:
+                for header in already_seen:
+                    if header not in duplicate_headers:
+                        duplicate_headers.append(header)
             if all(header in matched_headers for header in owners):
                 continue
             has_content = bool(after_colon.strip())
@@ -396,7 +421,10 @@ def prompt_gaps(prompt, style_config, variant=None):
                     nxt = lines[nxt_idx]
                     if not nxt.strip():
                         continue
-                    if ALL_CAPS_HEADER_RE.match(nxt):
+                    if stop_headers is not None:
+                        if _header_prefix(nxt) in stop_headers:
+                            break
+                    elif ALL_CAPS_HEADER_RE.match(nxt):
                         break
                     has_content = True
                     break
@@ -417,6 +445,9 @@ def prompt_gaps(prompt, style_config, variant=None):
     if empty:
         plural = "s" if len(empty) > 1 else ""
         gaps.append(f"empty section{plural}: {', '.join(empty)}")
+    if duplicate_headers:
+        plural = "s" if len(duplicate_headers) > 1 else ""
+        gaps.append(f"duplicate section{plural}: {', '.join(duplicate_headers)}")
     stripped = QUOTED_STRING_RE.sub("", prompt) if '"' in prompt else prompt
     if "[" in stripped:
         unresolved = list(dict.fromkeys(TEMPLATE_BRACKET_RE.findall(stripped)))

@@ -30,22 +30,20 @@ def extract_changelog_section(version, root=ROOT):
 
     end = len(lines)
     in_fence = False
-    fence_char = ""
+    fence_str = ""
     for idx in range(start + 1, len(lines)):
-        stripped = lines[idx].lstrip()
-        fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
-        if fence_match:
-            token = fence_match.group(1)
-            if not in_fence:
+        stripped = lines[idx].strip()
+        if not in_fence:
+            fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+            if fence_match:
                 in_fence = True
-                fence_char = token[0]
-            elif token[0] == fence_char:
-                in_fence = False
-                fence_char = ""
-            continue
-        if not in_fence and re.match(r"^#{1,3} ", lines[idx]):
-            end = idx
-            break
+                fence_str = fence_match.group(1)
+            elif re.match(r"^#{1,3} ", lines[idx]):
+                end = idx
+                break
+        elif len(stripped) >= len(fence_str) and set(stripped) == {fence_str[0]}:
+            in_fence = False
+            fence_str = ""
 
     body = "\n".join(lines[start + 1 : end]).strip()
     if not body:

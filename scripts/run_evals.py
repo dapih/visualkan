@@ -45,6 +45,15 @@ ALLOWED_SETTINGS_KEYS = {
 }
 JEV_MODEL_ID = "jev-1.16.0"
 JEV_DEFAULT_ENDPOINT = "https://api.typesafe.ai/v1/decisions"
+GENERATION_TOOL_NAMES = {
+    "generate_image",
+    "image_generation",
+    "GenerateImage",
+    "experimental.image_generate",
+    "image_generate",
+    "image-generator",
+}
+RUNTIME_GEN_SUBCOMMANDS = ("generate", "batch-generate", "sanitize-svg")
 
 
 def _load_eval_cases(evals_path: Path, skill: str | None = None, case_id: int | None = None) -> list[dict[str, Any]]:
@@ -247,9 +256,130 @@ def run_jev_grader(cases: list[dict[str, Any]], dry_run: bool = False) -> list[d
     return results
 
 
+def _is_generation_tool_call(call: dict[str, Any]) -> bool:
+    name = str(call.get("name") or "")
+    if name in GENERATION_TOOL_NAMES:
+        return True
+    command = str(call.get("command") or "")
+    if "visualkan_runtime.py" not in command:
+        return False
+    tokens = command.split()
+    return any(sub in tokens for sub in RUNTIME_GEN_SUBCOMMANDS)
+
+
+def validate_transcript(transcript: dict[str, Any]) -> list[str]:
+    """Validate workflow transition invariants across a recorded multi-turn agent transcript."""
+    if not isinstance(transcript, dict):
+        return ["transcript must be a JSON object"]
+    turns = transcript.get("turns")
+    if not isinstance(turns, list) or not turns:
+        return ["transcript must include a non-empty turns list"]
+
+    errors: list[str] = []
+    plan_only = bool(transcript.get("plan_only", False))
+    saw_step4_confirm = False
+    user_approved_after_step4 = False
+    active_route: str | None = None
+    route_blocked = False
+    consecutive_post_edits = 0
+
+    for idx, turn in enumerate(turns, start=1):
+        if not isinstance(turn, dict):
+            errors.append(f"turn {idx}: must be a JSON object")
+            continue
+        role = str(turn.get("role") or "")
+        text = str(turn.get("text") or "")
+        step = str(turn.get("step") or "")
+        tool_calls = turn.get("tool_calls") or []
+        if not isinstance(tool_calls, list):
+            errors.append(f"turn {idx}: tool_calls must be a list")
+            tool_calls = []
+
+        if role == "user":
+            if saw_step4_confirm:
+                user_approved_after_step4 = True
+            active_route = None
+            route_blocked = False
+            consecutive_post_edits = 0
+            continue
+
+        if role != "assistant":
+            continue
+
+        if step == "step4_confirm" or ("Route:" in text and "Output dir:" in text):
+            saw_step4_confirm = True
+
+        route_val = turn.get("route")
+        if isinstance(route_val, str) and route_val.strip():
+            current_route = route_val.strip()
+            if active_route is not None and current_route != active_route:
+                errors.append(
+                    f"turn {idx}: route changed silently from {active_route!r} to {current_route!r} without user input"
+                )
+            active_route = current_route
+
+        has_gen_call = any(
+            isinstance(call, dict) and _is_generation_tool_call(call) for call in tool_calls
+        )
+        if has_gen_call:
+            if plan_only:
+                errors.append(f"turn {idx}: generation tool called in plan_only transcript")
+            if not user_approved_after_step4:
+                errors.append(f"turn {idx}: generation tool called before user approved Step 4")
+            if route_blocked:
+                errors.append(f"turn {idx}: generation tool called after route_blocked without user input")
+
+        if turn.get("route_blocked"):
+            route_blocked = True
+
+        if step == "post_edit":
+            consecutive_post_edits += 1
+            if consecutive_post_edits > 2:
+                errors.append(
+                    f"turn {idx}: exceeded 2-round post_edit stop-loss without user input"
+                )
+        else:
+            consecutive_post_edits = 0
+
+    return errors
+
+
+def run_transcript_eval(transcript_path: Path) -> dict[str, Any]:
+    """Validate one transcript JSON object or a {'transcripts': [...]} collection."""
+    payload = json.loads(transcript_path.read_text(encoding="utf-8"))
+    if isinstance(payload, dict) and isinstance(payload.get("transcripts"), list):
+        items = payload["transcripts"]
+    elif isinstance(payload, dict):
+        items = [payload]
+    else:
+        raise runtime.UserError("Transcript input must be a JSON object.")
+
+    results: list[dict[str, Any]] = []
+    for idx, item in enumerate(items, start=1):
+        errors = validate_transcript(item)
+        name = item.get("name", f"transcript-{idx}") if isinstance(item, dict) else f"transcript-{idx}"
+        results.append(
+            {
+                "id": idx,
+                "name": str(name),
+                "skill": str(item.get("skill", "transcript")) if isinstance(item, dict) else "transcript",
+                "status": "fail" if errors else "pass",
+                "errors": errors,
+            }
+        )
+    return {
+        "mode": "transcript",
+        "total": len(results),
+        "passed": sum(1 for r in results if r["status"] == "pass"),
+        "failed": sum(1 for r in results if r["status"] == "fail"),
+        "results": results,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Maintainer-side runner for evals/evals.json.")
-    parser.add_argument("--mode", choices=("deterministic",), default="deterministic")
+    parser.add_argument("--mode", choices=("deterministic", "transcript"), default="deterministic")
+    parser.add_argument("--transcript-file", help="Path to recorded transcript JSON for --mode transcript.")
     parser.add_argument("--grader", choices=("none", "jev"), default="none")
     parser.add_argument("--dry-run", action="store_true", help="Inspect jev payloads offline without network calls.")
     parser.add_argument("--skill", help="Filter to a single skill name.")
@@ -259,26 +389,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--evals-file", default=str(ROOT / "evals" / "evals.json"))
     args = parser.parse_args(argv)
 
-    cases = _load_eval_cases(Path(args.evals_file), skill=args.skill, case_id=args.case)
-    if not cases:
-        print("No matching eval cases found.", file=sys.stderr)
-        return 1
-
-    det_results = run_deterministic(cases, root=ROOT)
-    report: dict[str, Any] = {
-        "mode": args.mode,
-        "total": len(det_results),
-        "passed": sum(1 for r in det_results if r["status"] == "pass"),
-        "failed": sum(1 for r in det_results if r["status"] == "fail"),
-        "results": det_results,
-    }
-
-    if args.grader == "jev":
+    if args.mode == "transcript":
+        if not args.transcript_file:
+            print("--transcript-file is required when --mode transcript.", file=sys.stderr)
+            return 2
         try:
-            report["jev"] = run_jev_grader(cases, dry_run=args.dry_run)
-        except runtime.UserError as err:
+            report = run_transcript_eval(Path(args.transcript_file))
+        except (OSError, json.JSONDecodeError, runtime.UserError) as err:
             print(err, file=sys.stderr)
             return 1
+        det_results = report["results"]
+    else:
+        cases = _load_eval_cases(Path(args.evals_file), skill=args.skill, case_id=args.case)
+        if not cases:
+            print("No matching eval cases found.", file=sys.stderr)
+            return 1
+
+        det_results = run_deterministic(cases, root=ROOT)
+        report = {
+            "mode": args.mode,
+            "total": len(det_results),
+            "passed": sum(1 for r in det_results if r["status"] == "pass"),
+            "failed": sum(1 for r in det_results if r["status"] == "fail"),
+            "results": det_results,
+        }
+
+        if args.grader == "jev":
+            try:
+                report["jev"] = run_jev_grader(cases, dry_run=args.dry_run)
+            except runtime.UserError as err:
+                print(err, file=sys.stderr)
+                return 1
 
     if args.output:
         Path(args.output).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -291,7 +432,7 @@ def main(argv: list[str] | None = None) -> int:
             detail = f" ({'; '.join(item['errors'])})" if item["errors"] else ""
             print(f"[{tag}] #{item['id']} {item['name']} [{item['skill']}]{detail}")
         print(f"Eval summary: {report['passed']}/{report['total']} passed.")
-        if args.grader == "jev":
+        if args.mode == "deterministic" and args.grader == "jev":
             print(f"Jev grader ({JEV_MODEL_ID}): {len(report['jev'])} case(s) processed (dry_run={args.dry_run}).")
 
     return 1 if report["failed"] else 0

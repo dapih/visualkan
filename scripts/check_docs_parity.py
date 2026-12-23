@@ -54,14 +54,14 @@ def _strip_fenced_blocks(text: str) -> tuple[str, int]:
     for line in text.splitlines():
         stripped = line.strip()
         if not in_fence:
-            match = re.match(r"^(`{3,})", stripped)
+            match = re.match(r"^(`{3,}|~{3,})", stripped)
             if match:
                 in_fence = True
                 fence_str = match.group(1)
                 block_count += 1
                 continue
             out_lines.append(line)
-        elif stripped == fence_str:
+        elif len(stripped) >= len(fence_str) and set(stripped) == {fence_str[0]}:
             in_fence = False
             fence_str = ""
     return "\n".join(out_lines), block_count
