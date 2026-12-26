@@ -2,7 +2,7 @@
 name: visualkan-presentation
 description: Turn topics, summaries, and architectures into high-impact keynote presentation slides via an interactive interview.
 disable-model-invocation: true
-allowed-tools: Bash, Read, Write
+allowed-tools: Read, Write
 ---
 
 # Visualkan Presentation

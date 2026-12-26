@@ -2,7 +2,7 @@
 name: visualkan-whiteboard
 description: Turn topics, notes, Mermaid diagrams, and code summaries into hand-drawn whiteboard visual explanations via an interactive interview.
 disable-model-invocation: true
-allowed-tools: Bash, Read, Write
+allowed-tools: Read, Write
 ---
 
 # Visualkan Whiteboard

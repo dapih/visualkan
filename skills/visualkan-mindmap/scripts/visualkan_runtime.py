@@ -2696,7 +2696,7 @@ def validate_output_dir(raw_output, skill_root=None, create=False):
     for path_check in [candidate, *candidate.parents]:
         if path_check.as_posix() in ("/", "/var", "/tmp"):
             continue
-        if path_check.is_symlink():
+        if os.path.islink(path_check):
             raise UserError(f'Refusing symlinked output path "{path_check}".')
 
     if any(part.lower() == ".git" for part in candidate.parts):
@@ -2718,13 +2718,13 @@ def validate_output_dir(raw_output, skill_root=None, create=False):
 
 def ensure_output_dir(resolved_dir):
     """Create a pre-validated output directory and re-check it is not a symlink."""
-    if resolved_dir.is_symlink():
+    if os.path.islink(resolved_dir):
         raise UserError(f'Refusing symlinked output directory "{resolved_dir}".')
     try:
         resolved_dir.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise UserError(f'Could not create output directory "{resolved_dir}": {err}') from None
-    if resolved_dir.is_symlink():
+    if os.path.islink(resolved_dir):
         raise UserError(f'Refusing symlinked output directory "{resolved_dir}".')
     return resolved_dir
 
@@ -2776,7 +2776,7 @@ def _path_occupied(path):
     from pathlib import Path
 
     p = Path(path)
-    return p.exists() or p.is_symlink()
+    return p.exists() or os.path.islink(p)
 
 
 def timestamped_output_path(
@@ -2939,7 +2939,7 @@ def _write_exclusive_bytes(out_path, data):
     import tempfile
     from pathlib import Path
 
-    if out_path.is_symlink():
+    if os.path.islink(out_path):
         raise UserError(f'Refusing symlinked output file "{out_path}".')
     tmp_path: Path | None = None
     try:
@@ -3373,10 +3373,10 @@ def _load_reference_image(raw_path: str) -> dict[str, Any]:
     candidate = Path(raw_path)
     if ".." in candidate.parts:
         raise UserError(f'Refusing path traversal in --ref "{raw_path}".')
-    if candidate.is_symlink():
+    if os.path.islink(candidate):
         raise UserError(f'Refusing symlinked reference image "{raw_path}".')
     for parent in candidate.parents:
-        if parent.is_symlink():
+        if os.path.islink(parent):
             raise UserError(f'Refusing reference image under symlinked directory "{raw_path}".')
     if not candidate.is_file():
         raise UserError(f'Reference image not found: "{raw_path}".')

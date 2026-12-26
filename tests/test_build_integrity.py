@@ -61,7 +61,8 @@ def test_frontmatter_and_zero_cross_skill_references():
         assert f"name: {name}" in frontmatter
         assert "description:" in frontmatter
         assert re.search(r"disable-model-invocation:\s*true", frontmatter)
-        assert re.search(r"allowed-tools:\s*Bash, Read, Write$", frontmatter, re.M)
+        assert re.search(r"allowed-tools:\s*Read, Write$", frontmatter, re.M)
+        assert "Bash" not in frontmatter
         assert "Glob" not in frontmatter and "Grep" not in frontmatter
         assert "argument-hint:" not in frontmatter
         assert "https://openrouter.ai/api/v1/models?output_modalities=image" in skill_md
@@ -77,6 +78,13 @@ def test_frontmatter_and_zero_cross_skill_references():
                 assert not re.search(pattern, text), (
                     f"{file_path.relative_to(ROOT)} matched forbidden pattern {pattern}"
                 )
+
+        runtime_text = (ROOT / "skills" / name / "scripts" / "visualkan_runtime.py").read_text(
+            encoding="utf-8"
+        )
+        assert not re.search(r"symlink(?:Sync)?\s*\(", runtime_text), (
+            f"skills/{name}/scripts/visualkan_runtime.py matched FS-004 symlink pattern"
+        )
 
 
 def _has_header_in_template(header_spec, template_text):

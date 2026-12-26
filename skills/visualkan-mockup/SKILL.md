@@ -2,7 +2,7 @@
 name: visualkan-mockup
 description: Turn PRDs, feature specs, and UI ideas into mobile, desktop, or tablet wireframes and mockups via an interactive interview.
 disable-model-invocation: true
-allowed-tools: Bash, Read, Write
+allowed-tools: Read, Write
 ---
 
 # Visualkan Mockup

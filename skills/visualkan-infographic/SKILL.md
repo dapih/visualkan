@@ -2,7 +2,7 @@
 name: visualkan-infographic
 description: Turn text-heavy content, processes, and comparisons into structured editorial infographics via an interactive interview.
 disable-model-invocation: true
-allowed-tools: Bash, Read, Write
+allowed-tools: Read, Write
 ---
 
 # Visualkan Infographic

@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import os
 import socket
 import sys
 import threading
@@ -253,10 +254,17 @@ def test_out_flag_rejected_and_output_dir_hardened(tmp_path, monkeypatch):
 
     bad_dir = tmp_path / "sym-out"
     bad_dir.mkdir()
-    orig_is_symlink = Path.is_symlink
-    monkeypatch.setattr(Path, "is_symlink", lambda self: True if self == bad_dir else orig_is_symlink(self))
+    orig_islink = os.path.islink
+    monkeypatch.setattr(
+        os.path,
+        "islink",
+        lambda p: True if Path(p) == bad_dir else orig_islink(p),
+    )
     with pytest.raises(runtime.UserError, match="symlinked"):
         runtime.validate_output_dir(str(bad_dir))
+    assert runtime._path_occupied(bad_dir) is True
+    with pytest.raises(runtime.UserError, match="symlinked"):
+        runtime._write_exclusive_bytes(bad_dir, b"x")
 
 
 def test_gemini_uses_header_auth_never_query_param(monkeypatch):

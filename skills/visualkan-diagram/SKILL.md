@@ -2,7 +2,7 @@
 name: visualkan-diagram
 description: Turn architectures, Mermaid flows, and technical specifications into accurate technical diagrams via an interactive interview.
 disable-model-invocation: true
-allowed-tools: Bash, Read, Write
+allowed-tools: Read, Write
 ---
 
 # Visualkan Diagram
