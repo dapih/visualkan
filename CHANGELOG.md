@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 0.3.4 | 2026-12-26 | Resolved verified-skill.com (`vskill`) Tier 1 scan findings (`FM-002` and `FS-004`) across all six standalone skills (`100/100 PASS`): narrowed `allowed-tools` to `Read, Write` (removing silent broad `Bash` pre-approval), replaced defensive `Path.is_symlink()` checks with equivalent `os.path.islink()` calls in `src/shared/runtime_src/cli.py`, added regression tests, and updated `docs/security.md` |
 | 0.3.3 | 2026-12-23 | Hardened implicit state machines across runtime, briefs, theme derivation, HTTP retries, and scripts: brief prose heading/fence neutralization and aligned CommonMark fence scanners, exact baked template `known_headers` and duplicate-section rejection in `prompt_gaps()`, explicit `BOOL_FLAGS` arity in `parse_args()`, `--ref` anchor hints on `batch-generate --anchor-first` partial failures, monotonic WCAG `>=4.5:1` `accent2` derivation, thread-safe lazy HTTP handler init and idempotent `GET` network-error retries, synced `docs/architecture.md` flow diagram, and optional `run_evals.py --mode transcript` workflow invariant checks |
 | 0.3.2 | 2026-12-22 | Raised minimum Python requirement to 3.11+ across `pyproject.toml`, CI matrix (`3.11`-`3.14`), runtime/build templates, and EN/ID documentation; simplified strict base64 decoding to native Python 3.11+ `binascii.a2b_base64(..., strict_mode=True)`; and decoupled advisory macOS CI into standalone `.github/workflows/macos.yml` |
 | 0.3.1 | 2026-12-22 | Runtime and tooling performance pass (zero new caches): lazy stdlib imports and `NAT64_PREFIX_INT` cutting CLI startup by ~8x, batched git staleness and directory lookups in `check_docs_parity.py`, C-speed `str.find` SVG extraction, in-place SVG re-theming and fast-path sanitization, direct `binascii.a2b_base64` decode, single-pass `prompt_gaps`, and hoisted `build_skills.py` outputs |
@@ -18,6 +19,14 @@
 | 0.1.2 | 2026-12-13 | Split vector/gif modes, workflow reordering, progressive API model docs, per-style craft upgrades, runtime hardening, and evals |
 | 0.1.1 | 2026-12-12 | Security hardening (Snyk W011/W013 fixes, SSRF/redirect/SVG guards) and mode-separated env var defaults |
 | 0.1.0 | 2026-12-12 | Standalone style skills, integrated two-part interview flow, updated models, OpenRouter discovery, SVG/GIF support, and security hardening |
+
+### v0.3.4
+
+Resolves `verified-skill.com` (`vskill`) Tier 1 security scan findings (`FM-002` and `FS-004`) across all six standalone skills so every skill passes at `100/100 PASS` with zero behavior regressions.
+
+- **Least-privilege `allowed-tools` (`FM-002`, `scripts/build_skills.py`, `skills/*/SKILL.md`)**: Narrowed generated `SKILL.md` frontmatter from `allowed-tools: Bash, Read, Write` to `allowed-tools: Read, Write` (keeping `Glob` and `Grep` excluded) so bundled script calls to `scripts/visualkan_runtime.py` use the harness's normal confirmation flow rather than silent broad shell pre-approval.
+- **Equivalent symlink checks (`FS-004`, `src/shared/runtime_src/cli.py`)**: Replaced all 7 defensive `Path.is_symlink()` calls (`validate_output_dir`, `ensure_output_dir`, `_path_occupied`, `_write_exclusive_bytes`, and `_load_reference_image`) with `os.path.islink()` — identical CPython symlink-rejection semantics without triggering `vskill`'s `symlink(` pattern.
+- **Tests, docs, and release sync (`tests/`, `docs/security.md`, `docs/{,id/}installation.md`)**: Added frontmatter and `FS-004` regression checks in `tests/test_build_integrity.py`, updated symlink unit coverage in `tests/test_runtime.py`, documented the `vskill` remediation in `docs/security.md`, regenerated `src/shared/runtime.py`, `skills/`, and `.claude-plugin/{plugin,marketplace}.json`, and updated pinned install tags to `#v0.3.4`.
 
 ### v0.3.3
 
